@@ -162,12 +162,13 @@ describe('Terminos y condiciones', () => {
         expect(t.condiciones).toEqual(expect.arrayContaining([
             'Si el recurso se devuelve danado o incompleto, pagaras el 20 % de su precio.',
             'Si pierdes el recurso, debes reponerlo completo o pagar el 100 % de su precio.',
-            'La entrega y la devolucion solo se realizan entre las 07:00 y las 18:00 (hora de Ecuador).',
+            'La entrega y la devolucion solo se realizan entre las 07:00 y las 18:00 (hora de Ecuador), de lunes a viernes: no se atiende los fines de semana.',
+            'Si el retiro y la devolucion son el mismo dia, el atraso se cobra por hora o fraccion: 2 % del precio por hora, hasta el 5 % el primer dia.',
             'Mientras tengas penalizaciones pendientes no podras solicitar nuevos recursos.',
             'Puedes tener como maximo 5 solicitudes activas (pendientes, aprobadas o entregadas) al mismo tiempo.'
         ]))
-        // 7 frases: se agrego la del maximo de solicitudes activas
-        expect(t.condiciones).toHaveLength(7)
+        // 9 frases: se agregaron el cobro por hora y el precio por unidad (cantidad)
+        expect(t.condiciones).toHaveLength(9)
         expect(t.maxSolicitudesActivas).toBe(5)
     })
 })

@@ -44,7 +44,15 @@ const PrestamoSchema = new Schema({
         type: Schema.Types.ObjectId,
         ref: 'Usuario'
     },
-    // fecha y hora (Ecuador) en que el estudiante pidio recibir el recurso; las solicitudes antiguas no la tienen
+    // unidades del recurso pedidas en esta solicitud (las antiguas no lo tienen: valen 1)
+    cantidad:{
+        type: Number,
+        min: 1,
+        default: 1
+    },
+    // fecha y hora (Ecuador) en que el estudiante RETIRA el recurso
+    fechaRetiroProgramada: Date,
+    // nombre anterior de fechaRetiroProgramada: solo lo tienen las solicitudes antiguas (se lee retiro ?? entrega, sin migrar)
     fechaEntregaProgramada: Date,
     // momento real de la entrega y de la devolucion
     fechaEntrega: Date,
@@ -54,6 +62,14 @@ const PrestamoSchema = new Schema({
         type: [Number],
         default: undefined
     },
+    // aviso unico de prestamo vencido (job de recordatorios), marcado con una actualizacion condicional
+    avisoVencimientoEnviado: Boolean,
+    // motivo con el que el estudiante cancelo su solicitud pendiente y cuando lo hizo
+    motivoCancelacion:{
+        type: String,
+        trim: true
+    },
+    canceladoEn: Date,
     // version de los terminos y condiciones que el estudiante acepto al solicitar
     terminos:{
         version: String,

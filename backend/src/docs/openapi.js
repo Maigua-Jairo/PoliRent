@@ -1,5 +1,6 @@
 // Especificacion OpenAPI 3 de la API de PoliRent. Se publica con Swagger UI en /api-docs (ver server.js)
 import {FACULTADES} from '../models/Usuario.js'
+import {FACULTADES_EPN, listaFacultadesTexto} from '../config/facultades.js'
 import {CATEGORIAS, ESTADOS} from '../models/Recurso.js'
 import {ESTADOS_PRESTAMO, CONDICIONES} from '../models/Prestamo.js'
 import {TIPOS_NOTIFICACION} from '../models/Notificacion.js'
@@ -37,6 +38,10 @@ const r403 = error('El rol del usuario no tiene permiso para esta accion', 'Acce
 
 const formato = query('formato', 'json (por defecto) o csv', {type: 'string', enum: ['json', 'csv'], default: 'json'})
 const MSG_HORARIO = 'La entrega y la devolucion solo se registran entre las 07:00 y las 18:00 (hora de Ecuador)'
+const MSG_FIN_SEMANA = 'No se atiende los fines de semana'
+// ejemplos validos en dias habiles (jueves 3 y viernes 4 de diciembre de 2026)
+const DIA_HABIL = '2026-12-03'
+const DIA_HABIL_2 = '2026-12-04'
 const r503Cloudinary = error('Se envio una evidencia y Cloudinary no esta configurado', 'La subida de imagenes no esta disponible: falta configurar Cloudinary')
 
 // campos de la entrega / devolucion (JSON o multipart/form-data con la foto en "evidencia")
@@ -70,11 +75,11 @@ const respuestaMovimiento = {type: 'object', properties: {
 }}
 
 const reglasMovimiento = [
-    '- Solo entre las **07:00 y las 18:00 (hora de Ecuador)** (`HORARIO_INICIO`, `HORARIO_FIN`; `VALIDAR_HORARIO=false` lo desactiva). Declarar una perdida (`condicion: perdido`) no valida el horario.',
+    '- Solo de **lunes a viernes** entre las **07:00 y las 18:00 (hora de Ecuador)** (`HORARIO_INICIO`, `HORARIO_FIN`; `VALIDAR_HORARIO=false` y `VALIDAR_FINES_DE_SEMANA=false` lo desactivan). En sabado o domingo: 400 `No se atiende los fines de semana`. Declarar una perdida (`condicion: perdido`) no valida el horario ni el dia.',
     '- Se guarda quien entrega o recibe (`responsable`, por defecto el administrador), la condicion, `observaciones` y la foto opcional `evidencia` (obligatoria al devolver `danado` o `incompleto`). La condicion de entrega por defecto es `bueno`.',
-    '- **Entrega**: solo desde `aprobado` (no dos veces); pasa a `entregado` y el recurso a `prestado`. Si la solicitud tiene `fechaEntregaProgramada` no se entrega antes de esa hora menos `ENTREGA_TOLERANCIA_MIN` (30 min por defecto): 400 `Esta solicitud esta programada para el dd/MM/yyyy HH:mm, no se puede entregar antes`. Las solicitudes antiguas sin ese campo no se validan.',
-    '- **Devolucion**: `entregado` pasa a `devuelto` y el codigo QR se elimina. `devolucion.recibidoPor` es quien recibe el recurso. El recurso vuelve a `disponible` si la condicion es `bueno` y queda en `mantenimiento` en cualquier otro caso.',
-    '  Se crean las penalizaciones segun el precio del recurso (valores por defecto, ver GET /api/terminos): atraso 5 % por dia o fraccion, dano/incompleto 20 %, perdida 100 % (sin sumar atraso), con un tope del 100 % del precio por prestamo. Se notifica al estudiante.'
+    '- **Entrega** (el acto fisico del administrador): solo desde `aprobado` (no dos veces); pasa a `entregado` y el recurso a `prestado` (aprobar no cambia el estado del recurso). Un recurso en `mantenimiento` o sin unidades libres no se entrega. No se entrega antes de la hora de retiro programada (`fechaRetiroProgramada`, o `fechaEntregaProgramada` en solicitudes antiguas) menos `ENTREGA_TOLERANCIA_MIN` (30 min por defecto): 400 `Esta solicitud esta programada para retirarse el dd/MM/yyyy HH:mm, no se puede entregar antes`. Las solicitudes sin retiro programado no se validan.',
+    '- **Devolucion**: `entregado` pasa a `devuelto` y el codigo QR se elimina. `devolucion.recibidoPor` es quien recibe el recurso. Con condicion `bueno` el recurso vuelve a `disponible` (o sigue `prestado` si quedan otras unidades entregadas; un recurso en `mantenimiento` se queda asi); cualquier otra condicion lo deja en `mantenimiento`.',
+    '  Se crean las penalizaciones segun el precio POR UNIDAD x la `cantidad` del prestamo (valores por defecto, ver GET /api/terminos): atraso 5 % por dia o fraccion; si el retiro y la devolucion estaban programados el mismo dia, 2 % por hora o fraccion (`PENALIZACION_ATRASO_HORA`) hasta 5 % mientras el atraso sea menor a 24 h; dano/incompleto 20 %, perdida 100 % (sin sumar atraso), con un tope del 100 % de precio x cantidad por prestamo. El estudiante recibe `Devolucion registrada de <recurso>` con el monto y tipo de la penalizacion (tambien por correo).'
 ].join('\n')
 
 const filtrosFechas = [
@@ -138,7 +143,7 @@ export default {
                     cedula: {type: 'string', example: '1712345678'},
                     correo: {type: 'string', example: 'ana.lopez@epn.edu.ec'},
                     telefono: {type: 'string', example: '0991234567'},
-                    facultad: {type: 'string', enum: FACULTADES, description: 'Solo estudiantes: el administrador (unico, asignado en la base de datos) no tiene facultad y el campo no se incluye'},
+                    facultad: {type: 'string', nullable: true, enum: [...FACULTADES, null], description: 'Nombre completo de la facultad (estudiante y administrador). null si un administrador antiguo aun no la eligio; un usuario antiguo puede conservar un nombre de la lista anterior hasta que la cambie', example: 'Escuela de Formación de Tecnólogos'},
                     rol: {type: 'string', enum: ['estudiante', 'administrador']}
                 }
             },
@@ -150,9 +155,11 @@ export default {
                     descripcion: {type: 'string', description: 'Para que sirve y que incluye (vacia o de 10 a 500 caracteres)', example: 'Paquete de 4 sensores HC-SR04'},
                     categoria: {type: 'string', enum: CATEGORIAS},
                     etiquetas: {type: 'array', items: {type: 'string'}, description: 'Palabras clave que usa el recomendador', example: ['sensores', 'distancia', 'robotica']},
-                    estado: {type: 'string', enum: ESTADOS, description: 'Solo un recurso `disponible` se puede solicitar o eliminar'},
+                    estado: {type: 'string', enum: ESTADOS, description: 'Un recurso en `mantenimiento` no se puede solicitar. `prestado` significa que al menos una unidad esta fuera: ya no bloquea reservas (las decide el calculo por cantidad y horario). Solo un recurso `disponible` se puede eliminar'},
                     imagen: {type: 'string', example: 'https://res.cloudinary.com/.../recurso.jpg'},
-                    precio: {type: 'number', minimum: 0, maximum: 100000, default: 0, description: 'Precio de reposicion en dolares: base de las penalizaciones', example: 45},
+                    precio: {type: 'number', minimum: 0, maximum: 100000, default: 0, description: 'Precio de reposicion POR UNIDAD en dolares: base de las penalizaciones (se multiplica por la cantidad prestada)', example: 45},
+                    cantidad: {type: 'integer', minimum: 1, maximum: 1000, default: 1, description: 'Unidades del recurso en el inventario (entero de 1 a `MAX_CANTIDAD_RECURSO`, 1000; nunca decimales ni objetos). Los recursos antiguos sin el campo valen 1', example: 3},
+                    cantidadDisponible: {type: 'integer', minimum: 0, description: 'Unidades libres EN ESTE MOMENTO: cantidad menos las comprometidas por prestamos `aprobado` cuyo intervalo [retiro, devolucion) incluye ahora y todos los `entregado` (0 en mantenimiento). Se calcula, no se guarda. Para un horario futuro decide `POST /api/prestamos`', example: 2},
                     createdAt: {type: 'string', format: 'date-time'},
                     updatedAt: {type: 'string', format: 'date-time'}
                 }
@@ -187,6 +194,7 @@ export default {
                     tipo: {type: 'string', enum: TIPOS_PENALIZACION},
                     monto: {type: 'number', description: 'En dolares, con 2 decimales', example: 9},
                     diasAtraso: {type: 'integer', nullable: true, description: 'Solo en el tipo atraso: dias (o fraccion de dia) de atraso en la devolucion; null en los demas', example: 2},
+                    horasAtraso: {type: 'integer', nullable: true, description: 'Solo en el atraso de un prestamo del mismo dia (cobro por hora o fraccion); null en los demas', example: 2},
                     descripcion: {type: 'string', example: 'Atraso de 2 dia(s) en la devolucion'},
                     estado: {type: 'string', enum: ESTADOS_PENALIZACION},
                     fechaRegistro: {type: 'string', format: 'date-time', description: 'Cuando se registro la penalizacion (igual a `createdAt`)', example: '2026-11-02T15:00:00.000Z'},
@@ -212,7 +220,8 @@ export default {
                 properties: {
                     version: {type: 'string', example: '1.0'},
                     tarifas: {type: 'object', description: 'Porcentajes del precio del recurso', properties: {
-                        atrasoPorDia: {type: 'number', example: 5}, danio: {type: 'number', example: 20}, perdida: {type: 'number', example: 100}, tope: {type: 'number', example: 100}
+                        atrasoPorDia: {type: 'number', example: 5}, atrasoPorHora: {type: 'number', description: 'Prestamos del mismo dia: % por hora o fraccion (`PENALIZACION_ATRASO_HORA`), hasta atrasoPorDia', example: 2},
+                        danio: {type: 'number', example: 20}, perdida: {type: 'number', example: 100}, tope: {type: 'number', example: 100}
                     }},
                     horario: {type: 'object', properties: {inicio: {type: 'string', example: '07:00'}, fin: {type: 'string', example: '18:00'}, zona: {type: 'string', example: 'America/Guayaquil'}}},
                     maxSolicitudesActivas: {type: 'integer', minimum: 1, description: 'Maximo de solicitudes pendientes, aprobadas o entregadas que un estudiante puede tener a la vez (`MAX_SOLICITUDES_ACTIVAS`)', example: 5},
@@ -226,11 +235,15 @@ export default {
                     _id: ID_SCHEMA,
                     estado: {type: 'string', enum: ESTADOS_PRESTAMO},
                     motivoPrestamo: {type: 'string', description: 'Motivo del prestamo: para que actividad o proyecto academico usara el recurso', example: 'Proyecto de robotica'},
-                    fechaEntregaProgramada: {type: 'string', format: 'date-time', nullable: true, description: 'Fecha y hora (Ecuador) en que el estudiante pidio recibir el recurso; no se entrega antes. null en solicitudes antiguas', example: '2026-12-01T15:00:00.000Z'},
+                    cantidad: {type: 'integer', minimum: 1, description: 'Unidades pedidas (1 en solicitudes antiguas)', example: 1},
+                    fechaRetiroProgramada: {type: 'string', format: 'date-time', nullable: true, description: 'Fecha y hora (Ecuador) en que el estudiante RETIRA el recurso; no se entrega antes. null en solicitudes muy antiguas', example: '2026-12-03T15:00:00.000Z'},
+                    fechaEntregaProgramada: {type: 'string', format: 'date-time', nullable: true, deprecated: true, description: 'Obsoleto: alias de `fechaRetiroProgramada` (mismo valor), se mantiene para no romper clientes', example: '2026-12-03T15:00:00.000Z'},
                     fechaDevolucionProgramada: {type: 'string', format: 'date-time', description: 'Fecha y hora en que el estudiante se compromete a devolver (no aparece en la respuesta de cancelar)'},
                     fechaEntregaReal: {type: 'string', format: 'date-time', description: 'Momento real en que se entrego el recurso'},
                     fechaDevolucionReal: {type: 'string', format: 'date-time', description: 'Momento real de la devolucion'},
                     motivoRechazo: {type: 'string', description: 'Motivo por el que el administrador rechazo la solicitud (vacio si no fue rechazada)'},
+                    motivoCancelacion: {type: 'string', description: 'Motivo con el que el estudiante cancelo la solicitud (vacio si no fue cancelada)', example: 'El grupo cambio la fecha de la exposicion'},
+                    canceladoEn: {type: 'string', format: 'date-time', nullable: true, description: 'Cuando se cancelo (null si no fue cancelada)'},
                     terminos: {type: 'object', nullable: true, description: 'Terminos aceptados al solicitar', properties: {version: {type: 'string', example: '1.0'}, aceptadoEn: {type: 'string', format: 'date-time'}}},
                     docenteReferencia: {...ref('DocenteReferencia'), nullable: true},
                     entrega: ref('Movimiento'),
@@ -245,7 +258,7 @@ export default {
                 type: 'object',
                 properties: {
                     _id: ID_SCHEMA,
-                    tipo: {type: 'string', enum: TIPOS_NOTIFICACION, description: '`recordatorio`: aviso automatico antes de la devolucion (RECORDATORIO_HORAS_ANTES)'},
+                    tipo: {type: 'string', enum: TIPOS_NOTIFICACION, description: '`recordatorio`: aviso automatico antes de la devolucion (RECORDATORIO_HORAS_ANTES); `vencido`: aviso unico cuando el prestamo vence; `cancelado`: el estudiante cancelo una solicitud (a los administradores). Las importantes tambien llegan por correo (`NOTIFICAR_POR_CORREO`)'},
                     mensaje: {type: 'string', example: 'Tu solicitud de "Kit Arduino" fue aprobada. Coordina el retiro del recurso con la asociacion estudiantil.'},
                     leida: {type: 'boolean'},
                     prestamo: ID_SCHEMA,
@@ -279,10 +292,19 @@ export default {
         },
 
         // ---------------- Cuenta (HU-001) ----------------
+        '/api/facultades': {
+            get: {
+                tags: ['Cuenta (HU-001)'], summary: 'Lista de facultades (combo del registro y del perfil)', operationId: 'listarFacultades',
+                description: 'Publico y de solo lectura. Lista cerrada de facultades de la EPN para el combo de registro y perfil. En `facultad` se puede enviar el `codigo` o el `nombre`; se guarda el nombre.',
+                responses: {200: ok('Facultades', {type: 'object', properties: {facultades: {type: 'array', items: {type: 'object', properties: {
+                    codigo: {type: 'string', example: 'ESFOT'}, nombre: {type: 'string', example: 'Escuela de Formación de Tecnólogos'}
+                }}}}}, {facultades: FACULTADES_EPN})}
+            }
+        },
         '/api/registro': {
             post: {
                 tags: ['Cuenta (HU-001)'], summary: 'Registrar un estudiante', operationId: 'registro',
-                description: 'Siempre crea un usuario con rol `estudiante` (el campo `rol` se ignora: ningun endpoint crea administradores; el sistema trabaja con un unico administrador asignado en la base de datos).\n\nReglas: cada campo es obligatorio y de texto (`El campo contrasena es obligatorio`, `El campo correo debe ser texto`...); cedula ecuatoriana valida de 10 digitos; correo exactamente `usuario@epn.edu.ec` (`INSTITUTIONAL_EMAIL_DOMAIN`, sin distinguir mayusculas; se rechazan `a@epn.edu.ec.com`, `a@xepn.edu.ec`, `a@b@epn.edu.ec` y espacios: `Usa tu correo institucional @epn.edu.ec`); telefono `09XXXXXXXX`; contraseña de 8 a 72 caracteres con mayusculas, minusculas y numeros.',
+                description: 'Siempre crea un usuario con rol `estudiante` (el campo `rol` se ignora: ningun endpoint crea administradores; el sistema trabaja con un unico administrador asignado en la base de datos).\n\nReglas: cada campo es obligatorio y de texto (`El campo contraseña es obligatorio`, `El campo correo debe ser texto`...); cedula ecuatoriana valida de 10 digitos; correo exactamente `usuario@epn.edu.ec` (`INSTITUTIONAL_EMAIL_DOMAIN`, sin distinguir mayusculas; se rechazan `a@epn.edu.ec.com`, `a@xepn.edu.ec`, `a@b@epn.edu.ec` y espacios: `Usa tu correo institucional @epn.edu.ec`); telefono `09XXXXXXXX`; contraseña de 8 a 72 caracteres con mayusculas, minusculas y numeros.',
                 requestBody: {required: true, content: json({
                     type: 'object',
                     required: ['nombres', 'apellidos', 'cedula', 'correo', 'telefono', 'facultad', 'password'],
@@ -292,7 +314,7 @@ export default {
                         cedula: {type: 'string', pattern: '^\\d{10}$', description: 'Cedula ecuatoriana con digito verificador valido y no registrada', example: '1710034065'},
                         correo: {type: 'string', maxLength: 100, description: 'Correo institucional exacto @epn.edu.ec', example: 'ana.lopez@epn.edu.ec'},
                         telefono: {type: 'string', pattern: '^09\\d{8}$', description: 'Celular ecuatoriano 09XXXXXXXX', example: '0991234567'},
-                        facultad: {type: 'string', enum: FACULTADES, description: 'Facultad del estudiante'},
+                        facultad: {type: 'string', description: `Facultad de la lista oficial (\`GET /api/facultades\`). Se acepta el codigo o el nombre sin distinguir mayusculas ni tildes y se guarda el nombre completo: ${listaFacultadesTexto()}. Valor fuera de la lista: 400 \`Selecciona una facultad valida: ...\``, example: 'ESFOT'},
                         password: {type: 'string', format: 'password', minLength: 8, maxLength: 72, description: 'Contraseña con mayusculas, minusculas y numeros', example: 'Clave1234'}
                     }
                 })},
@@ -305,7 +327,7 @@ export default {
         '/api/login': {
             post: {
                 tags: ['Cuenta (HU-001)'], summary: 'Iniciar sesion', operationId: 'login',
-                description: 'No exige el dominio institucional (el administrador puede usar otro correo). Los mensajes distinguen `Correo no registrado` de `Contrasena incorrecta` por pedido del revisor; esto permite saber que correos estan registrados.',
+                description: 'No exige el dominio institucional (el administrador puede usar otro correo). Los mensajes distinguen `Correo no registrado` de `Contraseña incorrecta` por pedido del revisor; esto permite saber que correos estan registrados.',
                 requestBody: {required: true, content: json({
                     type: 'object', required: ['correo', 'password'],
                     properties: {
@@ -315,10 +337,10 @@ export default {
                 })},
                 responses: {
                     200: ok('Sesion iniciada', {type: 'object', properties: {msg: {type: 'string'}, token: {type: 'string', description: 'JWT para usar como Bearer'}, usuario: ref('Usuario')}}),
-                    400: error('Campo vacio, solo espacios o de otro tipo (con su nombre)', 'El campo contrasena es obligatorio'),
+                    400: error('Campo vacio, solo espacios o de otro tipo (con su nombre)', 'El campo contraseña es obligatorio'),
                     401: {description: 'Correo no registrado o contraseña incorrecta (codigo de siempre del login)', content: {'application/json': {schema: ref('Error'), examples: {
                         correoNoRegistrado: {summary: 'El correo no existe', value: {msg: 'Correo no registrado'}},
-                        contrasenaIncorrecta: {summary: 'Correo correcto, contraseña mala', value: {msg: 'Contrasena incorrecta'}}
+                        contrasenaIncorrecta: {summary: 'Correo correcto, contraseña mala', value: {msg: 'Contraseña incorrecta'}}
                     }}}}
                 }
             }
@@ -343,14 +365,14 @@ export default {
                     properties: {
                         nombres: {type: 'string', minLength: 2, maxLength: 50, example: 'Ana Maria'}, apellidos: {type: 'string', minLength: 2, maxLength: 50, example: 'Lopez Mora'},
                         telefono: {type: 'string', example: '0987654321'},
-                        facultad: {type: 'string', enum: FACULTADES, description: 'Solo estudiantes (el administrador no tiene facultad)', example: 'Ingeniería en Sistemas'},
+                        facultad: {type: 'string', description: `Estudiante y administrador pueden cambiarla. Facultad de la lista oficial (\`GET /api/facultades\`). Se acepta el codigo o el nombre sin distinguir mayusculas ni tildes y se guarda el nombre completo: ${listaFacultadesTexto()}. Valor fuera de la lista: 400 \`Selecciona una facultad valida: ...\``, example: 'FIM'},
                         password: {type: 'string', format: 'password', description: 'Nueva contraseña (8 o mas caracteres con mayusculas, minusculas y numeros)', example: 'NuevaClave123'},
                         passwordActual: {type: 'string', format: 'password', description: 'Obligatoria si se envia password', example: 'Clave1234'}
                     }
                 })},
                 responses: {
                     200: ok('Perfil actualizado', {type: 'object', properties: {msg: {type: 'string'}, token: {type: 'string', description: 'Solo si se cambio la contraseña'}, usuario: ref('Usuario')}}),
-                    400: error('Datos invalidos, contraseña actual incorrecta o el administrador envio una facultad', 'El administrador no tiene facultad'),
+                    400: error('Datos invalidos, facultad fuera de la lista o contraseña actual incorrecta', 'Selecciona una facultad valida: ESFOT (Escuela de Formación de Tecnólogos), ...'),
                     401: r401
                 }
             },
@@ -420,6 +442,7 @@ export default {
                             categoria: {type: 'string', enum: CATEGORIAS},
                             etiquetas: {type: 'array', maxItems: 15, uniqueItems: true, items: {type: 'string', minLength: 2, maxLength: 30}, example: ['sensores', 'distancia', 'robotica']},
                             estado: {type: 'string', enum: ESTADOS, default: 'disponible'},
+                            cantidad: {type: 'integer', minimum: 1, maximum: 1000, default: 1, description: 'Unidades del recurso en el inventario (entero de 1 a `MAX_CANTIDAD_RECURSO`, 1000; nunca decimales ni objetos). Los recursos antiguos sin el campo valen 1', example: 3},
                             imagen: {type: 'string', maxLength: 500, pattern: '^https?://', description: 'URL http(s) de una imagen ya publicada (alternativa a subir archivo)', example: 'https://res.cloudinary.com/demo/image/upload/sensores-ultrasonicos.jpg'},
                             precio: {type: 'number', minimum: 0, exclusiveMinimum: true, maximum: 100000, multipleOf: 0.01, description: 'Precio de reposicion en dolares, mayor que 0, con hasta 2 decimales (base de las penalizaciones). Opcional: sin precio no se generan penalizaciones', example: 45.5}
                         }
@@ -433,6 +456,7 @@ export default {
                             etiquetas: {type: 'string', description: 'Separadas por comas: maximo 15, de 2 a 30 caracteres cada una y sin repetir', example: 'robotica,arduino'},
                             estado: {type: 'string', enum: ESTADOS},
                             precio: {type: 'string', description: 'Numero mayor que 0 y de maximo 100000, con hasta 2 decimales', example: '45.50'},
+                            cantidad: {type: 'string', pattern: '^\\d+$', description: 'Entero de 1 a 1000 (en multipart llega como texto)', example: '3'},
                             imagen: {type: 'string', format: 'binary'}
                         }
                     }}
@@ -462,6 +486,7 @@ export default {
                             nombre: {type: 'string', minLength: 3, maxLength: 80, description: 'Nuevo nombre (unico)'}, descripcion: {type: 'string', maxLength: 500, description: 'Vacia o de 10 a 500 caracteres'}, categoria: {type: 'string', enum: CATEGORIAS},
                             etiquetas: {type: 'array', maxItems: 15, uniqueItems: true, items: {type: 'string', minLength: 2, maxLength: 30}, example: ['arduino', 'robotica']},
                             estado: {type: 'string', enum: ESTADOS},
+                            cantidad: {type: 'integer', minimum: 1, maximum: 1000, default: 1, description: 'Unidades del recurso en el inventario (entero de 1 a `MAX_CANTIDAD_RECURSO`, 1000; nunca decimales ni objetos). Los recursos antiguos sin el campo valen 1', example: 3},
                             imagen: {type: 'string', maxLength: 500, description: 'URL http(s) de una imagen, o texto vacio para quitar la imagen actual'},
                             precio: {type: 'number', minimum: 0, exclusiveMinimum: true, maximum: 100000, multipleOf: 0.01, description: 'Mayor que 0, con hasta 2 decimales', example: 45}
                         }
@@ -579,17 +604,24 @@ export default {
             post: {
                 tags: ['Prestamos - Estudiante (HU-007, HU-008)'], summary: 'Solicitar un prestamo (estudiante)', operationId: 'solicitarPrestamo', security: conToken,
                 description: [
-                    'El recurso debe estar `disponible` y el estudiante puede tener como maximo **5 solicitudes activas** (`pendiente`, `aprobado` o `entregado`; `MAX_SOLICITUDES_ACTIVAS`). Al llegar al tope: 400 `Alcanzaste el maximo de 5 solicitudes activas; cancela una o espera la respuesta antes de solicitar otro recurso`. Dos solicitudes simultaneas no pueden superar el tope (la sobrante se borra y responde el mismo 400). Se notifica a los administradores.',
+                    'El recurso no puede estar en `mantenimiento` y el estudiante puede tener como maximo **5 solicitudes activas** (`pendiente`, `aprobado` o `entregado`; `MAX_SOLICITUDES_ACTIVAS`). Al llegar al tope: 400 `Alcanzaste el maximo de 5 solicitudes activas; cancela una o espera la respuesta antes de solicitar otro recurso`. Dos solicitudes simultaneas no pueden superar el tope (la sobrante se borra y responde el mismo 400). Se notifica a los administradores.',
                     '',
-                    '**Entrega (opcional, para pedir \"hoy para hoy\")**',
-                    '- `fechaEntrega` (`AAAA-MM-DD`, por defecto hoy en Ecuador) y `horaEntrega` (`HH:mm`; por defecto, hoy: el momento actual, u otro dia: la apertura 07:00). Se guarda `fechaEntregaProgramada`.',
-                    '- Sin `fechaEntrega` ni `horaEntrega` y fuera del horario (por ejemplo a las 20:00) se toma la proxima apertura (manana 07:00), para no romper a los clientes que no envian la entrega.',
-                    '- La entrega no puede ser anterior a ahora (`La fecha y hora de entrega no pueden ser anteriores a ahora`) ni estar a mas de `RESERVA_MAX_DIAS_ANTICIPACION` (30) dias.',
+                    '**Retiro (antes \"entrega\"; opcional, para pedir \"hoy para hoy\")**: dia y hora en que el estudiante RETIRA el recurso',
+                    '- `fechaRetiro` (`AAAA-MM-DD`, por defecto hoy en Ecuador) y `horaRetiro` (`HH:mm`; por defecto, hoy: el momento actual, u otro dia: la apertura 07:00). Se guarda `fechaRetiroProgramada` (la respuesta trae tambien el alias `fechaEntregaProgramada`).',
+                    '- Los nombres anteriores `fechaEntrega` y `horaEntrega` siguen aceptandose (obsoletos); si llegan junto al nuevo con otro valor: 400 `Envia solo fechaRetiro (fechaEntrega es su nombre anterior)`.',
+                    '- Sin `fechaRetiro` ni `horaRetiro` y fuera del horario (por ejemplo a las 20:00) se toma la proxima apertura de lunes a viernes, para no romper a los clientes que no envian el retiro.',
+                    '- El retiro no puede ser anterior a ahora (`La fecha y hora de retiro no pueden ser anteriores a ahora`) ni estar a mas de `RESERVA_MAX_DIAS_ANTICIPACION` (30) dias.',
+                    '',
+                    '**Fines de semana** (`VALIDAR_FINES_DE_SEMANA`, por defecto activo): ni el retiro ni la devolucion se pueden programar en sabado o domingo (dia de Ecuador), tampoco con el valor por defecto de hoy: 400 `No se atiende los fines de semana; elige un dia de lunes a viernes para el retiro` (o `para la devolucion`). Enviar la solicitud un sabado para el lunes si se puede.',
+                    '',
+                    '**Cantidad y horario ocupado**',
+                    '- `cantidad` opcional: entero de 1 a `MAX_CANTIDAD_POR_SOLICITUD` (10) y nunca mayor que la cantidad del recurso (`Solo hay N unidad(es) de este recurso`).',
+                    '- En el intervalo `[retiro, devolucion)` las unidades ocupadas a la vez por solicitudes `pendiente`, `aprobado` o `entregado` del mismo recurso mas la cantidad pedida no pueden superar la cantidad del recurso: 400 `El recurso no esta disponible en ese horario` (con las unidades que quedan o el siguiente horario libre). Los intervalos que solo se tocan en el borde (devolucion 10:00 y retiro 10:00) no se cruzan; una cancelacion o un rechazo liberan el horario. Si dos solicitudes llegan a la vez, la mas nueva se borra (400).',
                     '',
                     '**Devolucion**',
                     '- `fechaDevolucion`: `AAAA-MM-DD` (con `horaDevolucion` `HH:mm` o, por defecto, a las 18:00 de Ecuador) o fecha con hora (ISO 8601). Si trae hora y tambien llega `horaDevolucion`: 400 `Envia la hora de devolucion en un solo campo`.',
-                    '- Debe ser **estrictamente posterior a la entrega** (`La hora de devolucion debe ser posterior a la hora de entrega`; se permite el mismo dia) y como maximo 30 dias calendario despues del dia de la entrega.',
-                    '- El horario (07:00 a 18:00, `VALIDAR_HORARIO`) se valida sobre las horas **programadas** de entrega y devolucion, no sobre la hora de envio: se puede pedir a las 20:00 para manana a las 10:00.',
+                    '- Debe ser **estrictamente posterior al retiro** (`La hora de devolucion debe ser posterior a la hora de retiro`; se permite el mismo dia) y como maximo 30 dias calendario despues del dia del retiro.',
+                    '- El horario (07:00 a 18:00, `VALIDAR_HORARIO`) se valida sobre las horas **programadas** de retiro y devolucion (`La hora de retiro debe estar entre las 07:00 y las 18:00 (hora de Ecuador)`), no sobre la hora de envio: se puede pedir a las 20:00 para manana a las 10:00.',
                     '',
                     '- `aceptaTerminos` debe ser `true` (ver `GET /api/terminos`). Se guarda la version aceptada.',
                     '- `docenteReferencia` es obligatorio. Solo lo ve el administrador para contactarlo si el estudiante no devuelve el recurso.',
@@ -598,28 +630,38 @@ export default {
                 requestBody: {required: true, content: json({
                     type: 'object', required: ['recursoId', 'fechaDevolucion', 'aceptaTerminos', 'docenteReferencia'],
                     properties: {
-                        recursoId: idMongo(`Recurso que se solicita (debe estar disponible). ${ORIGEN.recurso}`),
-                        fechaEntrega: {type: 'string', format: 'date', description: 'Opcional. Dia en que el estudiante recibe el recurso (AAAA-MM-DD, hora de Ecuador). Por defecto hoy; maximo 30 dias de anticipacion', example: '2026-12-01'},
-                        horaEntrega: {type: 'string', pattern: '^([01]\\d|2[0-3]):[0-5]\\d$', description: 'Opcional. Hora de entrega HH:mm (24 h, Ecuador) entre la apertura y el cierre (07:00-18:00). Por defecto: hoy, el momento actual; otro dia, la apertura', example: '10:00'},
-                        fechaDevolucion: {type: 'string', description: 'Dia de devolucion AAAA-MM-DD (a las 18:00 o a `horaDevolucion`) o fecha con hora ISO 8601. Posterior a la entrega y como maximo 30 dias calendario despues', example: '2026-12-03'},
+                        recursoId: idMongo(`Recurso que se solicita (no en mantenimiento). ${ORIGEN.recurso}`),
+                        cantidad: {type: 'integer', minimum: 1, maximum: 10, default: 1, description: 'Opcional. Unidades que se piden (1 a `MAX_CANTIDAD_POR_SOLICITUD`, nunca mas que la cantidad del recurso)', example: 1},
+                        fechaRetiro: {type: 'string', format: 'date', description: 'Opcional. Dia de lunes a viernes en que el estudiante RETIRA el recurso (AAAA-MM-DD, hora de Ecuador). Por defecto hoy; maximo 30 dias de anticipacion', example: DIA_HABIL},
+                        horaRetiro: {type: 'string', pattern: '^([01]\\d|2[0-3]):[0-5]\\d$', description: 'Opcional. Hora de retiro HH:mm (24 h, Ecuador) entre la apertura y el cierre (07:00-18:00). Por defecto: hoy, el momento actual; otro dia, la apertura', example: '10:00'},
+                        fechaEntrega: {type: 'string', format: 'date', deprecated: true, description: 'Obsoleto: nombre anterior de `fechaRetiro` (se sigue aceptando)'},
+                        horaEntrega: {type: 'string', deprecated: true, description: 'Obsoleto: nombre anterior de `horaRetiro` (se sigue aceptando)'},
+                        fechaDevolucion: {type: 'string', description: 'Dia de devolucion de lunes a viernes AAAA-MM-DD (a las 18:00 o a `horaDevolucion`) o fecha con hora ISO 8601. Posterior al retiro y como maximo 30 dias calendario despues', example: DIA_HABIL_2},
                         horaDevolucion: {type: 'string', pattern: '^([01]\\d|2[0-3]):[0-5]\\d$', description: 'Opcional. Hora de devolucion HH:mm (Ecuador) dentro del horario; solo si `fechaDevolucion` es un dia sin hora. Por defecto 18:00', example: '16:30'},
                         motivoPrestamo: {type: 'string', maxLength: 300, description: 'Motivo del prestamo: para que actividad o proyecto academico usara el recurso (opcional, maximo 300 caracteres)', example: 'Proyecto de robotica'},
                         aceptaTerminos: {type: 'boolean', enum: [true], description: 'El estudiante acepta los terminos de `GET /api/terminos`. Tambien se acepta el texto "true"', example: true},
                         docenteReferencia: {...ref('DocenteReferencia')}
                     }
                 }, {
-                    recursoId: ID_EJEMPLO, fechaEntrega: '2026-12-01', horaEntrega: '10:00', fechaDevolucion: '2026-12-03', horaDevolucion: '16:30', motivoPrestamo: 'Proyecto de robotica', aceptaTerminos: true,
+                    recursoId: ID_EJEMPLO, cantidad: 1, fechaRetiro: DIA_HABIL, horaRetiro: '10:00', fechaDevolucion: DIA_HABIL_2, horaDevolucion: '16:30', motivoPrestamo: 'Proyecto de robotica', aceptaTerminos: true,
                     docenteReferencia: {nombre: 'Carlos Ruiz', correo: 'carlos.ruiz@epn.edu.ec', telefono: '0991234567'}
                 })},
                 responses: {
                     201: ok('Solicitud creada en estado pendiente', {type: 'object', properties: {msg: {type: 'string'}, prestamo: ref('Prestamo')}}),
-                    400: {description: 'Datos invalidos, terminos sin aceptar, sin docente, horas fuera de horario o en orden incorrecto, recurso no disponible, maximo de solicitudes o penalizaciones pendientes', content: {'application/json': {schema: ref('Error'), examples: {
+                    400: {description: 'Datos invalidos, terminos sin aceptar, sin docente, horas fuera de horario, fin de semana o en orden incorrecto, recurso en mantenimiento u ocupado en ese horario, cantidad, maximo de solicitudes o penalizaciones pendientes', content: {'application/json': {schema: ref('Error'), examples: {
                         maximo: {value: {msg: 'Alcanzaste el maximo de 5 solicitudes activas; cancela una o espera la respuesta antes de solicitar otro recurso'}},
-                        orden: {value: {msg: 'La hora de devolucion debe ser posterior a la hora de entrega'}},
-                        pasado: {value: {msg: 'La fecha y hora de entrega no pueden ser anteriores a ahora'}},
+                        ocupado: {value: {msg: 'El recurso no esta disponible en ese horario; el siguiente horario libre empieza el 03/12/2026 12:00'}},
+                        unidades: {value: {msg: 'El recurso no esta disponible en ese horario: solo quedan 1 unidad(es) libres en ese horario'}},
+                        cantidad: {value: {msg: 'Solo hay 2 unidad(es) de este recurso'}},
+                        cantidadInvalida: {value: {msg: 'La cantidad debe ser un numero entero entre 1 y 10'}},
+                        mantenimiento: {value: {msg: 'El recurso no esta disponible: esta en mantenimiento'}},
+                        finDeSemana: {value: {msg: 'No se atiende los fines de semana; elige un dia de lunes a viernes para el retiro'}},
+                        alias: {value: {msg: 'Envia solo fechaRetiro (fechaEntrega es su nombre anterior)'}},
+                        orden: {value: {msg: 'La hora de devolucion debe ser posterior a la hora de retiro'}},
+                        pasado: {value: {msg: 'La fecha y hora de retiro no pueden ser anteriores a ahora'}},
                         dosCampos: {value: {msg: 'Envia la hora de devolucion en un solo campo'}},
-                        horario: {value: {msg: 'La hora de entrega debe estar entre las 07:00 y las 18:00 (hora de Ecuador)'}},
-                        anticipacion: {value: {msg: 'La entrega no se puede programar con mas de 30 dias de anticipacion'}},
+                        horario: {value: {msg: 'La hora de retiro debe estar entre las 07:00 y las 18:00 (hora de Ecuador)'}},
+                        anticipacion: {value: {msg: 'El retiro no se puede programar con mas de 30 dias de anticipacion'}},
                         deuda: {value: {msg: 'Tienes penalizaciones pendientes por $9.00. Regularizalas con la asociacion antes de solicitar otro recurso'}}
                     }}}},
                     401: r401, 403: r403, 404: error('Recurso inexistente', 'Recurso no encontrado')
@@ -658,11 +700,18 @@ export default {
         '/api/prestamos/{id}/cancelar': {
             put: {
                 tags: ['Prestamos - Estudiante (HU-007, HU-008)'], summary: 'Cancelar mi solicitud (estudiante)', operationId: 'cancelarPrestamo', security: conToken,
-                description: 'Solo una solicitud `pendiente` (400 `Solo se puede cancelar una solicitud pendiente`); una ajena o inexistente responde 404. La respuesta trae `recurso` con su `nombre` y **no** incluye datos de devolucion (`fechaDevolucionProgramada`, `fechaDevolucionReal`, `devolucion`).',
+                description: 'Solo una solicitud `pendiente` (400 `Solo se puede cancelar una solicitud pendiente`); una ajena o inexistente responde 404. `motivoCancelacion` es obligatorio (10 a 200 caracteres, `MOTIVO_CANCELACION_MIN`/`_MAX`, sin espacios sobrantes); se guarda con `canceladoEn` y se avisa a todos los administradores (`<nombres apellidos> cancelo la solicitud de <recurso> (<cantidad> unidad(es)): <motivo>`, tambien por correo). La cancelacion libera el horario. La respuesta trae `recurso` con su `nombre` y **no** incluye datos de devolucion (`fechaDevolucionProgramada`, `fechaDevolucionReal`, `devolucion`).',
                 parameters: [idRuta('IdPrestamo')],
+                requestBody: {required: true, content: json({type: 'object', required: ['motivoCancelacion'], properties: {
+                    motivoCancelacion: {type: 'string', minLength: 10, maxLength: 200, description: 'Por que el estudiante cancela la solicitud', example: 'El grupo cambio la fecha de la exposicion'}
+                }}, {motivoCancelacion: 'El grupo cambio la fecha de la exposicion'})},
                 responses: {
                     200: ok('Solicitud cancelada', {type: 'object', properties: {msg: {type: 'string'}, prestamo: ref('Prestamo')}}),
-                    400: error('La solicitud no esta pendiente', 'Solo se puede cancelar una solicitud pendiente'),
+                    400: {description: 'Motivo vacio o fuera de rango, o la solicitud no esta pendiente', content: {'application/json': {schema: ref('Error'), examples: {
+                        vacio: {value: {msg: 'El motivo de cancelacion es obligatorio'}},
+                        rango: {value: {msg: 'El motivo de cancelacion debe tener entre 10 y 200 caracteres'}},
+                        estado: {value: {msg: 'Solo se puede cancelar una solicitud pendiente'}}
+                    }}}},
                     401: r401, 403: r403, 404: error('No existe o no es tuya', 'Solicitud no encontrada')
                 }
             }
@@ -696,7 +745,7 @@ export default {
         '/api/prestamos/{id}/aprobar': {
             put: {
                 tags: ['Prestamos - Administrador (HU-003)'], summary: 'Aprobar una solicitud y generar su QR (administrador)', operationId: 'aprobarPrestamo', security: conToken,
-                description: 'Genera un codigo aleatorio de 32 caracteres y su imagen QR, y notifica al estudiante. El recurso debe seguir disponible y sin otra solicitud aprobada.',
+                description: 'Genera un codigo aleatorio de 32 caracteres y su imagen QR, y notifica al estudiante (tambien por correo). El recurso no puede estar en `mantenimiento` y se vuelve a comprobar la capacidad: las unidades de otras solicitudes `aprobado`/`entregado` que se cruzan con el horario mas las de esta no pueden superar la cantidad del recurso (400 `El recurso no esta disponible en ese horario...: ya hay otras solicitudes aprobadas`). Aprobar no cambia el estado del recurso: pasa a `prestado` al entregarlo.',
                 parameters: [idRuta('IdPrestamo')],
                 responses: {
                     200: ok('Solicitud aprobada', {type: 'object', properties: {msg: {type: 'string'}, prestamo: ref('Prestamo'), qr: {type: 'string', example: 'data:image/png;base64,iVBORw0KGgo...'}}}),
@@ -732,7 +781,7 @@ export default {
                 requestBody: camposMovimiento(true, true),
                 responses: {
                     200: ok('Entrega o devolucion registrada', respuestaMovimiento),
-                    400: error('Codigo o datos invalidos, estado que no permite escanear, falta la evidencia o fuera de horario', MSG_HORARIO),
+                    400: error('Codigo o datos invalidos, estado que no permite escanear, falta la evidencia, fin de semana o fuera de horario', MSG_FIN_SEMANA),
                     401: r401, 403: r403, 404: error('Codigo inexistente o ya usado', 'Codigo QR no valido'),
                     503: r503Cloudinary
                 }
@@ -741,12 +790,16 @@ export default {
         '/api/prestamos/{id}/entregar': {
             put: {
                 tags: ['Prestamos - Administrador (HU-003)'], summary: 'Registrar la entrega de un prestamo aprobado (administrador)', operationId: 'entregarPrestamo', security: conToken,
-                description: `Alternativa al escaneo del QR. El prestamo debe estar \`aprobado\` y el recurso \`disponible\`. JSON o \`multipart/form-data\`.\n\n${reglasMovimiento}`,
+                description: `Alternativa al escaneo del QR. El prestamo debe estar \`aprobado\` y el recurso con unidades libres (no en \`mantenimiento\`). JSON o \`multipart/form-data\`.\n\n${reglasMovimiento}`,
                 parameters: [idRuta('IdPrestamo')],
                 requestBody: camposMovimiento(true),
                 responses: {
                     200: ok('Entrega registrada', respuestaMovimiento),
-                    400: error('Id o datos invalidos, prestamo no aprobado, antes de la hora programada o fuera de horario', 'Esta solicitud esta programada para el 01/12/2026 10:00, no se puede entregar antes'),
+                    400: {description: 'Id o datos invalidos, prestamo no aprobado, antes de la hora de retiro, sin unidades, fin de semana o fuera de horario', content: {'application/json': {schema: ref('Error'), examples: {
+                        antesDelRetiro: {value: {msg: 'Esta solicitud esta programada para retirarse el 03/12/2026 10:00, no se puede entregar antes'}},
+                        finDeSemana: {value: {msg: MSG_FIN_SEMANA}},
+                        horario: {value: {msg: MSG_HORARIO}}
+                    }}}},
                     401: r401, 403: r403, 404: error('No existe', 'Solicitud no encontrada'),
                     503: r503Cloudinary
                 }
@@ -765,7 +818,10 @@ export default {
                         penalizaciones: [{_id: ID_EJEMPLO, tipo: 'atraso', monto: 4.5, diasAtraso: 2, descripcion: 'Atraso de 2 dia(s) en la devolucion', estado: 'pendiente'}],
                         totalPenalizado: 4.5, advertencias: []
                     }),
-                    400: error('Id o datos invalidos, prestamo no entregado, falta la evidencia o fuera de horario', 'Adjunta una foto de evidencia del estado del recurso'),
+                    400: {description: 'Id o datos invalidos, prestamo no entregado, falta la evidencia, fin de semana o fuera de horario', content: {'application/json': {schema: ref('Error'), examples: {
+                        evidencia: {value: {msg: 'Adjunta una foto de evidencia del estado del recurso'}},
+                        finDeSemana: {value: {msg: MSG_FIN_SEMANA}}
+                    }}}},
                     401: r401, 403: r403, 404: error('No existe', 'Solicitud no encontrada'),
                     503: r503Cloudinary
                 }

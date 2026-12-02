@@ -104,12 +104,13 @@ describe('Maximo de solicitudes activas por estudiante', () => {
         expect(res.body.msg).toMatch(/penalizaciones pendientes por \$3\.00/)
     })
 
+    // regla nueva: "prestado" ya no bloquea (decide el calculo por cantidad y horario); "mantenimiento" si
     test('sin cupo agotado pasa a validar la disponibilidad del recurso', async () => {
         jest.spyOn(Prestamo, 'countDocuments').mockResolvedValue(0)
-        Recurso.findById.mockResolvedValue({...RECURSO, estado: 'prestado'})
+        Recurso.findById.mockResolvedValue({...RECURSO, estado: 'mantenimiento'})
         const res = await solicitar()
         expect(res.status).toBe(400)
-        expect(res.body.msg).toBe('El recurso no esta disponible')
+        expect(res.body.msg).toBe('El recurso no esta disponible: esta en mantenimiento')
     })
 
     test('GET /api/terminos informa maxSolicitudesActivas', async () => {

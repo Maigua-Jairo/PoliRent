@@ -1,7 +1,7 @@
 import Notificacion from '../models/Notificacion.js'
 import Prestamo from '../models/Prestamo.js'
 import {notificar, formatearFecha} from '../helpers/notificacionHelper.js'
-import {tarifas} from '../helpers/politicasHelper.js'
+import {avisarVencimiento} from '../helpers/recordatorioHelper.js'
 
 const DIAS_AVISO = 2
 const MS_DIA = 24 * 60 * 60 * 1000
@@ -22,17 +22,17 @@ const generarAvisosDevolucion = async (usuarioId) => {
     const ahora = Date.now()
     for(const prestamo of entregados){
         const diasRestantes = Math.ceil((new Date(prestamo.fechaDevolucion).getTime() - ahora) / MS_DIA)
-        const tipo = diasRestantes < 0 ? 'vencido' : diasRestantes <= DIAS_AVISO ? 'recordatorio' : null
-        if(!tipo) continue
-        const yaAvisado = await Notificacion.exists({usuario: usuarioId, prestamo: prestamo._id, tipo})
-        if(yaAvisado) continue
         const nombre = prestamo.recurso?.nombre ?? 'el recurso'
+        // vencido: el mismo aviso unico que envia el job de recordatorios (avisoVencimientoEnviado evita duplicarlo)
+        if(new Date(prestamo.fechaDevolucion).getTime() <= ahora){
+            await avisarVencimiento(prestamo)
+            continue
+        }
+        if(diasRestantes > DIAS_AVISO) continue
+        const yaAvisado = await Notificacion.exists({usuario: usuarioId, prestamo: prestamo._id, tipo: 'recordatorio'})
+        if(yaAvisado) continue
         const fecha = formatearFecha(prestamo.fechaDevolucion)
-        const mensaje = tipo === 'vencido'
-            ? `El plazo de devolucion de "${nombre}" vencio el ${fecha}. Devuelvelo lo antes posible. `
-                + `Cada dia de atraso genera una penalizacion del ${tarifas().atrasoPorDia} % del precio del recurso.`
-            : `Recuerda devolver "${nombre}" el ${fecha} (${diasRestantes <= 0 ? 'es hoy' : `faltan ${diasRestantes} dia(s)`}).`
-        await notificar(usuarioId, tipo, mensaje, prestamo._id)
+        await notificar(usuarioId, 'recordatorio', `Recuerda devolver "${nombre}" el ${fecha} (${diasRestantes <= 0 ? 'es hoy' : `faltan ${diasRestantes} dia(s)`}).`, prestamo._id)
     }
 }
 

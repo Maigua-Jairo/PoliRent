@@ -1,9 +1,10 @@
-import {FACULTADES} from '../models/Usuario.js'
+import {normalizarFacultad, MSG_FACULTAD} from '../config/facultades.js'
 import {ESTADOS_PRESTAMO} from '../models/Prestamo.js'
 import {ESTADOS_PENALIZACION} from '../models/Penalizacion.js'
 import {CATEGORIAS, ESTADOS} from '../models/Recurso.js'
 import {CONDICIONES, DIAS_MAX_PRESTAMO, normalizarFechaDevolucion, limiteMaximoDevolucion, horarioActivo, dentroDeHorario, horario,
-    limitesMotivoRechazo, reservaMaxDiasAnticipacion, fechaEcuador, esFechaISO, esHora, combinarFechaHora, diaSiguiente} from '../helpers/politicasHelper.js'
+    limitesMotivoRechazo, limitesMotivoCancelacion, reservaMaxDiasAnticipacion, fechaEcuador, esFechaISO, esHora, combinarFechaHora, diaSiguiente,
+    finesDeSemanaActivo, esFinDeSemana, diaHabilDesde, mensajeFinDeSemana, maxCantidadPorSolicitud, maxCantidadRecurso} from '../helpers/politicasHelper.js'
 
 const REGEX_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const SOLO_LETRAS = /^[A-Za-zÁÉÍÓÚáéíóúÑñÜü]+(\s[A-Za-zÁÉÍÓÚáéíóúÑñÜü]+)*$/
@@ -48,8 +49,8 @@ const errorCorreoInstitucional = (correo) => {
 const errorTelefono = (telefono) =>
     typeof telefono === 'string' && /^09\d{8}$/.test(telefono) ? '' : 'El telefono debe tener el formato 09XXXXXXXX'
 
-const errorFacultad = (facultad) =>
-    FACULTADES.includes(facultad) ? '' : `La facultad debe ser: ${FACULTADES.join(', ')}`
+// facultad de la lista oficial (codigo o nombre, sin distinguir mayusculas ni tildes)
+const errorFacultad = (facultad) => normalizarFacultad(facultad) ? '' : MSG_FACULTAD()
 
 const errorPassword = (password) => {
     if(!textoValido(password)) return 'La contraseña es obligatoria'
@@ -72,7 +73,7 @@ const responderPrimerError = (errores, res, next) => {
 }
 
 // campo de texto obligatorio: ausente o solo espacios, objeto o arreglo (operadores NoSQL) y longitud maxima.
-// `nombre` es el que ve el usuario en el mensaje ("El campo contrasena es obligatorio")
+// `nombre` es el que ve el usuario en el mensaje ("El campo contraseña es obligatorio")
 const errorCampoObligatorio = (valor, nombre, max) => {
     if(valor === undefined || valor === null) return `El campo ${nombre} es obligatorio`
     if(typeof valor !== 'string') return `El campo ${nombre} debe ser texto`
@@ -84,9 +85,9 @@ const errorCampoObligatorio = (valor, nombre, max) => {
 // [campo del cuerpo, nombre en el mensaje, longitud maxima]
 const CAMPOS_REGISTRO = [
     ['nombres', 'nombres', 50], ['apellidos', 'apellidos', 50], ['cedula', 'cedula', 10], ['correo', 'correo', 100],
-    ['telefono', 'telefono', 10], ['facultad', 'facultad', 100], ['password', 'contrasena', 72]
+    ['telefono', 'telefono', 10], ['facultad', 'facultad', 100], ['password', 'contraseña', 72]
 ]
-const CAMPOS_LOGIN = [['correo', 'correo', 100], ['password', 'contrasena', 72]]
+const CAMPOS_LOGIN = [['correo', 'correo', 100], ['password', 'contraseña', 72]]
 
 // valida los datos recibidos al registrarse
 const validarRegistro = (req, res, next) => {
@@ -96,7 +97,7 @@ const validarRegistro = (req, res, next) => {
         return res.status(400).json({msg: faltante})
     }
     const {nombres, apellidos, cedula, correo, telefono, facultad, password} = cuerpo
-    responderPrimerError([
+    const error = [
         errorNombre(nombres, 'El nombre'),
         errorNombre(apellidos, 'El apellido'),
         errorCedula(cedula),
@@ -104,7 +105,13 @@ const validarRegistro = (req, res, next) => {
         errorTelefono(telefono),
         errorFacultad(facultad),
         errorPassword(password)
-    ], res, next)
+    ].find(Boolean)
+    if(error){
+        return res.status(400).json({msg: error})
+    }
+    // se guarda el nombre canonico de la facultad
+    req.body.facultad = normalizarFacultad(facultad)
+    next()
 }
 
 // valida los datos recibidos al iniciar sesion (no exige el dominio institucional: el administrador puede tener otro)
@@ -127,16 +134,19 @@ const validarActualizarPerfil = (req, res, next) => {
     if(password !== undefined && !textoValido(passwordActual)){
         return res.status(400).json({msg: 'Debes enviar la contraseña actual'})
     }
-    if(facultad !== undefined && req.usuarioHeader?.rol === 'administrador'){
-        return res.status(400).json({msg: 'El administrador no tiene facultad'})
-    }
-    responderPrimerError([
+    // estudiante y administrador pueden cambiar su facultad (solo se valida cuando la envian)
+    const error = [
         nombres !== undefined && errorNombre(nombres, 'El nombre'),
         apellidos !== undefined && errorNombre(apellidos, 'El apellido'),
         telefono !== undefined && errorTelefono(telefono),
         facultad !== undefined && errorFacultad(facultad),
         password !== undefined && errorPassword(password)
-    ], res, next)
+    ].find(Boolean)
+    if(error){
+        return res.status(400).json({msg: error})
+    }
+    if(facultad !== undefined) req.body.facultad = normalizarFacultad(facultad)
+    next()
 }
 
 // valida el correo al solicitar la recuperacion de clave
@@ -232,6 +242,14 @@ const errorEtiquetasRecurso = (valor) => {
     return ''
 }
 
+// unidades del recurso: entero de 1 a MAX_CANTIDAD_RECURSO (numero, o texto con digitos en multipart); nunca objetos ni decimales
+const errorCantidadRecurso = (cantidad) => {
+    const maximo = maxCantidadRecurso()
+    const msg = `La cantidad del recurso debe ser un numero entero entre 1 y ${maximo}`
+    const numero = typeof cantidad === 'string' && /^\d+$/.test(cantidad.trim()) ? Number(cantidad.trim()) : cantidad
+    return Number.isInteger(numero) && numero >= 1 && numero <= maximo ? '' : msg
+}
+
 // imagen como texto: vacia (quitar la imagen) o una URL http(s) de hasta 500 caracteres
 const imagenTextoValida = (imagen) => typeof imagen === 'string'
     && (imagen.trim() === '' || (imagen.trim().length <= 500 && /^https?:\/\/\S+$/i.test(imagen.trim())))
@@ -239,7 +257,7 @@ const MSG_IMAGEN = 'La imagen debe ser una URL http(s) valida o un archivo'
 
 // errores de los campos enviados (solo los presentes); `creando` exige nombre y categoria
 const erroresRecurso = (cuerpo, creando) => {
-    const {nombre, descripcion, categoria, estado, imagen, precio, etiquetas} = cuerpo
+    const {nombre, descripcion, categoria, estado, imagen, precio, etiquetas, cantidad} = cuerpo
     const sistema = CAMPOS_SISTEMA_RECURSO.find(c => cuerpo[c] !== undefined)
     return [
         sistema && `El campo ${sistema} no se puede enviar`,
@@ -247,6 +265,7 @@ const erroresRecurso = (cuerpo, creando) => {
         (creando || categoria !== undefined) && errorCategoriaRecurso(categoria),
         descripcion !== undefined && errorDescripcionRecurso(descripcion),
         precio !== undefined && errorPrecioRecurso(precio),
+        cantidad !== undefined && errorCantidadRecurso(cantidad),
         etiquetas !== undefined && errorEtiquetasRecurso(etiquetas),
         estado !== undefined && errorEstadoRecurso(estado),
         imagen !== undefined && !imagenTextoValida(imagen) && MSG_IMAGEN
@@ -271,8 +290,8 @@ const validarRecurso = (req, res, next) => {
 // valida los datos recibidos al actualizar un recurso (solo los enviados)
 const validarActualizarRecurso = (req, res, next) => {
     const cuerpo = req.body ?? {}
-    const {nombre, descripcion, categoria, estado, imagen, precio, etiquetas} = cuerpo
-    if([nombre, descripcion, categoria, estado, imagen, precio, etiquetas].every(v => v === undefined) && !req.file){
+    const {nombre, descripcion, categoria, estado, imagen, precio, etiquetas, cantidad} = cuerpo
+    if([nombre, descripcion, categoria, estado, imagen, precio, etiquetas, cantidad].every(v => v === undefined) && !req.file){
         return res.status(400).json({msg: 'Envia al menos un campo a modificar'})
     }
     const error = erroresRecurso(cuerpo, false)
@@ -341,21 +360,21 @@ const mensajeHoraFuera = (campo) => {
     return `La hora de ${campo} debe estar entre las ${inicio} y las ${fin} (hora de Ecuador)`
 }
 
-// fecha y hora programadas de la entrega ({fecha} o {error}):
-// - con horaEntrega: ese dia (por defecto hoy) a esa hora
+// fecha y hora programadas del RETIRO ({fecha} o {error}):
+// - con horaRetiro: ese dia (por defecto hoy) a esa hora
 // - otro dia sin hora: a la hora de apertura
-// - hoy sin hora: el momento actual (antes de abrir, la apertura). Si ya cerro y el cliente no envio fechaEntrega
-//   (frontend anterior), se toma la apertura del dia siguiente; si la pidio para hoy, error
-const programarEntrega = (fechaEntrega, horaEntrega, ahora) => {
+// - hoy sin hora: el momento actual (antes de abrir, la apertura). Si ya cerro y el cliente no envio fechaRetiro
+//   (frontend anterior), se toma la apertura del siguiente dia de lunes a viernes; si la pidio para hoy, error
+const programarRetiro = (fechaRetiro, horaRetiro, ahora) => {
     const hoy = fechaEcuador(ahora)
     const {inicio, fin} = horario()
-    if(horaEntrega !== undefined) return {fecha: combinarFechaHora(fechaEntrega ?? hoy, horaEntrega)}
-    if(fechaEntrega !== undefined && fechaEntrega !== hoy) return {fecha: combinarFechaHora(fechaEntrega, inicio)}
+    if(horaRetiro !== undefined) return {fecha: combinarFechaHora(fechaRetiro ?? hoy, horaRetiro)}
+    if(fechaRetiro !== undefined && fechaRetiro !== hoy) return {fecha: combinarFechaHora(fechaRetiro, inicio)}
     if(!horarioActivo()) return {fecha: ahora}
     if(ahora < combinarFechaHora(hoy, inicio)) return {fecha: combinarFechaHora(hoy, inicio)}
     if(ahora <= combinarFechaHora(hoy, fin)) return {fecha: ahora}
-    if(fechaEntrega === undefined) return {fecha: combinarFechaHora(diaSiguiente(hoy), inicio)}
-    return {error: `Hoy ya no hay atencion (de ${inicio} a ${fin}, hora de Ecuador): elige una fecha de entrega a partir de manana`}
+    if(fechaRetiro === undefined) return {fecha: combinarFechaHora(diaHabilDesde(diaSiguiente(hoy)), inicio)}
+    return {error: `Hoy ya no hay atencion (de ${inicio} a ${fin}, hora de Ecuador): elige una fecha de retiro a partir de manana`}
 }
 
 // fecha de devolucion: "AAAA-MM-DD" (con horaDevolucion o, por defecto, a la hora de cierre) o fecha con hora
@@ -372,53 +391,93 @@ const programarDevolucion = (fechaDevolucion, horaDevolucion) => {
     return {fecha: normalizarFechaDevolucion(texto)}
 }
 
-// valida la solicitud de un prestamo. El horario se valida sobre las horas PROGRAMADAS de entrega y devolucion,
-// no sobre el momento en que se envia la solicitud (se puede pedir a las 20:00 para manana a las 10:00)
+// nombre nuevo con alias viejo (fechaRetiro / fechaEntrega): ambos con valores distintos -> error
+const campoConAlias = (cuerpo, nuevo, viejo) => {
+    const valorNuevo = cuerpo[nuevo]
+    const valorViejo = cuerpo[viejo]
+    if(valorNuevo !== undefined && valorViejo !== undefined && valorNuevo !== valorViejo){
+        return {error: `Envia solo ${nuevo} (${viejo} es su nombre anterior)`}
+    }
+    return {valor: valorNuevo !== undefined ? valorNuevo : valorViejo}
+}
+
+// cantidad de unidades pedidas: entero de 1 a MAX_CANTIDAD_POR_SOLICITUD (por defecto 1)
+const errorCantidadSolicitud = (cantidad) => {
+    const maximo = maxCantidadPorSolicitud()
+    const msg = `La cantidad debe ser un numero entero entre 1 y ${maximo}`
+    if(cantidad === undefined) return ''
+    const numero = typeof cantidad === 'string' && /^\d+$/.test(cantidad.trim()) ? Number(cantidad.trim()) : cantidad
+    return Number.isInteger(numero) && numero >= 1 && numero <= maximo ? '' : msg
+}
+
+// valida la solicitud de un prestamo. El horario se valida sobre las horas PROGRAMADAS de retiro y devolucion,
+// no sobre el momento en que se envia la solicitud (se puede pedir a las 20:00, o un sabado, para el lunes a las 10:00)
 const validarSolicitudPrestamo = (req, res, next) => {
-    const {recursoId, fechaDevolucion, fechaEntrega, horaEntrega, horaDevolucion, motivoPrestamo, aceptaTerminos, docenteReferencia} = req.body
-    const renombrado = errorCampoRenombrado(req.body, 'motivo', 'motivoPrestamo')
+    const cuerpo = req.body ?? {}
+    const {recursoId, fechaDevolucion, horaDevolucion, motivoPrestamo, aceptaTerminos, docenteReferencia, cantidad} = cuerpo
+    const renombrado = errorCampoRenombrado(cuerpo, 'motivo', 'motivoPrestamo')
     if(renombrado){
         return res.status(400).json({msg: renombrado})
     }
+    // "entrega" ahora se llama "retiro": se aceptan los dos nombres
+    const fechaAlias = campoConAlias(cuerpo, 'fechaRetiro', 'fechaEntrega')
+    const horaAlias = campoConAlias(cuerpo, 'horaRetiro', 'horaEntrega')
+    const errorAlias = fechaAlias.error || horaAlias.error
+    if(errorAlias){
+        return res.status(400).json({msg: errorAlias})
+    }
+    const fechaRetiro = fechaAlias.valor
+    const horaRetiro = horaAlias.valor
     if(typeof recursoId !== 'string' || !/^[0-9a-fA-F]{24}$/.test(recursoId)){
         return res.status(400).json({msg: 'El id del recurso no es valido'})
+    }
+    const errorCantidad = errorCantidadSolicitud(cantidad)
+    if(errorCantidad){
+        return res.status(400).json({msg: errorCantidad})
     }
     const devolucion = programarDevolucion(fechaDevolucion, horaDevolucion)
     if(devolucion.error){
         return res.status(400).json({msg: devolucion.error})
     }
-    if(fechaEntrega !== undefined && !esFechaISO(fechaEntrega)){
-        return res.status(400).json({msg: 'La fecha de entrega debe tener el formato AAAA-MM-DD y ser una fecha real'})
+    if(fechaRetiro !== undefined && !esFechaISO(fechaRetiro)){
+        return res.status(400).json({msg: 'La fecha de retiro debe tener el formato AAAA-MM-DD y ser una fecha real'})
     }
-    if(horaEntrega !== undefined && !esHora(horaEntrega)){
-        return res.status(400).json({msg: 'La hora de entrega debe tener el formato HH:mm (por ejemplo 10:00)'})
+    if(horaRetiro !== undefined && !esHora(horaRetiro)){
+        return res.status(400).json({msg: 'La hora de retiro debe tener el formato HH:mm (por ejemplo 10:00)'})
     }
     const ahora = new Date()
-    const entrega = programarEntrega(fechaEntrega, horaEntrega, ahora)
-    if(entrega.error){
-        return res.status(400).json({msg: entrega.error})
+    const retiro = programarRetiro(fechaRetiro, horaRetiro, ahora)
+    if(retiro.error){
+        return res.status(400).json({msg: retiro.error})
     }
     // se compara con el inicio del minuto actual: "10:15" enviado a las 10:15:40 no es pasado
-    if(entrega.fecha.getTime() < ahora.getTime() - (ahora.getTime() % 60000)){
-        return res.status(400).json({msg: 'La fecha y hora de entrega no pueden ser anteriores a ahora'})
+    if(retiro.fecha.getTime() < ahora.getTime() - (ahora.getTime() % 60000)){
+        return res.status(400).json({msg: 'La fecha y hora de retiro no pueden ser anteriores a ahora'})
     }
     const anticipacion = reservaMaxDiasAnticipacion()
-    if(entrega.fecha > limiteMaximoDevolucion(anticipacion, ahora)){
-        return res.status(400).json({msg: `La entrega no se puede programar con mas de ${anticipacion} dias de anticipacion`})
+    if(retiro.fecha > limiteMaximoDevolucion(anticipacion, ahora)){
+        return res.status(400).json({msg: `El retiro no se puede programar con mas de ${anticipacion} dias de anticipacion`})
     }
     if(devolucion.fecha <= ahora){
         return res.status(400).json({msg: 'La fecha de devolucion debe ser posterior a hoy'})
     }
     // estrictamente posterior: se permite el mismo dia, pero no a la misma hora ni antes
-    if(devolucion.fecha <= entrega.fecha){
-        return res.status(400).json({msg: 'La hora de devolucion debe ser posterior a la hora de entrega'})
+    if(devolucion.fecha <= retiro.fecha){
+        return res.status(400).json({msg: 'La hora de devolucion debe ser posterior a la hora de retiro'})
     }
-    // el limite se cuenta por dias calendario desde el dia de la entrega (hasta el final del dia "entrega + 30")
-    if(devolucion.fecha > limiteMaximoDevolucion(DIAS_MAX_PRESTAMO, entrega.fecha)){
+    // el limite se cuenta por dias calendario desde el dia del retiro (hasta el final del dia "retiro + 30")
+    if(devolucion.fecha > limiteMaximoDevolucion(DIAS_MAX_PRESTAMO, retiro.fecha)){
         return res.status(400).json({msg: `El prestamo no puede superar los ${DIAS_MAX_PRESTAMO} dias`})
     }
-    if(horarioActivo() && !dentroDeHorario(entrega.fecha)){
-        return res.status(400).json({msg: mensajeHoraFuera('entrega')})
+    // sabado y domingo no se atiende (dia de la semana en Ecuador); enviar la solicitud en fin de semana si se puede
+    if(finesDeSemanaActivo() && esFinDeSemana(retiro.fecha)){
+        return res.status(400).json({msg: mensajeFinDeSemana('el retiro')})
+    }
+    if(finesDeSemanaActivo() && esFinDeSemana(devolucion.fecha)){
+        return res.status(400).json({msg: mensajeFinDeSemana('la devolucion')})
+    }
+    if(horarioActivo() && !dentroDeHorario(retiro.fecha)){
+        return res.status(400).json({msg: mensajeHoraFuera('retiro')})
     }
     if(horarioActivo() && !dentroDeHorario(devolucion.fecha)){
         return res.status(400).json({msg: mensajeHoraFuera('devolucion')})
@@ -434,7 +493,8 @@ const validarSolicitudPrestamo = (req, res, next) => {
         return res.status(400).json({msg: error})
     }
     req.body.fechaDevolucion = devolucion.fecha
-    req.body.fechaEntregaProgramada = entrega.fecha
+    req.body.fechaRetiroProgramada = retiro.fecha
+    req.body.cantidad = cantidad === undefined ? 1 : Number(cantidad)
     next()
 }
 
@@ -480,6 +540,24 @@ const validarRechazo = (req, res, next) => {
         return res.status(400).json({msg: `El motivo de rechazo debe tener entre ${min} y ${max} caracteres`})
     }
     req.body.motivoRechazo = texto
+    next()
+}
+
+// motivoCancelacion obligatorio al cancelar una solicitud (MOTIVO_CANCELACION_MIN a _MAX caracteres, por defecto 10 a 200)
+const validarCancelacion = (req, res, next) => {
+    const motivo = req.body?.motivoCancelacion
+    if(motivo !== undefined && motivo !== null && typeof motivo !== 'string'){
+        return res.status(400).json({msg: 'El motivo de cancelacion debe ser texto'})
+    }
+    if(!textoValido(motivo)){
+        return res.status(400).json({msg: 'El motivo de cancelacion es obligatorio'})
+    }
+    const {min, max} = limitesMotivoCancelacion()
+    const texto = motivo.trim().replace(/\s+/g, ' ')
+    if(texto.length < min || texto.length > max){
+        return res.status(400).json({msg: `El motivo de cancelacion debe tener entre ${min} y ${max} caracteres`})
+    }
+    req.body.motivoCancelacion = texto
     next()
 }
 
@@ -637,6 +715,6 @@ const validarEliminarCuenta = (req, res, next) => {
 }
 
 export {validarRegistro, validarLogin, validarActualizarPerfil, validarRecuperarClave, validarRestablecerClave, validarRecurso, validarActualizarRecurso, validarIdRecurso, validarRecomendacion, validarMensajeAsistente,
-        validarSolicitudPrestamo, validarIdPrestamo, validarRechazo, validarEscaneo, validarMovimiento,
+        validarSolicitudPrestamo, validarIdPrestamo, validarRechazo, validarCancelacion, validarEscaneo, validarMovimiento,
         validarFiltrosReporte, validarFiltrosPenalizaciones, validarIdPenalizacion, validarAnulacion, validarComprobante, validarRechazoComprobante,
         validarFiltroNotificaciones, validarIdNotificacion, validarIdUsuario, validarEliminarCuenta}

@@ -5,7 +5,8 @@
 // actualizacion condicional ANTES de notificar (si dos ejecuciones coinciden, solo una gana).
 import Prestamo from '../models/Prestamo.js'
 import {notificar} from './notificacionHelper.js'
-import {horasRecordatorio, intervaloRecordatorioMin, formatearFechaHora} from './politicasHelper.js'
+import {horasRecordatorio, intervaloRecordatorioMin, formatearFechaHora, tarifas, fechaEcuador} from './politicasHelper.js'
+import {cantidadDe, retiroProgramado} from './disponibilidadHelper.js'
 
 const MS_HORA = 60 * 60 * 1000
 
@@ -43,17 +44,68 @@ const enviarRecordatorios = async (ahora = new Date()) => {
     return enviados
 }
 
+// tarifa vigente que se aplica desde el vencimiento (por hora si el retiro y la devolucion eran el mismo dia)
+const textoTarifaAtraso = (prestamo) => {
+    const t = tarifas()
+    const retiro = retiroProgramado(prestamo)
+    const mismoDia = retiro && fechaEcuador(retiro) === fechaEcuador(prestamo.fechaDevolucion)
+    const unidades = cantidadDe(prestamo) > 1 ? `, por cada una de las ${cantidadDe(prestamo)} unidades` : ''
+    return mismoDia
+        ? `${t.atrasoPorHora} % del precio por hora o fraccion, hasta ${t.atrasoPorDia} % el primer dia, y luego ${t.atrasoPorDia} % por dia${unidades}`
+        : `${t.atrasoPorDia} % del precio por dia o fraccion, hasta ${t.tope} %${unidades}`
+}
+
+const mensajeVencimiento = (prestamo) => `Tu prestamo de ${prestamo.recurso?.nombre ?? 'el recurso'} vencio el ${formatearFechaHora(prestamo.fechaDevolucion)}; `
+    + `desde ahora se genera penalizacion (${textoTarifaAtraso(prestamo)})`
+
+/**
+ * Aviso unico de prestamo vencido: marca avisoVencimientoEnviado con una actualizacion condicional ANTES de notificar
+ * (si el job y GET /api/notificaciones coinciden, solo uno gana). Devuelve true si envio el aviso.
+ */
+const avisarVencimiento = async (prestamo) => {
+    if (prestamo.avisoVencimientoEnviado) return false
+    const marcado = await Prestamo.updateOne(
+        {_id: prestamo._id, estado: 'entregado', avisoVencimientoEnviado: {$ne: true}},
+        {$set: {avisoVencimientoEnviado: true}}
+    )
+    if (!marcado?.modifiedCount) return false
+    await notificar(prestamo.usuario, 'vencido', mensajeVencimiento(prestamo), prestamo._id)
+    return true
+}
+
+/**
+ * Avisa una sola vez los prestamos entregados que ya vencieron.
+ * @returns {Promise<number>} cantidad de avisos enviados
+ */
+const enviarAvisosVencimiento = async (ahora = new Date()) => {
+    const instante = new Date(ahora).getTime()
+    const vencidos = await Prestamo.find({
+        estado: 'entregado',
+        fechaDevolucion: {$lte: new Date(instante)},
+        avisoVencimientoEnviado: {$ne: true}
+    }).populate('recurso', 'nombre').lean()
+    let enviados = 0
+    for (const prestamo of vencidos) {
+        if (prestamo.estado !== 'entregado' || !(new Date(prestamo.fechaDevolucion).getTime() <= instante)) continue
+        if (await avisarVencimiento(prestamo)) enviados += 1
+    }
+    return enviados
+}
+
 let ultimaEjecucion = 0
 let enCurso = false
 
-// ejecuta enviarRecordatorios como mucho una vez por intervalo; un fallo nunca se propaga
+// ejecuta enviarRecordatorios y los avisos de vencimiento como mucho una vez por intervalo; un fallo nunca se propaga.
+// Devuelve la cantidad de recordatorios enviados
 const ejecutarSiCorresponde = async (ahora = new Date()) => {
     const instante = new Date(ahora).getTime()
     if(enCurso || instante - ultimaEjecucion < intervaloRecordatorioMin() * 60 * 1000) return 0
     enCurso = true
     ultimaEjecucion = instante
     try{
-        return await enviarRecordatorios(ahora)
+        const recordatorios = await enviarRecordatorios(ahora)
+        await enviarAvisosVencimiento(ahora)
+        return recordatorios
     }catch(error){
         console.error(`No se pudieron enviar los recordatorios: ${error.message}`)
         return 0
@@ -86,4 +138,4 @@ const reiniciarRecordatorios = () => {
     enCurso = false
 }
 
-export {enviarRecordatorios, ejecutarSiCorresponde, iniciarRecordatorios, recordatoriosOportunistas, reiniciarRecordatorios}
+export {enviarRecordatorios, enviarAvisosVencimiento, avisarVencimiento, mensajeVencimiento, ejecutarSiCorresponde, iniciarRecordatorios, recordatoriosOportunistas, reiniciarRecordatorios}

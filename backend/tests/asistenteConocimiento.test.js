@@ -87,14 +87,17 @@ describe('Reglas del negocio para Gemini', () => {
         expect(reglas).toContain('como maximo 5 solicitudes activas')
         expect(reglas).toContain('30 dias calendario')
         expect(reglas).toContain('entre las 07:00 y las 18:00')
-        expect(reglas).toContain('5 % por cada dia o fraccion de atraso, 20 % si se devuelve danado o incompleto, 100 % si se pierde')
+        // regla nueva: la formula de penalizaciones (por dia, por hora en prestamos del mismo dia, por unidad) sale de reglaPenalizaciones()
+        expect(reglas).toContain('Por atraso: 5 % del precio x días de atraso')
+        expect(reglas).toContain('2 % del precio x horas de atraso')
+        expect(reglas).toContain('Daño o incompleto: 20 % del precio. Pérdida: 100 %')
         expect(reglas).toMatch(/pendiente a en revision .* a pagada/)
     })
 
     test('cambian con las variables de entorno', () => {
         process.env.PENALIZACION_DANIO = '25'
         process.env.HORARIO_INICIO = '08:00'
-        expect(reglasNegocio()).toContain('25 % si se devuelve danado')
+        expect(reglasNegocio()).toContain('Daño o incompleto: 25 % del precio')
         expect(reglasNegocio()).toContain('entre las 08:00')
     })
 

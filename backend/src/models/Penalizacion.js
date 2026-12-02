@@ -44,6 +44,8 @@ const PenalizacionSchema = new Schema({
     },
     // solo para el atraso: dias o fraccion de dia
     dias: Number,
+    // solo para el atraso de un prestamo del mismo dia (cobro por hora o fraccion)
+    horas: Number,
     descripcion:{
         type: String,
         trim: true,

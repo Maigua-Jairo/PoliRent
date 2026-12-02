@@ -2,6 +2,7 @@ import crypto from 'crypto'
 import Usuario from '../models/Usuario.js'
 import {crearTokenJWT} from '../helpers/jwtHelper.js'
 import {correoConfigurado, enviarCorreoRecuperacion} from '../config/mailer.js'
+import {FACULTADES_EPN} from '../config/facultades.js'
 
 const datosUsuario = (u) => ({
     id: u._id,
@@ -10,8 +11,8 @@ const datosUsuario = (u) => ({
     cedula: u.cedula,
     correo: u.correo,
     telefono: u.telefono,
-    // el administrador no tiene facultad: el campo no se incluye en sus respuestas
-    ...(u.rol !== 'administrador' ? {facultad: u.facultad} : {}),
+    // estudiante y administrador tienen facultad (null si un administrador antiguo aun no la eligio)
+    facultad: u.facultad ?? null,
     rol: u.rol
 })
 
@@ -62,7 +63,7 @@ const login = async (req, res) => {
             return res.status(401).json({msg: 'Correo no registrado'})
         }
         if(!(await usuarioBDD.matchPassword(password))){
-            return res.status(401).json({msg: 'Contrasena incorrecta'})
+            return res.status(401).json({msg: 'Contraseña incorrecta'})
         }
         const token = crearTokenJWT(usuarioBDD._id, usuarioBDD.rol, usuarioBDD.versionSesion)
         res.status(200).json({
@@ -148,7 +149,7 @@ const recuperarClave = async (req, res) => {
         // en desarrollo tambien se devuelve el token para probar el flujo sin revisar el correo
         res.status(200).json({msg: mensaje, ...(enDesarrollo && {token})})
     }catch(error){
-        res.status(500).json({msg: `Error al solicitar la recuperacion de clave - ${error}`})
+        res.status(500).json({msg: `Error al solicitar la recuperacion de la contraseña - ${error}`})
     }
 }
 
@@ -176,4 +177,9 @@ const restablecerClave = async (req, res) => {
     }
 }
 
-export {registro, login, logout, perfil, actualizarPerfil, recuperarClave, restablecerClave}
+// lista oficial de facultades para el combo del registro y del perfil (publico)
+const listarFacultades = (req, res) => {
+    res.status(200).json({facultades: FACULTADES_EPN.map(({codigo, nombre}) => ({codigo, nombre}))})
+}
+
+export {listarFacultades, registro, login, logout, perfil, actualizarPerfil, recuperarClave, restablecerClave}

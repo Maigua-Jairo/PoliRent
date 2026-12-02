@@ -73,7 +73,8 @@ describe('GET /api/penalizaciones/mis', () => {
         const res = await request(app).get('/api/penalizaciones/mis').set('Authorization', token(ESTUDIANTE))
         expect(res.status).toBe(200)
         expect(res.body).toMatchObject({total: 3, totalAdeudado: 25.5, totalAtrasoEnCurso: 40})
-        expect(res.body.atrasoEnCurso).toEqual([{prestamo: 'v1', recurso: {_id: 'r1', nombre: 'Laptop'}, diasAtraso: 2, montoAcumulado: 40}])
+        // cantidad y horasAtraso son campos nuevos (cantidad prestada y cobro por hora en prestamos del mismo dia)
+        expect(res.body.atrasoEnCurso).toEqual([{prestamo: 'v1', recurso: {_id: 'r1', nombre: 'Laptop'}, cantidad: 1, diasAtraso: 2, horasAtraso: null, montoAcumulado: 40}])
         expect(Prestamo.find).toHaveBeenCalledWith(expect.objectContaining({usuario: ESTUDIANTE._id, estado: 'entregado'}))
     })
 

@@ -44,22 +44,28 @@ Las variables del **backend** son secretas y solo se configuran en el servicio d
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | ✅ | — |
 | `GEMINI_API_KEY` (opcional; sin ella se usa el asistente local) | ✅ | — |
 | `GEMINI_MODEL`, `GEMINI_TIMEOUT_MS` (opcionales) | ✅ | — |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` (correo de recuperación) | ✅ | — |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` (correo de recuperación y de notificaciones) | ✅ | — |
+| `NOTIFICAR_POR_CORREO` (true): las notificaciones importantes también se envían por correo (requiere SMTP) | ✅ | — |
 | `INSTITUTIONAL_EMAIL_DOMAIN` | ✅ | — |
-| `PENALIZACION_ATRASO_DIA` (5), `PENALIZACION_DANIO` (20), `PENALIZACION_PERDIDA` (100): penalizaciones en % del precio del recurso | ✅ | — |
-| `HORARIO_INICIO` (07:00), `HORARIO_FIN` (18:00), `VALIDAR_HORARIO` (true): horario de entrega y devolución, hora de Ecuador | ✅ | — |
+| `PENALIZACION_ATRASO_DIA` (5), `PENALIZACION_DANIO` (20), `PENALIZACION_PERDIDA` (100): penalizaciones en % del precio del recurso (por unidad) | ✅ | — |
+| `PENALIZACION_ATRASO_HORA` (2): % del precio por hora de atraso en préstamos del mismo día (tope: `PENALIZACION_ATRASO_DIA`) | ✅ | — |
+| `HORARIO_INICIO` (07:00), `HORARIO_FIN` (18:00), `VALIDAR_HORARIO` (true): horario de retiro y devolución, hora de Ecuador | ✅ | — |
+| `VALIDAR_FINES_DE_SEMANA` (true): no se programa, entrega ni recibe en sábado o domingo | ✅ | — |
+| `MAX_CANTIDAD_POR_SOLICITUD` (10), `MAX_CANTIDAD_RECURSO` (1000): unidades por solicitud y por recurso | ✅ | — |
+| `MOTIVO_CANCELACION_MIN` (10), `MOTIVO_CANCELACION_MAX` (200): longitud del motivo al cancelar una solicitud | ✅ | — |
 | `MAX_SOLICITUDES_ACTIVAS` (5): solicitudes pendientes, aprobadas o entregadas que un estudiante puede tener a la vez | ✅ | — |
 | `MOTIVO_RECHAZO_MIN` (30), `MOTIVO_RECHAZO_MAX` (200): longitud del motivo al rechazar una solicitud | ✅ | — |
-| `ENTREGA_TOLERANCIA_MIN` (30): minutos antes de la hora programada en los que ya se puede entregar | ✅ | — |
-| `RESERVA_MAX_DIAS_ANTICIPACION` (30): días máximos de anticipación de la entrega | ✅ | — |
+| `ENTREGA_TOLERANCIA_MIN` (30): minutos antes de la hora de retiro en los que ya se puede entregar | ✅ | — |
+| `RESERVA_MAX_DIAS_ANTICIPACION` (30): días máximos de anticipación del retiro | ✅ | — |
 | `RECORDATORIO_HORAS_ANTES` (24,1), `RECORDATORIO_INTERVALO_MIN` (15): recordatorios automáticos de devolución | ✅ | — |
 | `VITE_API_URL` | — | ✅ |
 
 ## Despliegue en Render
 
 - **Backend** (Web Service): raíz `backend`, build `npm install`, start `npm start`.
+- **Correo**: el plan gratuito de Render bloquea los puertos SMTP salientes (25, 465 y 587), así que con `SMTP_*` el correo puede no salir en producción (se registra el error en consola y la acción sigue normalmente). Para que funcione hay que usar un plan con SMTP habilitado o cambiar `config/mailer.js` por una API de correo por HTTP (no implementado).
 - **Frontend** (Static Site): raíz `frontend`, build `npm install && npm run build`, carpeta publicada `dist`. Agregar la regla *Rewrite* `/*` → `/index.html` para que las rutas de React (`/perfil`, `/login`, …) funcionen al recargar la página.
 
 ## Administradores
 
-El registro público siempre crea cuentas con rol `estudiante` (ningún endpoint crea administradores). El sistema trabaja con un único administrador, que no tiene facultad. Para convertir una cuenta en administrador, cambia su campo `rol` a `administrador` directamente en la colección `usuarios` de MongoDB.
+El registro público siempre crea cuentas con rol `estudiante` (ningún endpoint crea administradores). El sistema trabaja con un único administrador, que también elige su facultad desde su perfil (`GET /api/facultades`). Para convertir una cuenta en administrador, cambia su campo `rol` a `administrador` directamente en la colección `usuarios` de MongoDB.

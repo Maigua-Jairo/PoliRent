@@ -37,7 +37,7 @@ afterEach(() => {
     delete process.env.ENTREGA_TOLERANCIA_MIN
 })
 
-describe('A1. Administrador sin facultad', () => {
+describe('A1. Facultad: obligatoria solo para el estudiante', () => {
     test('la facultad es obligatoria solo para estudiantes', () => {
         const admin = new Usuario({nombres: 'Luis', apellidos: 'Paz', cedula: '1710034065', correo: 'admin@asociacion.org', telefono: '0991234567', password: 'x', rol: 'administrador'})
         expect(admin.validateSync()?.errors?.facultad).toBeUndefined()
@@ -45,21 +45,25 @@ describe('A1. Administrador sin facultad', () => {
         expect(estudiante.validateSync().errors.facultad).toBeDefined()
     })
 
-    test('el perfil del administrador no incluye facultad; el del estudiante si', async () => {
-        sesion({...ADMIN, facultad: 'Ingeniería Civil'})
+    // cambio de regla (revision de facultades): el administrador SI tiene facultad y puede cambiarla
+    test('el perfil del administrador incluye su facultad, igual que el del estudiante', async () => {
+        sesion({...ADMIN, facultad: 'Ingeniería Mecánica'})
         const admin = await request(app).get('/api/perfil').set('Authorization', token(ADMIN))
         expect(admin.status).toBe(200)
-        expect(admin.body.usuario).not.toHaveProperty('facultad')
+        expect(admin.body.usuario.facultad).toBe('Ingeniería Mecánica')
         sesion(ESTUDIANTE)
         const estudiante = await request(app).get('/api/perfil').set('Authorization', token(ESTUDIANTE))
         expect(estudiante.body.usuario.facultad).toBe('Ingeniería Civil')
     })
 
-    test('el administrador no puede guardar una facultad en su perfil', async () => {
-        sesion(ADMIN)
-        const res = await request(app).put('/api/perfil').set('Authorization', token(ADMIN)).send({facultad: 'Ingeniería Civil'})
-        expect(res.status).toBe(400)
-        expect(res.body.msg).toBe('El administrador no tiene facultad')
+    test('el administrador puede guardar una facultad de la lista en su perfil', async () => {
+        const guardado = {...ADMIN, facultad: 'Escuela de Formación de Tecnólogos', save: async () => guardado}
+        jest.spyOn(Usuario, 'findById')
+            .mockReturnValueOnce({select: () => Promise.resolve(ADMIN)})
+            .mockResolvedValueOnce(guardado)
+        const res = await request(app).put('/api/perfil').set('Authorization', token(ADMIN)).send({facultad: 'fim'})
+        expect(res.status).toBe(200)
+        expect(res.body.usuario.facultad).toBe('Ingeniería Mecánica')
     })
 })
 
@@ -261,7 +265,7 @@ describe('A3. Entrega: solo desde aprobado y no antes de la hora programada', ()
         prestamo = nuevo({fechaEntregaProgramada: programada})
         const res = await entregar()
         expect(res.status).toBe(400)
-        expect(res.body.msg).toBe(`Esta solicitud esta programada para el ${formatearFechaHora(programada)}, no se puede entregar antes`)
+        expect(res.body.msg).toBe(`Esta solicitud esta programada para retirarse el ${formatearFechaHora(programada)}, no se puede entregar antes`)
         expect(res.body.msg).toMatch(/el \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}, no se puede/)
         expect(prestamo.estado).toBe('aprobado')
     })
@@ -295,7 +299,7 @@ describe('A3. Entrega: solo desde aprobado y no antes de la hora programada', ()
         prestamo = nuevo({fechaEntregaProgramada: new Date(Date.now() + DIA), codigoQR: 'a'.repeat(32)})
         const res = await request(app).post('/api/prestamos/escanear').set('Authorization', token(ADMIN)).send({codigo: 'a'.repeat(32)})
         expect(res.status).toBe(400)
-        expect(res.body.msg).toMatch(/^Esta solicitud esta programada para el/)
+        expect(res.body.msg).toMatch(/^Esta solicitud esta programada para retirarse el/)
     })
 
     test('la notificacion de devolucion nombra a quien recibio el recurso', async () => {
@@ -316,7 +320,8 @@ describe('A3. Cancelar solo una solicitud pendiente', () => {
         jest.spyOn(Prestamo, 'findById').mockImplementation(() => Promise.resolve(prestamo))
         jest.spyOn(Recurso, 'findById').mockReturnValue(consulta({_id: ID_OTRO, nombre: 'Proyector Epson'}))
     })
-    const cancelar = () => request(app).put(`/api/prestamos/${ID}/cancelar`).set('Authorization', token(ESTUDIANTE))
+    // regla nueva: motivoCancelacion obligatorio (10 a 200 caracteres)
+    const cancelar = () => request(app).put(`/api/prestamos/${ID}/cancelar`).set('Authorization', token(ESTUDIANTE)).send({motivoCancelacion: 'Ya no necesito el recurso'})
 
     test.each(['aprobado', 'entregado', 'devuelto', 'rechazado', 'cancelado'])('una solicitud %s no se cancela (400)', async (estado) => {
         prestamo = documento({_id: ID, usuario: ESTUDIANTE._id, recurso: ID_OTRO, estado})

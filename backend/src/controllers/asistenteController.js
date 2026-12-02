@@ -1,11 +1,13 @@
 import Recurso from '../models/Recurso.js'
 import Prestamo, {ESTADOS_ACTIVOS} from '../models/Prestamo.js'
 import {recomendarRecursos} from '../helpers/recomendacionHelper.js'
-import {responderLocal, responderDeuda, esPreguntaDeuda, esPreguntaSolicitudes, responderSolicitudesActivas, PREGUNTAS_FRECUENTES} from '../helpers/asistenteHelper.js'
+import {responderLocal, responderDeuda, esPreguntaDeuda, esPreguntaSolicitudes, responderSolicitudesActivas, PREGUNTAS_FRECUENTES,
+    esPreguntaCalculoPenalizacion, responderCalculoPenalizacion} from '../helpers/asistenteHelper.js'
+import {cantidadDe, retiroProgramado} from '../helpers/disponibilidadHelper.js'
 import {maxSolicitudesActivas} from '../helpers/politicasHelper.js'
 import {resumenPenalizaciones} from '../helpers/penalizacionHelper.js'
 import {consultarGemini} from '../helpers/geminiHelper.js'
-import {datosRecurso} from './recomendacionController.js'
+import {datosRecurso, recursosRecomendables} from './recomendacionController.js'
 
 const MAX_RECOMENDACIONES = 5
 // con catalogos grandes, a Gemini solo se le envian los mejores candidatos del motor local
@@ -40,12 +42,32 @@ const contarSolicitudesActivas = async (usuario) => usuario?.rol === 'estudiante
 const notaMaximoSolicitudes = (activas, maximo) => ` Recuerda que ya tienes ${activas} solicitudes activas, el máximo permitido (${maximo}): `
     + 'cancela una solicitud pendiente, espera la respuesta o devuelve un recurso antes de reservar otro.'
 
+// prestamos entregados y vencidos del estudiante con lo necesario para calcular su atraso de hoy
+const prestamosVencidos = async (usuario, ahora) => {
+    if (usuario?.rol !== 'estudiante') return []
+    const vencidos = await Prestamo.find({usuario: usuario._id, estado: 'entregado', fechaDevolucion: {$lt: ahora}}).populate('recurso', 'nombre precio').lean()
+    return vencidos.map(p => ({recurso: p.recurso, fechaRetiro: retiroProgramado(p), fechaDevolucion: p.fechaDevolucion, cantidad: cantidadDe(p)}))
+}
+
 // Asistente: ayuda sobre PoliRent + recomendacion de recursos; publico, con sesion opcional
 const conversar = async (req, res) => {
     const mensaje = req.body.mensaje.trim()
     const historial = req.body.historial ?? []
     const esEstudiante = req.usuarioHeader?.rol === 'estudiante'
     try {
+        // "¿cuanto pagaria si devuelvo tarde?": formula paso a paso con las tarifas vigentes (misma funcion que la devolucion),
+        // con el precio real del recurso nombrado y, con sesion de estudiante, lo que ya acumulan sus prestamos vencidos
+        if (esPreguntaCalculoPenalizacion(mensaje)) {
+            const ahora = new Date()
+            const [recursos, vencidos, prestamoActivo] = await Promise.all([
+                Recurso.find({}).select('nombre precio').lean(),
+                prestamosVencidos(req.usuarioHeader, ahora),
+                buscarPrestamoActivo(req.usuarioHeader)
+            ])
+            const calculo = responderCalculoPenalizacion(mensaje, {recursos, vencidos, ahora})
+            return res.status(200).json({tipo: calculo.tipo, respuesta: calculo.respuesta, enlaces: calculo.enlaces, recomendaciones: [], prestamoActivo, motor: 'local'})
+        }
+
         // "¿cuanto debo?": se responde con los datos reales del estudiante, sin el motor local ni Gemini
         if (esPreguntaDeuda(mensaje)) {
             const [resumen, prestamoActivo] = await Promise.all([
@@ -71,7 +93,7 @@ const conversar = async (req, res) => {
         }
 
         const [disponibles, prestamoActivo] = await Promise.all([
-            Recurso.find({estado: 'disponible'}).lean(),
+            recursosRecomendables(),
             buscarPrestamoActivo(req.usuarioHeader)
         ])
         // todos los recursos con algun parecido, de mas a menos relevante

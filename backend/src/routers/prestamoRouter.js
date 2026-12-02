@@ -4,7 +4,7 @@ import {solicitarPrestamo, misPrestamos, detallePrestamo, historialPrestamos, ca
 import {verificarTokenJWT} from '../middlewares/authMiddleware.js'
 import {permitirRoles} from '../middlewares/roleMiddleware.js'
 import {subirEvidenciaPrestamo} from '../middlewares/uploadMiddleware.js'
-import {validarSolicitudPrestamo, validarIdPrestamo, validarRechazo, validarEscaneo, validarMovimiento, validarFiltrosReporte} from '../middlewares/validationMiddleware.js'
+import {validarSolicitudPrestamo, validarIdPrestamo, validarRechazo, validarCancelacion, validarEscaneo, validarMovimiento, validarFiltrosReporte} from '../middlewares/validationMiddleware.js'
 const router = Router()
 
 const soloEstudiante = [verificarTokenJWT, permitirRoles('estudiante')]
@@ -15,7 +15,8 @@ router.post('/prestamos', soloEstudiante, validarSolicitudPrestamo, solicitarPre
 router.get('/prestamos/mis', soloEstudiante, misPrestamos)
 // HU-008: historial con filtros por estado y fechas
 router.get('/historial', soloEstudiante, validarFiltrosReporte, historialPrestamos)
-router.put('/prestamos/:id/cancelar', soloEstudiante, validarIdPrestamo, cancelarPrestamo)
+// cancelar exige motivoCancelacion (10 a 200 caracteres)
+router.put('/prestamos/:id/cancelar', soloEstudiante, validarIdPrestamo, validarCancelacion, cancelarPrestamo)
 
 // QR de una solicitud aprobada lo ve su dueño o el administrador
 router.get('/prestamos/:id/qr', verificarTokenJWT, validarIdPrestamo, verQR)

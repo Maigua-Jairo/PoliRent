@@ -95,11 +95,12 @@ describe('C2-C4. Preguntas frecuentes nuevas y corregidas', () => {
         expect(preguntaDe(mensaje)).toBe(id)
     })
 
-    test('pedir para hoy explica el horario y que la devolucion es posterior a la entrega (desde horario())', () => {
+    // "entrega" ahora se llama "retiro" (fecha y hora en que el estudiante recoge el recurso)
+    test('pedir para hoy explica el horario y que la devolucion es posterior al retiro (desde horario())', () => {
         process.env.HORARIO_INICIO = '08:00'
         const texto = respuestaDe('pedir_hoy')
         expect(texto).toMatch(/entre las 08:00 y las 18:00/)
-        expect(texto).toMatch(/la devolución debe ser posterior a la entrega/)
+        expect(texto).toMatch(/la devolución debe ser posterior al retiro/)
     })
 
     test('los recordatorios usan las horas configuradas', () => {
@@ -122,8 +123,8 @@ describe('C6. Gemini conoce las reglas nuevas (sin red)', () => {
     test('reglasNegocio incluye maximo, horas de entrega y devolucion, cancelar y recordatorios', () => {
         const reglas = reglasNegocio()
         expect(reglas).toContain('como maximo 5 solicitudes activas')
-        expect(reglas).toContain('fecha y hora de entrega')
-        expect(reglas).toContain('La devolucion debe ser posterior a la entrega')
+        expect(reglas).toContain('fecha y hora de retiro')
+        expect(reglas).toContain('La devolucion debe ser posterior al retiro')
         expect(reglas).toContain('solo puede cancelar una solicitud pendiente')
         expect(reglas).toContain('recordatorios automaticos 24 y 1 hora(s) antes')
     })

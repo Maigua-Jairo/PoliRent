@@ -1,16 +1,10 @@
 import { Schema, model } from "mongoose"
 import bcrypt from 'bcrypt'
 import crypto from 'crypto'
+import {NOMBRES_FACULTADES} from '../config/facultades.js'
 
-const FACULTADES = [
-    'Escuela de Formación de Tecnólogos',
-    'Ingeniería Civil',
-    'Ingeniería Mecánica',
-    'Ingeniería en Sistemas',
-    'Ingeniería Química',
-    'Ingeniería Eléctrica y Electrónica',
-    'Ingeniería Ambiental'
-]
+// lista oficial (config/facultades.js); se guarda el nombre completo
+const FACULTADES = NOMBRES_FACULTADES
 
 const UsuarioSchema = new Schema({
     nombres:{
@@ -41,11 +35,13 @@ const UsuarioSchema = new Schema({
         required: true,
         trim: true
     },
-    // solo los estudiantes tienen facultad; el administrador (unico, asignado en la base de datos) no la tiene
+    // estudiantes y administrador eligen su facultad (obligatoria solo para el estudiante).
+    // La lista cerrada se valida en validationMiddleware (sin enum aqui: los usuarios con un valor
+    // antiguo fuera de la lista siguen funcionando hasta que envien una facultad nueva)
     facultad:{
         type: String,
-        required: function(){ return this.rol !== 'administrador' },
-        enum: FACULTADES
+        trim: true,
+        required: function(){ return this.rol !== 'administrador' }
     },
     password:{
         type: String,

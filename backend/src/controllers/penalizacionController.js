@@ -32,6 +32,8 @@ const datosPenalizacion = (p) => ({
     monto: p.monto,
     // dias de atraso (solo en el tipo atraso); en la base de datos sigue siendo dias
     diasAtraso: p.dias ?? null,
+    // horas de atraso cuando el prestamo era del mismo dia (cobro por hora); null en los demas casos
+    horasAtraso: p.horas ?? null,
     descripcion: p.descripcion,
     estado: p.estado,
     // fecha en que se registro la penalizacion (createdAt) y del pago (null si aun no esta pagada)

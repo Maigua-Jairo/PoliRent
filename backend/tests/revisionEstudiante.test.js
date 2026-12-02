@@ -64,8 +64,8 @@ describe('B1. Registro: solo correo institucional exacto y campos con su nombre'
     })
 
     test.each([
-        ['password', undefined, 'El campo contrasena es obligatorio'],
-        ['password', '   ', 'El campo contrasena es obligatorio'],
+        ['password', undefined, 'El campo contraseña es obligatorio'],
+        ['password', '   ', 'El campo contraseña es obligatorio'],
         ['correo', '', 'El campo correo es obligatorio'],
         ['nombres', '  ', 'El campo nombres es obligatorio'],
         ['facultad', undefined, 'El campo facultad es obligatorio'],
@@ -93,11 +93,11 @@ describe('B1. Login con mensajes distintos', () => {
         jest.spyOn(Usuario, 'findOne').mockResolvedValue({matchPassword: async () => false})
         const res = await login({correo: 'ana@epn.edu.ec', password: 'Otra1234'})
         expect(res.status).toBe(401)
-        expect(res.body.msg).toBe('Contrasena incorrecta')
+        expect(res.body.msg).toBe('Contraseña incorrecta')
     })
 
     test.each([
-        [{correo: 'ana@epn.edu.ec'}, 'El campo contrasena es obligatorio'],
+        [{correo: 'ana@epn.edu.ec'}, 'El campo contraseña es obligatorio'],
         [{correo: '  ', password: 'Clave1234'}, 'El campo correo es obligatorio'],
         [{correo: {$gt: ''}, password: 'Clave1234'}, 'El campo correo debe ser texto']
     ])('campos vacios o invalidos %j (400)', async (cuerpo, msg) => {
@@ -110,11 +110,13 @@ describe('B1. Login con mensajes distintos', () => {
         jest.spyOn(Usuario, 'findOne').mockResolvedValue({_id: 'a1', rol: 'administrador', versionSesion: 0, nombres: 'Luis', apellidos: 'Paz', matchPassword: async () => true})
         const res = await login({correo: 'directiva@gmail.com', password: 'Clave1234'})
         expect(res.status).toBe(200)
-        expect(res.body.usuario).not.toHaveProperty('facultad')
+        // el administrador ahora tiene facultad: uno antiguo sin facultad la recibe en null
+        expect(res.body.usuario.facultad).toBeNull()
     })
 })
 
-describe('B3. Hora de entrega y de devolucion', () => {
+// "entrega" ahora se llama "retiro" (fechaRetiro, horaRetiro, fechaRetiroProgramada); los nombres viejos siguen como alias
+describe('B3. Hora de retiro y de devolucion', () => {
     const base = () => ({recursoId: ID_RECURSO, motivoPrestamo: 'Exposicion', aceptaTerminos: true, docenteReferencia: {nombre: 'Carlos Ruiz', correo: 'carlos.ruiz@epn.edu.ec'}})
     const solicitar = (cuerpo) => request(app).post('/api/prestamos').set('Authorization', token(ESTUDIANTE)).send({...base(), ...cuerpo})
     const MANANA = diaEcuador(1)
@@ -128,47 +130,51 @@ describe('B3. Hora de entrega y de devolucion', () => {
         jest.spyOn(Prestamo, 'create').mockImplementation(async (datos) => ({_id: 'nuevo', estado: 'pendiente', ...datos}))
     })
 
-    test('manana de 10:00 a 16:30: guarda la entrega programada y la devolucion en hora de Ecuador', async () => {
+    test('manana de 10:00 a 16:30 con los nombres viejos (alias): guarda el retiro programado y la devolucion en hora de Ecuador', async () => {
         process.env.VALIDAR_HORARIO = 'true'
         const res = await solicitar({fechaEntrega: MANANA, horaEntrega: '10:00', fechaDevolucion: MANANA, horaDevolucion: '16:30'})
         expect(res.status).toBe(201)
         const datos = Prestamo.create.mock.calls[0][0]
-        expect(datos.fechaEntregaProgramada.toISOString()).toBe(combinarFechaHora(MANANA, '10:00').toISOString())
+        expect(datos.fechaRetiroProgramada.toISOString()).toBe(combinarFechaHora(MANANA, '10:00').toISOString())
         expect(datos.fechaDevolucion.toISOString()).toBe(combinarFechaHora(MANANA, '16:30').toISOString())
+        expect(res.body.prestamo.fechaRetiroProgramada).toBe(combinarFechaHora(MANANA, '10:00').toISOString())
         expect(res.body.prestamo.fechaEntregaProgramada).toBe(combinarFechaHora(MANANA, '10:00').toISOString())
     })
 
-    test.each([['05:00'], ['07:00']])('entrega 07:00 y devolucion %s el mismo dia -> 400', async (horaDevolucion) => {
-        const res = await solicitar({fechaEntrega: MANANA, horaEntrega: '07:00', fechaDevolucion: MANANA, horaDevolucion})
+    test.each([['05:00'], ['07:00']])('retiro 07:00 y devolucion %s el mismo dia -> 400', async (horaDevolucion) => {
+        const res = await solicitar({fechaRetiro: MANANA, horaRetiro: '07:00', fechaDevolucion: MANANA, horaDevolucion})
         expect(res.status).toBe(400)
-        expect(res.body.msg).toBe('La hora de devolucion debe ser posterior a la hora de entrega')
+        expect(res.body.msg).toBe('La hora de devolucion debe ser posterior a la hora de retiro')
     })
 
-    test('la devolucion por defecto es a las 18:00 y la entrega de otro dia, a la apertura', async () => {
-        const res = await solicitar({fechaEntrega: MANANA, fechaDevolucion: diaEcuador(3)})
+    test('la devolucion por defecto es a las 18:00 y el retiro de otro dia, a la apertura', async () => {
+        const res = await solicitar({fechaRetiro: MANANA, fechaDevolucion: diaEcuador(3)})
         expect(res.status).toBe(201)
         const datos = Prestamo.create.mock.calls[0][0]
-        expect(datos.fechaEntregaProgramada.toISOString()).toBe(combinarFechaHora(MANANA, '07:00').toISOString())
+        expect(datos.fechaRetiroProgramada.toISOString()).toBe(combinarFechaHora(MANANA, '07:00').toISOString())
         expect(datos.fechaDevolucion.toISOString()).toBe(combinarFechaHora(diaEcuador(3), '18:00').toISOString())
     })
 
-    test('pedir hoy para hoy: sin fecha ni hora de entrega se programa para ahora', async () => {
+    test('pedir hoy para hoy: sin fecha ni hora de retiro se programa para ahora', async () => {
         const antes = Date.now()
         const res = await solicitar({fechaDevolucion: new Date(Date.now() + 2 * HORA).toISOString()})
         expect(res.status).toBe(201)
-        const programada = Prestamo.create.mock.calls[0][0].fechaEntregaProgramada.getTime()
+        const programada = Prestamo.create.mock.calls[0][0].fechaRetiroProgramada.getTime()
         expect(programada).toBeGreaterThanOrEqual(antes)
         expect(programada).toBeLessThanOrEqual(Date.now())
     })
 
     test.each([
         ['horaDevolucion junto a fechaDevolucion con hora', {fechaDevolucion: `${diaEcuador(3)}T10:00:00-05:00`, horaDevolucion: '11:00'}, 'Envia la hora de devolucion en un solo campo'],
-        ['entrega en el pasado', {fechaEntrega: diaEcuador(-1), horaEntrega: '10:00', fechaDevolucion: diaEcuador(2)}, 'La fecha y hora de entrega no pueden ser anteriores a ahora'],
-        ['fecha de entrega imposible', {fechaEntrega: '2026-02-31', fechaDevolucion: diaEcuador(2)}, 'La fecha de entrega debe tener el formato AAAA-MM-DD y ser una fecha real'],
-        ['hora de entrega mal escrita', {fechaEntrega: MANANA, horaEntrega: '25:00', fechaDevolucion: diaEcuador(2)}, 'La hora de entrega debe tener el formato HH:mm (por ejemplo 10:00)'],
+        ['retiro en el pasado', {fechaRetiro: diaEcuador(-1), horaRetiro: '10:00', fechaDevolucion: diaEcuador(2)}, 'La fecha y hora de retiro no pueden ser anteriores a ahora'],
+        ['fecha de retiro imposible', {fechaRetiro: '2026-02-31', fechaDevolucion: diaEcuador(2)}, 'La fecha de retiro debe tener el formato AAAA-MM-DD y ser una fecha real'],
+        ['hora de retiro mal escrita', {fechaRetiro: MANANA, horaRetiro: '25:00', fechaDevolucion: diaEcuador(2)}, 'La hora de retiro debe tener el formato HH:mm (por ejemplo 10:00)'],
+        ['fecha vieja (alias) mal escrita', {fechaEntrega: '2026-02-31', fechaDevolucion: diaEcuador(2)}, 'La fecha de retiro debe tener el formato AAAA-MM-DD y ser una fecha real'],
+        ['fechaRetiro y fechaEntrega distintas', {fechaRetiro: MANANA, fechaEntrega: diaEcuador(2), fechaDevolucion: diaEcuador(3)}, 'Envia solo fechaRetiro (fechaEntrega es su nombre anterior)'],
+        ['horaRetiro y horaEntrega distintas', {fechaRetiro: MANANA, horaRetiro: '10:00', horaEntrega: '11:00', fechaDevolucion: diaEcuador(3)}, 'Envia solo horaRetiro (horaEntrega es su nombre anterior)'],
         ['hora de devolucion como objeto', {fechaDevolucion: diaEcuador(2), horaDevolucion: {$gt: ''}}, 'La hora de devolucion debe tener el formato HH:mm (por ejemplo 16:30)'],
-        ['entrega con mas de 30 dias de anticipacion', {fechaEntrega: diaEcuador(32), fechaDevolucion: diaEcuador(33)}, 'La entrega no se puede programar con mas de 30 dias de anticipacion'],
-        ['mas de 30 dias entre entrega y devolucion', {fechaEntrega: diaEcuador(5), fechaDevolucion: diaEcuador(36)}, 'El prestamo no puede superar los 30 dias']
+        ['retiro con mas de 30 dias de anticipacion', {fechaRetiro: diaEcuador(32), fechaDevolucion: diaEcuador(33)}, 'El retiro no se puede programar con mas de 30 dias de anticipacion'],
+        ['mas de 30 dias entre retiro y devolucion', {fechaRetiro: diaEcuador(5), fechaDevolucion: diaEcuador(36)}, 'El prestamo no puede superar los 30 dias']
     ])('rechaza %s (400)', async (_, cuerpo, msg) => {
         const res = await solicitar(cuerpo)
         expect(res.status).toBe(400)
@@ -176,30 +182,30 @@ describe('B3. Hora de entrega y de devolucion', () => {
         expect(Prestamo.create).not.toHaveBeenCalled()
     })
 
-    test('30 dias contados desde la entrega (no desde hoy) se aceptan', async () => {
-        const res = await solicitar({fechaEntrega: diaEcuador(10), fechaDevolucion: diaEcuador(40)})
+    test('30 dias contados desde el retiro (no desde hoy) se aceptan', async () => {
+        const res = await solicitar({fechaRetiro: diaEcuador(10), fechaDevolucion: diaEcuador(40)})
         expect(res.status).toBe(201)
     })
 
-    test('el horario se valida sobre la hora programada de entrega', async () => {
+    test('el horario se valida sobre la hora programada de retiro', async () => {
         process.env.VALIDAR_HORARIO = 'true'
-        const res = await solicitar({fechaEntrega: MANANA, horaEntrega: '06:30', fechaDevolucion: diaEcuador(2)})
+        const res = await solicitar({fechaRetiro: MANANA, horaRetiro: '06:30', fechaDevolucion: diaEcuador(2)})
         expect(res.status).toBe(400)
-        expect(res.body.msg).toBe('La hora de entrega debe estar entre las 07:00 y las 18:00 (hora de Ecuador)')
+        expect(res.body.msg).toBe('La hora de retiro debe estar entre las 07:00 y las 18:00 (hora de Ecuador)')
     })
 
     test('y sobre la hora programada de devolucion', async () => {
         process.env.VALIDAR_HORARIO = 'true'
-        const res = await solicitar({fechaEntrega: MANANA, horaEntrega: '10:00', fechaDevolucion: diaEcuador(2), horaDevolucion: '19:00'})
+        const res = await solicitar({fechaRetiro: MANANA, horaRetiro: '10:00', fechaDevolucion: diaEcuador(2), horaDevolucion: '19:00'})
         expect(res.status).toBe(400)
         expect(res.body.msg).toBe('La hora de devolucion debe estar entre las 07:00 y las 18:00 (hora de Ecuador)')
     })
 
-    test('la hora de envio no importa: un cliente sin fecha de entrega recibe la proxima apertura dentro del horario', async () => {
+    test('la hora de envio no importa: un cliente sin fecha de retiro recibe la proxima apertura dentro del horario', async () => {
         process.env.VALIDAR_HORARIO = 'true'
         const res = await solicitar({fechaDevolucion: diaEcuador(3)})
         expect(res.status).toBe(201)
-        const programada = Prestamo.create.mock.calls[0][0].fechaEntregaProgramada
+        const programada = Prestamo.create.mock.calls[0][0].fechaRetiroProgramada
         const minutos = Number(formatearFechaHora(programada).slice(11, 13)) * 60 + Number(formatearFechaHora(programada).slice(14, 16))
         expect(minutos).toBeGreaterThanOrEqual(7 * 60)
         expect(minutos).toBeLessThanOrEqual(18 * 60)

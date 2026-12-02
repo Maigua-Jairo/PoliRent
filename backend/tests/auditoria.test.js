@@ -281,7 +281,8 @@ describe('Propiedad (IDOR): mismo 404 para "no existe" y "no es tuyo"', () => {
 
     test.each([['get', `/api/prestamos/${ID}`], ['get', `/api/prestamos/${ID}/qr`], ['put', `/api/prestamos/${ID}/cancelar`]])('%s %s de otro estudiante -> 404', async (metodo, ruta) => {
         jest.spyOn(Prestamo, 'findById').mockImplementation(() => consulta(ajeno()))
-        const res = await request(app)[metodo](ruta).set('Authorization', token(ESTUDIANTE))
+        // cancelar exige motivoCancelacion (regla nueva); con el motivo valido sigue respondiendo 404
+        const res = await request(app)[metodo](ruta).set('Authorization', token(ESTUDIANTE)).send({motivoCancelacion: 'Ya no necesito el recurso'})
         expect(res.status).toBe(404)
         expect(res.body.msg).toBe('Solicitud no encontrada')
     })
@@ -302,7 +303,8 @@ describe('Estados y concurrencia en prestamos', () => {
         prestamo.save = async () => { throw versionError() }
         jest.spyOn(Prestamo, 'findById').mockResolvedValue(prestamo)
         jest.spyOn(Recurso, 'findById').mockResolvedValue({_id: 'r1', nombre: 'Proyector', estado: 'disponible'})
-        jest.spyOn(Prestamo, 'exists').mockResolvedValue(null)
+        // la capacidad se comprueba con las otras solicitudes aprobadas o entregadas (ninguna)
+        jest.spyOn(Prestamo, 'find').mockReturnValue(consulta([]))
         const res = await request(app).put(`/api/prestamos/${ID}/aprobar`).set('Authorization', token(ADMIN))
         expect(res.status).toBe(400)
         expect(res.body.msg).toMatch(/al mismo tiempo/)
@@ -324,8 +326,9 @@ describe('Estados y concurrencia en prestamos', () => {
         const prestamo = documento({_id: ID, usuario: ESTUDIANTE._id, estado: 'pendiente'})
         prestamo.save = async () => { throw versionError() }
         jest.spyOn(Prestamo, 'findById').mockResolvedValue(prestamo)
-        const res = await request(app).put(`/api/prestamos/${ID}/cancelar`).set('Authorization', token(ESTUDIANTE))
+        const res = await request(app).put(`/api/prestamos/${ID}/cancelar`).set('Authorization', token(ESTUDIANTE)).send({motivoCancelacion: 'Ya no necesito el recurso'})
         expect(res.status).toBe(400)
+        expect(res.body.msg).toMatch(/al mismo tiempo/)
     })
 
     test('los esquemas de prestamo y penalizacion usan control de version optimista', () => {

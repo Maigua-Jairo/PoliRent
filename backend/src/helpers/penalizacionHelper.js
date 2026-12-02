@@ -1,6 +1,7 @@
 import Penalizacion, {ESTADOS_DEUDA} from '../models/Penalizacion.js'
 import Prestamo from '../models/Prestamo.js'
-import {calcularAtraso} from './politicasHelper.js'
+import {calcularPenalizacionAtraso} from './politicasHelper.js'
+import {cantidadDe, retiroProgramado} from './disponibilidadHelper.js'
 
 const redondear = (x) => Math.round(x * 100) / 100
 const sumar = (lista, campo) => redondear(lista.reduce((s, item) => s + (Number(item[campo]) || 0), 0))
@@ -22,11 +23,16 @@ const atrasosEnCurso = async (usuarioId, ahora = new Date()) => {
         .populate('recurso', 'nombre precio')
         .lean()
     return vencidos.map(p => {
-        const {dias, monto} = calcularAtraso(p.fechaDevolucion, ahora, p.recurso?.precio)
+        // misma funcion que la devolucion: por hora en prestamos del mismo dia y por la cantidad prestada
+        const {dias, monto, tipoCalculo, horas} = calcularPenalizacionAtraso({
+            fechaRetiro: retiroProgramado(p), fechaDevolucion: p.fechaDevolucion, fechaReal: ahora, precio: p.recurso?.precio, cantidad: cantidadDe(p)
+        })
         return {
             prestamo: p._id,
             recurso: {_id: p.recurso?._id ?? null, nombre: p.recurso?.nombre ?? 'Recurso eliminado'},
+            cantidad: cantidadDe(p),
             diasAtraso: dias,
+            horasAtraso: tipoCalculo === 'hora' ? horas : null,
             montoAcumulado: monto
         }
     })

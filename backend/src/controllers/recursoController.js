@@ -1,6 +1,7 @@
 import Recurso from '../models/Recurso.js'
 import Prestamo, { ESTADOS_ACTIVOS } from '../models/Prestamo.js'
 import { cloudinaryConfigurado, subirImagen, eliminarImagen } from '../config/cloudinary.js'
+import { agregarDisponibilidad } from '../helpers/disponibilidadHelper.js'
 
 const MSG_SIN_CLOUDINARY = 'La subida de imagenes no esta disponible: falta configurar Cloudinary'
 const MSG_NOMBRE_REPETIDO = 'Ya existe un recurso con ese nombre'
@@ -21,7 +22,7 @@ const listaEtiquetas = (valor) => {
 
 //  registrar un recurso
 const crearRecurso = async (req, res) => {
-    const { nombre, descripcion, categoria, estado, imagen, etiquetas, precio } = req.body
+    const { nombre, descripcion, categoria, estado, imagen, etiquetas, precio, cantidad } = req.body
     try {
         // el nombre ya llega sin espacios sobrantes (validarRecurso)
         if (await nombreRepetido(nombre)) {
@@ -42,7 +43,8 @@ const crearRecurso = async (req, res) => {
             estado,
             imagen: imagenSubida ? imagenSubida.url : imagen?.trim(),
             imagenId: imagenSubida?.publicId ?? null,
-            precio: precio !== undefined ? Number(precio) : undefined
+            precio: precio !== undefined ? Number(precio) : undefined,
+            cantidad: cantidad !== undefined ? Number(cantidad) : undefined
         })
         res.status(201).json({ msg: 'Recurso registrado correctamente', recurso })
     } catch (error) {
@@ -79,7 +81,8 @@ const listarRecursos = async (req, res) => {
             filtro.estado = estado
         }
         const recursos = await Recurso.find(filtro).sort({ createdAt: -1 })
-        res.status(200).json({ total: recursos.length, recursos })
+        // cantidad y unidades libres ahora: una sola agregacion para todo el listado
+        res.status(200).json({ total: recursos.length, recursos: await agregarDisponibilidad(recursos) })
     } catch (error) {
         res.status(500).json({ msg: `Error al listar los recursos - ${error}` })
     }
@@ -92,7 +95,8 @@ const detalleRecurso = async (req, res) => {
         if (!recurso) {
             return res.status(404).json({ msg: 'Recurso no encontrado' })
         }
-        res.status(200).json(recurso)
+        const [conCantidad] = await agregarDisponibilidad([recurso])
+        res.status(200).json(conCantidad)
     } catch (error) {
         res.status(500).json({ msg: `Error al consultar el recurso - ${error}` })
     }
@@ -100,7 +104,7 @@ const detalleRecurso = async (req, res) => {
 
 // actualizar un recurso
 const actualizarRecurso = async (req, res) => {
-    const { nombre, descripcion, categoria, estado, imagen, etiquetas, precio } = req.body
+    const { nombre, descripcion, categoria, estado, imagen, etiquetas, precio, cantidad } = req.body
     try {
         const recurso = await Recurso.findById(req.params.id)
         if (!recurso) {
@@ -116,6 +120,7 @@ const actualizarRecurso = async (req, res) => {
         if (estado !== undefined) recurso.estado = estado
         if (etiquetas !== undefined) recurso.etiquetas = listaEtiquetas(etiquetas)
         if (precio !== undefined) recurso.precio = Number(precio)
+        if (cantidad !== undefined) recurso.cantidad = Number(cantidad)
         // una imagen subida reemplaza a la anterior; una URL en texto solo se usa si no hay archivo
         let imagenAnteriorId = null
         if (req.file) {

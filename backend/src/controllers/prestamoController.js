@@ -4,14 +4,17 @@ import Penalizacion from '../models/Penalizacion.js'
 import {generarCodigoQR, generarImagenQR} from '../helpers/qrHelper.js'
 import {notificar, notificarAdministradores, formatearFecha} from '../helpers/notificacionHelper.js'
 import {rangoFechas} from '../helpers/reporteHelper.js'
-import {TERMINOS_VERSION, horarioActivo, dentroDeHorario, mensajeHorario, calcularPenalizaciones, toleranciaEntregaMin, formatearFechaHora, maxSolicitudesActivas} from '../helpers/politicasHelper.js'
+import {TERMINOS_VERSION, horarioActivo, dentroDeHorario, mensajeHorario, calcularPenalizaciones, toleranciaEntregaMin, formatearFechaHora, maxSolicitudesActivas,
+    finesDeSemanaActivo, esFinDeSemana, MSG_FIN_DE_SEMANA} from '../helpers/politicasHelper.js'
+import {cantidadDe, retiroProgramado, prestamosActivosDe, verificarCapacidad, picoOcupacion} from '../helpers/disponibilidadHelper.js'
 import {deudaPenalizaciones, formatoDolares} from '../helpers/penalizacionHelper.js'
 import {datosPenalizacion} from './penalizacionController.js'
 import {cloudinaryConfigurado, subirImagen, eliminarImagen} from '../config/cloudinary.js'
 import {MSG_CONFLICTO, esConflictoVersion} from '../helpers/responseHelper.js'
 
 const CAMPOS_USUARIO = 'nombres apellidos cedula correo facultad'
-const CAMPOS_RECURSO = 'nombre categoria estado imagen precio'
+const CAMPOS_RECURSO = 'nombre categoria estado imagen precio cantidad'
+const MSG_MANTENIMIENTO = 'El recurso no esta disponible: esta en mantenimiento'
 const MSG_SIN_CLOUDINARY = 'La subida de imagenes no esta disponible: falta configurar Cloudinary'
 const CONDICIONES_CON_EVIDENCIA = ['danado', 'incompleto']
 
@@ -35,11 +38,16 @@ const datosPrestamo = (p) => ({
     estado: p.estado,
     // nombres claros en la API; en la base de datos siguen siendo motivo, fechaDevolucion y fechaEntrega
     motivoPrestamo: p.motivo,
-    fechaEntregaProgramada: p.fechaEntregaProgramada ?? null,
+    cantidad: cantidadDe(p),
+    // dia y hora en que el estudiante RETIRA el recurso; fechaEntregaProgramada es su nombre anterior (alias, mismo valor)
+    fechaRetiroProgramada: retiroProgramado(p),
+    fechaEntregaProgramada: retiroProgramado(p),
     fechaDevolucionProgramada: p.fechaDevolucion,
     fechaEntregaReal: p.fechaEntrega,
     fechaDevolucionReal: p.fechaDevolucionReal,
     motivoRechazo: p.motivoRechazo,
+    motivoCancelacion: p.motivoCancelacion ?? '',
+    canceladoEn: p.canceladoEn ?? null,
     terminos: p.terminos?.version ? {version: p.terminos.version, aceptadoEn: p.terminos.aceptadoEn} : null,
     docenteReferencia: p.docenteReferencia?.nombre
         ? {nombre: p.docenteReferencia.nombre, correo: p.docenteReferencia.correo, telefono: p.docenteReferencia.telefono ?? ''}
@@ -59,9 +67,17 @@ const responderError = (res, error, texto) => esConflictoVersion(error)
     ? res.status(400).json({msg: MSG_CONFLICTO})
     : res.status(500).json({msg: `${texto} - ${error}`})
 
-// HU-007: solicitar un prestamo (las fechas de entrega y devolucion ya llegan normalizadas por validarSolicitudPrestamo)
+// orden de llegada de dos solicitudes (createdAt y _id): la mas antigua conserva su lugar
+const llegoAntes = (a, b) => {
+    const ta = a.createdAt ? new Date(a.createdAt).getTime() : -Infinity
+    const tb = b.createdAt ? new Date(b.createdAt).getTime() : -Infinity
+    return ta !== tb ? ta < tb : String(a._id) < String(b._id)
+}
+
+// HU-007: solicitar un prestamo (las fechas de retiro y devolucion ya llegan normalizadas por validarSolicitudPrestamo)
 const solicitarPrestamo = async (req, res) => {
-    const {recursoId, fechaDevolucion, fechaEntregaProgramada, motivoPrestamo, docenteReferencia} = req.body
+    const {recursoId, fechaDevolucion, fechaRetiroProgramada, motivoPrestamo, docenteReferencia} = req.body
+    const cantidad = req.body.cantidad ?? 1
     try{
         const recurso = await Recurso.findById(recursoId)
         if(!recurso){
@@ -80,13 +96,24 @@ const solicitarPrestamo = async (req, res) => {
                 ? `Tienes penalizaciones pendientes por ${formatoDolares(deuda.total)}, de las cuales ${formatoDolares(deuda.enRevision)} estan en revision. Podras solicitar otro recurso cuando el administrador confirme el pago`
                 : `Tienes penalizaciones pendientes por ${formatoDolares(deuda.total)}. Regularizalas con la asociacion antes de solicitar otro recurso`})
         }
-        if(recurso.estado !== 'disponible'){
-            return res.status(400).json({msg: 'El recurso no esta disponible'})
+        // un recurso en mantenimiento no se presta sin importar el horario; "prestado" ya no bloquea:
+        // lo decide el calculo por cantidad y horario
+        if(recurso.estado === 'mantenimiento'){
+            return res.status(400).json({msg: MSG_MANTENIMIENTO})
+        }
+        if(cantidad > cantidadDe(recurso)){
+            return res.status(400).json({msg: `Solo hay ${cantidadDe(recurso)} unidad(es) de este recurso`})
+        }
+        const intervalo = {inicio: fechaRetiroProgramada, fin: fechaDevolucion, cantidad}
+        const capacidad = verificarCapacidad(recurso, await prestamosActivosDe(recurso._id), intervalo)
+        if(!capacidad.cabe){
+            return res.status(400).json({msg: capacidad.msg})
         }
         const prestamo = await Prestamo.create({
             usuario: req.usuarioHeader._id,
             recurso: recurso._id,
-            fechaEntregaProgramada: new Date(fechaEntregaProgramada),
+            cantidad,
+            fechaRetiroProgramada: new Date(fechaRetiroProgramada),
             fechaDevolucion: new Date(fechaDevolucion),
             motivo: motivoPrestamo?.trim(),
             terminos: {version: TERMINOS_VERSION, aceptadoEn: new Date()},
@@ -103,8 +130,16 @@ const solicitarPrestamo = async (req, res) => {
             await Prestamo.deleteOne({_id: prestamo._id})
             return res.status(400).json({msg: mensajeMaximoSolicitudes(maximo)})
         }
+        // lo mismo con el horario: dos estudiantes que piden la ultima unidad a la vez. Se vuelve a calcular con las
+        // solicitudes que llegaron antes que esta; si ya no cabe, la mas nueva se borra
+        const anteriores = (await prestamosActivosDe(recurso._id, {excluir: prestamo._id})).filter(p => llegoAntes(p, prestamo))
+        if(picoOcupacion(anteriores, new Date(fechaRetiroProgramada).getTime(), new Date(fechaDevolucion).getTime()) + cantidad > cantidadDe(recurso)){
+            await Prestamo.deleteOne({_id: prestamo._id})
+            return res.status(400).json({msg: 'El recurso no esta disponible en ese horario: otra persona acaba de reservarlo'})
+        }
         // HU-010: se avisa a los administradores que hay una solicitud pendiente de revision
-        notificarAdministradores('solicitud_nueva', `${req.usuarioHeader.nombres} ${req.usuarioHeader.apellidos} solicito "${recurso.nombre}".`, prestamo._id)
+        notificarAdministradores('solicitud_nueva', `${req.usuarioHeader.nombres} ${req.usuarioHeader.apellidos} solicito "${recurso.nombre}" `
+            + `(${cantidad} unidad(es)) para retirarlo el ${formatearFechaHora(fechaRetiroProgramada)} y devolverlo el ${formatearFechaHora(fechaDevolucion)}.`, prestamo._id)
         res.status(201).json({msg: 'Solicitud de prestamo enviada correctamente', prestamo: datosPrestamo(prestamo)})
     }catch(error){
         res.status(500).json({msg: `Error al solicitar el prestamo - ${error}`})
@@ -145,8 +180,9 @@ const detallePrestamo = async (req, res) => {
     }
 }
 
-// HU-007: el estudiante cancela una solicitud que aun esta pendiente (una aprobada ya no se cancela)
+// HU-007: el estudiante cancela una solicitud que aun esta pendiente (una aprobada ya no se cancela), con motivo obligatorio
 const cancelarPrestamo = async (req, res) => {
+    const {motivoCancelacion} = req.body
     try{
         const prestamo = await Prestamo.findById(req.params.id)
         if(!prestamo || !esDelUsuario(prestamo, req.usuarioHeader)){
@@ -157,8 +193,14 @@ const cancelarPrestamo = async (req, res) => {
         }
         prestamo.estado = 'cancelado'
         prestamo.codigoQR = undefined
+        prestamo.motivoCancelacion = motivoCancelacion
+        prestamo.canceladoEn = new Date()
         await prestamo.save()
         const recurso = await Recurso.findById(prestamo.recurso, 'nombre')
+        // la cancelacion libera el horario (deja de contar en la disponibilidad) y se avisa a todos los administradores
+        const estudiante = req.usuarioHeader
+        notificarAdministradores('cancelado', `${estudiante.nombres} ${estudiante.apellidos} cancelo la solicitud de ${recurso?.nombre ?? 'un recurso'} `
+            + `(${cantidadDe(prestamo)} unidad(es)): ${motivoCancelacion}`, prestamo._id)
         // un prestamo cancelado nunca se entrego: la respuesta no lleva datos de devolucion
         const {fechaDevolucionProgramada, fechaDevolucionReal, devolucion, ...datos} = datosPrestamo(prestamo)
         res.status(200).json({msg: 'Solicitud cancelada correctamente', prestamo: {
@@ -218,19 +260,28 @@ const aprobarPrestamo = async (req, res) => {
             return res.status(400).json({msg: `No se puede aprobar una solicitud ${prestamo.estado}`})
         }
         const recurso = await Recurso.findById(prestamo.recurso)
-        if(!recurso || recurso.estado !== 'disponible'){
+        if(!recurso || recurso.estado === 'mantenimiento'){
             return res.status(400).json({msg: 'El recurso ya no esta disponible'})
         }
-        const ocupado = await Prestamo.exists({recurso: prestamo.recurso, estado: {$in: ['aprobado', 'entregado']}})
-        if(ocupado){
-            return res.status(400).json({msg: 'El recurso ya tiene otra solicitud aprobada'})
+        // se vuelve a comprobar la capacidad con las solicitudes ya aprobadas o entregadas en ese horario.
+        // Aprobar no cambia el estado del recurso: pasa a "prestado" al entregarlo
+        const aprobadas = await prestamosActivosDe(recurso._id, {excluir: prestamo._id, estados: ['aprobado', 'entregado']})
+        const capacidad = verificarCapacidad(recurso, aprobadas, {
+            inicio: retiroProgramado(prestamo) ?? prestamo.createdAt ?? new Date(),
+            fin: prestamo.fechaDevolucion,
+            cantidad: cantidadDe(prestamo)
+        })
+        if(!capacidad.cabe){
+            return res.status(400).json({msg: `${capacidad.msg}: ya hay otras solicitudes aprobadas`})
         }
         prestamo.estado = 'aprobado'
         prestamo.codigoQR = generarCodigoQR()
         prestamo.aprobadoPor = req.usuarioHeader._id
         await prestamo.save()
         const qr = await generarImagenQR(prestamo.codigoQR)
-        notificar(prestamo.usuario, 'aprobado', `Tu solicitud de "${recurso.nombre}" fue aprobada. Coordina el retiro del recurso con la asociacion estudiantil.`, prestamo._id)
+        const retiro = retiroProgramado(prestamo)
+        notificar(prestamo.usuario, 'aprobado', `Tu solicitud de "${recurso.nombre}" (${cantidadDe(prestamo)} unidad(es)) fue aprobada. `
+            + (retiro ? `Retiralo el ${formatearFechaHora(retiro)} en la asociacion estudiantil.` : 'Coordina el retiro del recurso con la asociacion estudiantil.'), prestamo._id)
         res.status(200).json({msg: 'Solicitud aprobada correctamente', prestamo: datosPrestamo(prestamo), qr})
     }catch(error){
         responderError(res, error, 'Error al aprobar la solicitud')
@@ -277,6 +328,10 @@ const verQR = async (req, res) => {
     }
 }
 
+// unidades del recurso que ya estan fuera (prestamos entregados), sin contar el prestamo indicado
+const unidadesEntregadas = async (recursoId, excluir) => (await prestamosActivosDe(recursoId, {excluir, estados: ['entregado']}))
+    .reduce((total, p) => total + cantidadDe(p), 0)
+
 const MSG_ESTADO_ESPERADO = {
     entrega: (estado) => `Solo se puede registrar la entrega de una solicitud aprobada (la solicitud esta ${estado})`,
     devolucion: (estado) => `Solo se puede registrar la devolucion de un prestamo entregado (la solicitud esta ${estado})`
@@ -292,27 +347,39 @@ const registrarMovimiento = async (req, res, prestamo, esperada = null) => {
     if(!accion){
         return res.status(400).json({msg: `La solicitud esta ${prestamo.estado}`})
     }
-    // no se entrega antes de la hora programada (menos ENTREGA_TOLERANCIA_MIN); las solicitudes antiguas no la tienen
-    if(accion === 'entrega' && prestamo.fechaEntregaProgramada){
-        const programada = new Date(prestamo.fechaEntregaProgramada)
+    // no se entrega antes de la hora de retiro programada (menos ENTREGA_TOLERANCIA_MIN); las solicitudes antiguas no la tienen
+    if(accion === 'entrega' && retiroProgramado(prestamo)){
+        const programada = new Date(retiroProgramado(prestamo))
         if(Date.now() < programada.getTime() - toleranciaEntregaMin() * 60 * 1000){
-            return res.status(400).json({msg: `Esta solicitud esta programada para el ${formatearFechaHora(programada)}, no se puede entregar antes`})
+            return res.status(400).json({msg: `Esta solicitud esta programada para retirarse el ${formatearFechaHora(programada)}, no se puede entregar antes`})
         }
     }
     const condicion = req.body.condicion || 'bueno'
     if(accion === 'devolucion' && CONDICIONES_CON_EVIDENCIA.includes(condicion) && !req.file){
         return res.status(400).json({msg: 'Adjunta una foto de evidencia del estado del recurso'})
     }
-    // declarar una perdida no es una entrega fisica: no se valida el horario
-    if(horarioActivo() && !(accion === 'devolucion' && condicion === 'perdido') && !dentroDeHorario(new Date())){
+    // declarar una perdida no es una entrega fisica: no se valida el horario ni el dia
+    const esPerdida = accion === 'devolucion' && condicion === 'perdido'
+    if(finesDeSemanaActivo() && !esPerdida && esFinDeSemana(new Date())){
+        return res.status(400).json({msg: MSG_FIN_DE_SEMANA})
+    }
+    if(horarioActivo() && !esPerdida && !dentroDeHorario(new Date())){
         return res.status(400).json({msg: mensajeHorario()})
     }
     const recurso = await Recurso.findById(prestamo.recurso)
     if(!recurso){
         return res.status(404).json({msg: 'El recurso de esta solicitud ya no existe'})
     }
-    if(accion === 'entrega' && recurso.estado !== 'disponible'){
-        return res.status(400).json({msg: 'El recurso no esta disponible para la entrega'})
+    // un recurso en mantenimiento no se entrega; con una sola unidad, "prestado" significa que ya esta fuera.
+    // Con varias unidades se cuentan las que ya estan entregadas
+    if(accion === 'entrega'){
+        const cantidadRecurso = cantidadDe(recurso)
+        const sinUnidades = recurso.estado === 'mantenimiento'
+            || (cantidadRecurso <= 1 && recurso.estado === 'prestado')
+            || (cantidadRecurso > 1 && (await unidadesEntregadas(recurso._id, prestamo._id)) + cantidadDe(prestamo) > cantidadRecurso)
+        if(sinUnidades){
+            return res.status(400).json({msg: 'El recurso no esta disponible para la entrega'})
+        }
     }
     if(req.file && !cloudinaryConfigurado()){
         return res.status(503).json({msg: MSG_SIN_CLOUDINARY})
@@ -351,13 +418,22 @@ const registrarMovimiento = async (req, res, prestamo, esperada = null) => {
         prestamo.fechaDevolucionReal = new Date()
         prestamo.codigoQR = undefined
         prestamo.devolucion = {...movimiento, condicion}
-        // un recurso danado, incompleto o perdido queda en mantenimiento hasta que la asociacion lo revise o reponga
-        recurso.estado = condicion === 'bueno' ? 'disponible' : 'mantenimiento'
+        // un recurso danado, incompleto o perdido queda en mantenimiento hasta que la asociacion lo revise o reponga.
+        // En buen estado vuelve a disponible solo si no quedan otras unidades entregadas ni estaba en mantenimiento
+        if(condicion !== 'bueno') recurso.estado = 'mantenimiento'
+        else if(recurso.estado !== 'mantenimiento'){
+            const quedanFuera = cantidadDe(recurso) > 1 && (await unidadesEntregadas(recurso._id, prestamo._id)) > 0
+            recurso.estado = quedanFuera ? 'prestado' : 'disponible'
+        }
         await prestamo.save()
         await recurso.save()
 
+        // el precio es por unidad: las penalizaciones se multiplican por la cantidad; el atraso es por hora si el
+        // retiro y la devolucion estaban programados el mismo dia
         const calculo = calcularPenalizaciones({
             precio: recurso.precio,
+            cantidad: cantidadDe(prestamo),
+            fechaRetiro: retiroProgramado(prestamo),
             fechaDevolucion: prestamo.fechaDevolucion,
             fechaDevolucionReal: prestamo.fechaDevolucionReal,
             condicion
@@ -374,9 +450,12 @@ const registrarMovimiento = async (req, res, prestamo, esperada = null) => {
         const advertencias = calculo.sinPrecio ? ['El recurso no tiene precio registrado: no se generaron penalizaciones'] : []
 
         // responsableNombre de la devolucion es quien recibe el recurso de vuelta
+        const notaPenalizacion = calculo.penalizaciones.length
+            ? ` Se genero una penalizacion de ${formatoDolares(calculo.total)} (${calculo.penalizaciones.map(p => `${p.tipo}: ${formatoDolares(p.monto)}`).join(', ')}).`
+            : ''
         notificar(prestamo.usuario, 'devuelto', condicion === 'perdido'
-            ? `Se registro la perdida de "${recurso.nombre}". La registro ${movimiento.responsableNombre}.`
-            : `Se registro la devolucion de "${recurso.nombre}". Lo recibio ${movimiento.responsableNombre}. Gracias por devolverlo.`, prestamo._id)
+            ? `Se registro la perdida de "${recurso.nombre}". La registro ${movimiento.responsableNombre}.${notaPenalizacion}`
+            : `Devolucion registrada de "${recurso.nombre}". Lo recibio ${movimiento.responsableNombre}. Gracias por devolverlo.${notaPenalizacion}`, prestamo._id)
         if(calculo.penalizaciones.length){
             const detalle = calculo.penalizaciones.map(p => `${p.descripcion}: ${formatoDolares(p.monto)}`).join('; ')
             notificar(prestamo.usuario, 'penalizacion', `Se registraron penalizaciones por "${recurso.nombre}": ${detalle}. Total: ${formatoDolares(calculo.total)}. `
