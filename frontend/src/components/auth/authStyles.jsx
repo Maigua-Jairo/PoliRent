@@ -54,6 +54,18 @@ export const icons = {
       <path d="M16 3v4M8 3v4M3 11h18" />
     </>
   ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </>
+  ),
+  recursos: (
+    <>
+      <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z" />
+      <path d="m4 7.5 8 4.5 8-4.5M12 12v9" />
+    </>
+  ),
   chevron: <path d="m6 9 6 6 6-6" />,
   logout: (
     <>

@@ -7,11 +7,16 @@ import EtiquetaEstado from '../components/recursos/EtiquetaEstado.jsx'
 import ImagenRecurso from '../components/recursos/ImagenRecurso.jsx'
 import { btnSecondary, icons } from '../components/auth/authStyles.jsx'
 import { obtenerRecurso } from '../services/recursoService.js'
+import { obtenerTerminosPrestamo } from '../services/prestamoService.js'
 import { obtenerMensajeError } from '../services/authService.js'
 import { esAdministrador, useAuthStore } from '../store/authStore.js'
 import { buscarCategoria } from '../utils/recursos.jsx'
 import useMisPrestamos from '../hooks/useMisPrestamos.js'
-import { ESTADOS_ACTIVOS, mensajePrestamoActivo } from '../utils/prestamos.js'
+import {
+  ESTADOS_ACTIVOS,
+  mensajeMaximoSolicitudes,
+  mensajeSolicitudesActivas,
+} from '../utils/prestamos.js'
 
 const fecha = (iso) => (iso ? new Date(iso).toLocaleDateString('es-EC', { dateStyle: 'long' }) : '—')
 
@@ -41,18 +46,59 @@ function Reserva({ recurso, conSesion }) {
       </p>
     )
   }
+  if (Number(recurso.cantidadDisponible ?? recurso.cantidad ?? 1) < 1) {
+    return (
+      <p className="text-sm text-slate-600 dark:text-slate-300">
+        No quedan unidades disponibles en este momento. Vuelve a consultarlo más tarde.
+      </p>
+    )
+  }
   return <ReservaEstudiante recurso={recurso} />
 }
 
 function ReservaEstudiante({ recurso }) {
   const { cargando, error, prestamos, recargar } = useMisPrestamos()
-  if (cargando) {
+  const [terminos, setTerminos] = useState(null)
+  const [errorTerminos, setErrorTerminos] = useState('')
+  const [reintentosTerminos, setReintentosTerminos] = useState(0)
+
+  useEffect(() => {
+    const controlador = new AbortController()
+    obtenerTerminosPrestamo({ signal: controlador.signal })
+      .then((datos) => {
+        if (!controlador.signal.aborted) setTerminos(datos)
+      })
+      .catch((e) => {
+        if (!controlador.signal.aborted) setErrorTerminos(obtenerMensajeError(e))
+      })
+    return () => controlador.abort()
+  }, [reintentosTerminos])
+
+  if (cargando || !terminos && !errorTerminos) {
     return <p role="status" className="text-sm text-slate-500 dark:text-slate-400">Verificando tus solicitudes…</p>
+  }
+  if (errorTerminos) {
+    return (
+      <div className="space-y-3" role="alert">
+        <Alerta>{errorTerminos}</Alerta>
+        <button
+          type="button"
+          onClick={() => {
+            setErrorTerminos('')
+            setTerminos(null)
+            setReintentosTerminos((actual) => actual + 1)
+          }}
+          className="text-sm font-semibold text-brand-600 hover:underline dark:text-brand-400"
+        >
+          Reintentar carga
+        </button>
+      </div>
+    )
   }
   if (error) {
     return (
       <div className="space-y-3">
-        <Alerta>{`No pudimos verificar si tienes un préstamo activo. ${error}`}</Alerta>
+        <Alerta>{`No pudimos verificar si tienes solicitudes activas. ${error || errorTerminos}`}</Alerta>
         <button type="button" onClick={recargar} className="text-sm font-semibold text-brand-600 hover:underline dark:text-brand-400">
           Reintentar verificación
         </button>
@@ -60,22 +106,33 @@ function ReservaEstudiante({ recurso }) {
     )
   }
 
-  const prestamoActivo = prestamos.find((prestamo) => ESTADOS_ACTIVOS.includes(prestamo.estado))
-  if (prestamoActivo) {
+  const maximo = Number(terminos?.maxSolicitudesActivas) || 5
+  const activas = prestamos.filter((prestamo) => ESTADOS_ACTIVOS.includes(prestamo.estado)).length
+  if (activas >= maximo) {
+    const prestamoActivo = prestamos.find((prestamo) => ESTADOS_ACTIVOS.includes(prestamo.estado))
     return (
       <div className="space-y-3">
-        <Alerta>{mensajePrestamoActivo(prestamoActivo)}</Alerta>
+        <Alerta>{mensajeMaximoSolicitudes(maximo)}</Alerta>
         <Link
-          to={prestamoActivo._id ? `/solicitudes/${prestamoActivo._id}` : '/solicitudes'}
+          to={prestamoActivo?._id ? `/solicitudes/${prestamoActivo._id}` : '/solicitudes'}
           className="inline-flex text-sm font-semibold text-brand-600 hover:underline dark:text-brand-400"
         >
-          Ver mi solicitud activa
+          Ver mis solicitudes activas
         </Link>
       </div>
     )
   }
 
-  return <FormularioSolicitud recurso={recurso} />
+  return (
+    <div className="space-y-4">
+      {activas > 0 && (
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          {mensajeSolicitudesActivas(activas, maximo)}
+        </p>
+      )}
+      <FormularioSolicitud recurso={recurso} terminosInicial={terminos} />
+    </div>
+  )
 }
 
 /* ---------- Detalle de un recurso del catálogo ---------- */
@@ -167,6 +224,12 @@ export default function DetalleRecurso() {
               {recurso.descripcion || 'Este recurso aún no tiene descripción.'}
             </p>
             <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-slate-200 pt-6 text-sm dark:border-slate-800">
+              <div>
+                <dt className="text-slate-500 dark:text-slate-400">Unidades disponibles</dt>
+                <dd className="mt-1 font-semibold text-slate-800 dark:text-slate-100">
+                  {recurso.cantidadDisponible ?? recurso.cantidad ?? 1}
+                </dd>
+              </div>
               <div>
                 <dt className="text-slate-500 dark:text-slate-400">Registrado</dt>
                 <dd className="mt-1 font-semibold text-slate-800 dark:text-slate-100">{fecha(recurso.createdAt)}</dd>

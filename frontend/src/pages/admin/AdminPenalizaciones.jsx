@@ -11,13 +11,15 @@ export default function AdminPenalizaciones() {
     penalizaciones: [],
     total: 0,
     totalPendiente: 0,
+    totalEnRevision: 0,
   })
+  const [estadoConsulta, setEstadoConsulta] = useState('')
 
   useEffect(() => {
     const controlador = new AbortController()
     const { signal } = controlador
 
-    listarPenalizaciones({}, { signal })
+    listarPenalizaciones(estadoConsulta ? { estado: estadoConsulta } : {}, { signal })
       .then((respuesta) => {
         if (!signal.aborted) {
           setDatos({
@@ -26,6 +28,7 @@ export default function AdminPenalizaciones() {
             penalizaciones: respuesta.penalizaciones ?? [],
             total: respuesta.total ?? respuesta.penalizaciones?.length ?? 0,
             totalPendiente: respuesta.totalPendiente ?? 0,
+            totalEnRevision: respuesta.totalEnRevision ?? 0,
           })
         }
       })
@@ -40,11 +43,16 @@ export default function AdminPenalizaciones() {
       })
 
     return () => controlador.abort()
-  }, [version])
+  }, [version, estadoConsulta])
 
   const recargar = useCallback(() => {
     setDatos((actuales) => ({ ...actuales, cargando: true, error: '' }))
     setVersion((actual) => actual + 1)
+  }, [])
+
+  const cambiarEstado = useCallback((estado) => {
+    setDatos((actuales) => ({ ...actuales, cargando: true, error: '' }))
+    setEstadoConsulta(estado)
   }, [])
 
   return (
@@ -56,7 +64,7 @@ export default function AdminPenalizaciones() {
         </p>
       </header>
 
-      <PenalizacionesAdmin {...datos} onActualizar={recargar} />
+      <PenalizacionesAdmin {...datos} onActualizar={recargar} onCambiarEstado={cambiarEstado} />
     </div>
   )
 }

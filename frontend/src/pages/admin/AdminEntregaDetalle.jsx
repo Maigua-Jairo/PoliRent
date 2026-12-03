@@ -114,8 +114,11 @@ export default function AdminEntregaDetalle() {
                 <DatoDetalle etiqueta="Estado de entrega" valor={
                   prestamo.estado === 'entregado' || prestamo.estado === 'devuelto' ? 'Entregado' : 'Entrega aprobada'
                 } />
-                <DatoDetalle etiqueta="Fecha de entrega" valor={formatearFechaHora(prestamo.fechaEntregaReal)} />
-                <DatoDetalle etiqueta="Entregado por" valor={prestamo.entrega?.entregadoPor ?? 'No registrado'} />
+                <DatoDetalle etiqueta="Fecha de entrega" valor={formatearFechaHora(prestamo.fechaEntregaReal ?? prestamo.fechaEntrega)} />
+                <DatoDetalle
+                  etiqueta="Entregado por"
+                  valor={prestamo.entrega?.entregadoPor ?? prestamo.entrega?.responsableNombre ?? 'No registrado'}
+                />
                 <DatoDetalle
                   etiqueta="Condición al entregar"
                   valor={ETIQUETAS_CONDICION[prestamo.entrega?.condicion] ?? 'No registrada'}
@@ -127,7 +130,10 @@ export default function AdminEntregaDetalle() {
               <>
                 <DatoDetalle etiqueta="Estado de devolución" valor={prestamo.estado === 'devuelto' ? 'Devuelto' : 'Pendiente de devolución'} />
                 <DatoDetalle etiqueta="Fecha de devolución" valor={formatearFechaHora(prestamo.fechaDevolucionReal)} />
-                <DatoDetalle etiqueta="Recibido por" valor={prestamo.devolucion?.recibidoPor ?? 'No registrado'} />
+                <DatoDetalle
+                  etiqueta="Recibido por"
+                  valor={prestamo.devolucion?.recibidoPor ?? prestamo.devolucion?.responsableNombre ?? 'No registrado'}
+                />
                 <DatoDetalle
                   etiqueta="Condición al devolver"
                   valor={ETIQUETAS_CONDICION[prestamo.devolucion?.condicion] ?? 'No registrada'}

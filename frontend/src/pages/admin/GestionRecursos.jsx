@@ -79,7 +79,7 @@ export default function GestionRecursos() {
     contenido = (
       <ul className="divide-y divide-slate-100 dark:divide-slate-800">
         {recursos.map((r, i) => {
-          const prestado = r.estado === 'prestado'
+          const noSePuedeEliminar = r.estado !== 'disponible'
           return (
             <li
               key={r._id}
@@ -115,8 +115,8 @@ export default function GestionRecursos() {
                 <button
                   type="button"
                   onClick={() => setAEliminar(r)}
-                  disabled={prestado}
-                  title={prestado ? 'No se puede eliminar un recurso prestado' : 'Eliminar'}
+                  disabled={noSePuedeEliminar}
+                  title={noSePuedeEliminar ? 'Solo se puede eliminar un recurso disponible' : 'Eliminar'}
                   aria-label={`Eliminar ${r.nombre}`}
                   className={`${btnIcono} hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-red-500/10 dark:hover:text-red-400`}
                 >

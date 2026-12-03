@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import PenalizacionesAdmin from './PenalizacionesAdmin.jsx'
 import * as penalizacionService from '../../services/penalizacionService.js'
 
@@ -8,6 +9,7 @@ vi.mock('../../services/penalizacionService.js', () => ({
   listarPenalizaciones: vi.fn(),
   pagarPenalizacion: vi.fn(),
   anularPenalizacion: vi.fn(),
+  rechazarComprobante: vi.fn(),
 }))
 
 const PENALIZACIONES = [
@@ -36,57 +38,76 @@ const PENALIZACIONES = [
     prestamo: { _id: '64b0000000000000000000a2' },
   },
 ]
+const PENALIZACION_EN_REVISION = {
+  _id: 'p3',
+  tipo: 'danio',
+  monto: 7.25,
+  descripcion: 'Daño reportado',
+  estado: 'en_revision',
+  createdAt: '2026-09-13T10:24:00.000Z',
+  usuario: { nombres: 'Ana', apellidos: 'Paz', correo: 'ana@epn.edu.ec' },
+  recurso: { nombre: 'Proyector' },
+  comprobante: {
+    url: 'https://ejemplo.test/comprobante.png',
+    subidoEn: '2026-09-14T10:24:00.000Z',
+    referencia: 'TRX-123',
+    observaciones: 'Transferencia de reposición',
+  },
+}
 
 const renderSeccion = (props = {}) =>
   render(
-    <PenalizacionesAdmin
-      total={PENALIZACIONES.length}
-      totalPendiente={4.5}
-      cargando={false}
-      error=""
-      penalizaciones={PENALIZACIONES}
-      onActualizar={vi.fn()}
-      {...props}
-    />,
+    <MemoryRouter>
+      <PenalizacionesAdmin
+        total={PENALIZACIONES.length}
+        totalPendiente={4.5}
+        totalEnRevision={0}
+        cargando={false}
+        error=""
+        penalizaciones={PENALIZACIONES}
+        onActualizar={vi.fn()}
+        {...props}
+      />
+    </MemoryRouter>,
   )
 
 beforeEach(() => {
   vi.clearAllMocks()
   penalizacionService.pagarPenalizacion.mockResolvedValue({ msg: 'Pago registrado correctamente' })
   penalizacionService.anularPenalizacion.mockResolvedValue({ msg: 'Penalización anulada correctamente' })
+  penalizacionService.rechazarComprobante.mockResolvedValue({ msg: 'Comprobante rechazado correctamente' })
 })
 
 describe('Penalizaciones del administrador', () => {
-  test('muestra la tabla completa con registros, estudiante, recurso y estado', () => {
+  test('muestra solo las columnas solicitadas y permite abrir el detalle de cada registro', () => {
     renderSeccion()
 
     const seccion = within(screen.getByRole('region', { name: 'Penalizaciones' }))
-    const tabla = within(screen.getByRole('table', { name: 'Listado completo de penalizaciones registradas' }))
+    const tabla = within(screen.getByRole('table', { name: 'Listado de penalizaciones registradas' }))
     expect(seccion.getByText('2 registros')).toBeInTheDocument()
-    expect(seccion.getByText('Carlos Méndez')).toBeInTheDocument()
-    expect(seccion.getByText('carlos@epn.edu.ec')).toBeInTheDocument()
-    expect(seccion.getByText(/Cédula: 1723456789/)).toBeInTheDocument()
-    expect(seccion.getByText('Multímetro digital')).toBeInTheDocument()
-    expect(tabla.getByText('Técnico')).toBeInTheDocument()
-    expect(seccion.getByText('Atraso de 2 días')).toBeInTheDocument()
-    expect(tabla.getByRole('columnheader', { name: 'ID' })).toBeInTheDocument()
-    expect(tabla.getAllByRole('columnheader')[1]).toHaveTextContent('Acciones')
-    expect(tabla.queryByRole('columnheader', { name: 'Préstamo' })).not.toBeInTheDocument()
-    expect(seccion.getByText('Última actualización')).toBeInTheDocument()
-    expect(seccion.getByText('Fecha de pago')).toBeInTheDocument()
-    expect(seccion.getByText('María López')).toBeInTheDocument()
-    expect(tabla.getByText('Pagada')).toBeInTheDocument()
+    expect(tabla.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+      'ID', 'Estudiante', 'Tipo', 'Monto', 'Estado', 'Acciones',
+    ])
+    expect(tabla.getByText('Carlos Méndez')).toBeInTheDocument()
+    expect(tabla.getByText('Atraso')).toBeInTheDocument()
+    expect(tabla.getByText('$4,50')).toBeInTheDocument()
+    expect(tabla.getByText('Pendiente')).toBeInTheDocument()
+    expect(tabla.queryByText('carlos@epn.edu.ec')).not.toBeInTheDocument()
+    expect(tabla.queryByText('Multímetro digital')).not.toBeInTheDocument()
     const filas = tabla.getAllByRole('row')
     expect(within(filas[1]).getAllByRole('cell')[0]).toHaveTextContent('1')
+    expect(within(filas[1]).getByRole('link', { name: 'Ver detalle de penalización de Carlos Méndez' }))
+      .toHaveAttribute('href', '/admin/penalizaciones/p1')
     expect(within(filas[1]).getByRole('button', { name: 'Registrar pago de Carlos Méndez por Multímetro digital' })).toBeInTheDocument()
     expect(within(filas[2]).getAllByRole('cell')[0]).toHaveTextContent('2')
-    expect(within(filas[2]).getAllByRole('cell')[1]).toHaveTextContent('—')
+    expect(within(filas[2]).getByRole('link', { name: 'Ver detalle de penalización de María López' }))
+      .toHaveAttribute('href', '/admin/penalizaciones/p2')
   })
 
   test('filtra por estudiante, estado y rango de fechas', async () => {
     const user = userEvent.setup()
     renderSeccion()
-    const tabla = screen.getByRole('table', { name: 'Listado completo de penalizaciones registradas' })
+    const tabla = screen.getByRole('table', { name: 'Listado de penalizaciones registradas' })
 
     await user.type(screen.getByRole('searchbox', { name: 'Buscar por estudiante' }), 'mendez')
     expect(within(tabla).getByText('Carlos Méndez')).toBeInTheDocument()
@@ -147,6 +168,88 @@ describe('Penalizaciones del administrador', () => {
 
     expect(penalizacionService.anularPenalizacion).toHaveBeenCalledWith('p1', 'Reposición')
     expect(await screen.findByText('Penalización anulada correctamente')).toBeInTheDocument()
+    expect(onActualizar).toHaveBeenCalledOnce()
+  })
+
+  test('filtra la cola en revisión y muestra el comprobante y sus datos', async () => {
+    const user = userEvent.setup()
+    renderSeccion({
+      total: 3,
+      totalEnRevision: 7.25,
+      penalizaciones: [...PENALIZACIONES, PENALIZACION_EN_REVISION],
+    })
+    const tabla = screen.getByRole('table', { name: 'Listado de penalizaciones registradas' })
+
+    expect(screen.getByText(/En revisión:/)).toHaveTextContent('$7,25')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Filtrar por estado' }), 'en_revision')
+
+    const fila = within(tabla).getAllByRole('row')[1]
+    expect(within(fila).getByText('Ana Paz')).toBeInTheDocument()
+    expect(within(fila).getByText('En revisión')).toBeInTheDocument()
+    expect(within(fila).getByRole('link', { name: 'Ver detalle de penalización de Ana Paz' }))
+      .toHaveAttribute('href', '/admin/penalizaciones/p3')
+  })
+
+  test('permite registrar el pago de una penalización en revisión', async () => {
+    const user = userEvent.setup()
+    const onActualizar = vi.fn()
+    renderSeccion({
+      total: 1,
+      totalPendiente: 0,
+      totalEnRevision: 7.25,
+      penalizaciones: [PENALIZACION_EN_REVISION],
+      onActualizar,
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Registrar pago de Ana Paz por Proyector' }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Sí, registrar pago' }))
+
+    expect(penalizacionService.pagarPenalizacion).toHaveBeenCalledWith('p3')
+    expect(onActualizar).toHaveBeenCalledOnce()
+  })
+
+  test('permite anular una penalización en revisión', async () => {
+    const user = userEvent.setup()
+    renderSeccion({
+      total: 1,
+      totalPendiente: 0,
+      totalEnRevision: 7.25,
+      penalizaciones: [PENALIZACION_EN_REVISION],
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Anular penalización de Ana Paz por Proyector' }))
+    const dialogo = within(screen.getByRole('alertdialog'))
+    await user.type(dialogo.getByLabelText('Motivo de anulación'), 'Pago duplicado')
+    await user.click(dialogo.getByRole('button', { name: 'Sí, anular' }))
+
+    expect(penalizacionService.anularPenalizacion).toHaveBeenCalledWith('p3', 'Pago duplicado')
+  })
+
+  test('rechaza un comprobante con motivo obligatorio de 3 a 200 caracteres', async () => {
+    const user = userEvent.setup()
+    const onActualizar = vi.fn()
+    renderSeccion({
+      total: 1,
+      totalPendiente: 0,
+      totalEnRevision: 7.25,
+      penalizaciones: [PENALIZACION_EN_REVISION],
+      onActualizar,
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Rechazar comprobante de Ana Paz por Proyector' }))
+    const dialogo = within(screen.getByRole('alertdialog'))
+    const motivo = dialogo.getByLabelText(/Motivo del rechazo/)
+    const confirmar = dialogo.getByRole('button', { name: 'Sí, rechazar comprobante' })
+    expect(confirmar).toBeDisabled()
+
+    await user.type(motivo, 'No')
+    expect(confirmar).toBeDisabled()
+    await user.type(motivo, ' se lee')
+    expect(confirmar).toBeEnabled()
+    await user.click(confirmar)
+
+    expect(penalizacionService.rechazarComprobante).toHaveBeenCalledWith('p3', 'No se lee')
+    expect(await screen.findByText('Comprobante rechazado correctamente')).toBeInTheDocument()
     expect(onActualizar).toHaveBeenCalledOnce()
   })
 

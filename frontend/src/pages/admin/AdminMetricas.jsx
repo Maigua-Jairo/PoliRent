@@ -19,11 +19,17 @@ const coloresCategoria = {
 const estadosAprobados = new Set(['aprobado', 'entregado', 'devuelto'])
 const formatearNumero = (valor) => valor === '—' ? valor : new Intl.NumberFormat('es-EC').format(Number(valor ?? 0))
 const formatearMoneda = (valor) => new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(Number(valor ?? 0))
+const formatearPorcentaje = (valor) => new Intl.NumberFormat('es-EC', { maximumFractionDigits: 1 }).format(Number(valor ?? 0))
 const etiquetasRazon = {
   perdido: 'Pérdida',
   danos_frecuentes: 'Daños frecuentes',
   alta_demanda: 'Alta demanda',
   en_mantenimiento: 'En mantenimiento',
+}
+const etiquetasTipoPenalizacion = {
+  atraso: 'Atraso',
+  danio: 'Daño o incompleto',
+  perdida: 'Pérdida',
 }
 
 const fechaISO = (fecha) => {
@@ -40,12 +46,31 @@ const obtenerRangoFechas = (periodo, fechaActual) => {
   return { desde: fechaISO(desde), hasta: fechaISO(hoy) }
 }
 
-function Tendencia({ prestamos, periodo, fechaActual }) {
-  const hoy = new Date(fechaActual)
-  const inicio = new Date(hoy)
-  inicio.setDate(inicio.getDate() - Number(periodo) + 1)
+const errorDeRango = (rango, hoy) => {
+  if (!rango.desde || !rango.hasta) return 'Selecciona una fecha inicial y una fecha final.'
+  if (rango.desde > rango.hasta) return 'La fecha inicial no puede ser posterior a la fecha final.'
+  if (rango.hasta > hoy) return 'La fecha final no puede ser futura.'
+  return ''
+}
+
+const fechaLegible = (fecha) => {
+  if (!fecha) return ''
+  const [anio, mes, dia] = fecha.split('-')
+  return `${dia}/${mes}/${anio}`
+}
+
+function Tendencia({ prestamos, rango }) {
+  const [anioInicio, mesInicio, diaInicio] = rango.desde.split('-').map(Number)
+  const [anioFin, mesFin, diaFin] = rango.hasta.split('-').map(Number)
+  const inicio = new Date(anioInicio, mesInicio - 1, diaInicio)
   inicio.setHours(0, 0, 0, 0)
-  const dias = Number(periodo)
+  const dias = Math.max(
+    1,
+    Math.round((
+      Date.UTC(anioFin, mesFin - 1, diaFin)
+      - Date.UTC(anioInicio, mesInicio - 1, diaInicio)
+    ) / 86_400_000) + 1,
+  )
   const series = [
     { key: 'solicitadas', label: 'Solicitudes', color: '#3b82f6', incluir: () => true },
     { key: 'aprobadas', label: 'Aprobadas', color: '#8b5cf6', incluir: (p) => estadosAprobados.has(p.estado) },
@@ -147,24 +172,32 @@ export default function AdminMetricas() {
   const { cargando, error, errorMetricas, metricas } = useDashboardAdmin()
   const [periodo, setPeriodo] = useState('30')
   const [fechaActual, setFechaActual] = useState(() => new Date())
+  const [rangoPersonalizado, setRangoPersonalizado] = useState(null)
   const [tipoReporte, setTipoReporte] = useState('prestamos')
+  const rango = periodo === 'personalizado' && rangoPersonalizado
+    ? rangoPersonalizado
+    : obtenerRangoFechas(periodo === 'personalizado' ? '30' : periodo, fechaActual)
+  const identificadorRango = `${rango.desde}:${rango.hasta}`
+  const errorRango = errorDeRango(rango, fechaISO(fechaActual))
   const [reportes, setReportes] = useState({
-    periodo: '30',
+    rango: identificadorRango,
     cargando: true,
     error: '',
     prestamos: [],
     recursos: [],
+    penalizaciones: [],
     totalPenalizaciones: 0,
     totalMontoPenalizaciones: 0,
   })
   const [generando, setGenerando] = useState(false)
   const [errorGeneracion, setErrorGeneracion] = useState('')
-  const rango = obtenerRangoFechas(periodo, fechaActual)
-  const cargandoReportes = reportes.cargando || reportes.periodo !== periodo
+  const cargandoReportes = !errorRango && (reportes.cargando || reportes.rango !== identificadorRango)
 
   useEffect(() => {
     const controlador = new AbortController()
-    const rangoConsulta = obtenerRangoFechas(periodo, fechaActual)
+    if (errorRango) return () => controlador.abort()
+
+    const rangoConsulta = { desde: rango.desde, hasta: rango.hasta }
     Promise.all([
       consultarReportePrestamos(rangoConsulta),
       consultarReporteRecursos(rangoConsulta),
@@ -173,41 +206,44 @@ export default function AdminMetricas() {
       .then(([respuestaPrestamos, respuestaRecursos, respuestaPenalizaciones]) => {
         if (controlador.signal.aborted) return
         setReportes({
-          periodo,
+          rango: identificadorRango,
           cargando: false,
           error: '',
           prestamos: respuestaPrestamos.prestamos ?? [],
           recursos: respuestaRecursos.recursos ?? [],
+          penalizaciones: respuestaPenalizaciones.penalizaciones ?? [],
           totalPenalizaciones: respuestaPenalizaciones.total ?? 0,
           totalMontoPenalizaciones: respuestaPenalizaciones.totalMonto ?? 0,
         })
       })
       .catch((e) => {
         if (!controlador.signal.aborted) {
-          setReportes((actual) => ({ ...actual, periodo, cargando: false, error: obtenerMensajeError(e) }))
+          setReportes((actual) => ({ ...actual, rango: identificadorRango, cargando: false, error: obtenerMensajeError(e) }))
         }
       })
 
     return () => controlador.abort()
-  }, [periodo, fechaActual])
+  }, [errorRango, identificadorRango, rango.desde, rango.hasta])
 
   const generarReporte = async () => {
+    if (errorRango) return
     setGenerando(true)
     setErrorGeneracion('')
     try {
-      const consultarCSV = {
-        prestamos: consultarReportePrestamos,
-        recursos: consultarReporteRecursos,
-        penalizaciones: consultarReportePenalizaciones,
-      }[tipoReporte]
-      const archivo = await consultarCSV({ ...rango, formato: 'csv' })
-      const tipo = tipoReporte
-      descargarArchivo(archivo, `reporte-polirent-${tipo}-${rango.hasta}.csv`)
+      const { generarReportePDF } = await import('../../utils/reportePDF.js')
+      const archivo = generarReportePDF(tipoReporte, reportes, rango)
+      descargarArchivo(archivo, `reporte-polirent-${tipoReporte}-${rango.hasta}.pdf`, 'application/pdf')
     } catch (e) {
       setErrorGeneracion(obtenerMensajeError(e))
     } finally {
       setGenerando(false)
     }
+  }
+
+  const actualizarFecha = (campo) => (evento) => {
+    const valor = evento.target.value
+    setRangoPersonalizado((actual) => ({ ...(actual ?? rango), [campo]: valor }))
+    setPeriodo('personalizado')
   }
 
   const prestamos = reportes.prestamos
@@ -241,30 +277,67 @@ export default function AdminMetricas() {
           <h1 className="text-4xl font-extrabold tracking-tight text-epn-900 dark:text-white">Métricas y Reportes</h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Visualiza el rendimiento del sistema y genera reportes detallados.</p>
         </div>
-        <label className="flex items-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-4 py-2.5 text-sm font-semibold text-brand-700 dark:border-brand-700/50 dark:bg-brand-500/10 dark:text-brand-300">
-          <span>Período</span>
-          <select
-            aria-label="Período de métricas"
-            value={periodo}
-            onChange={(e) => {
-              setPeriodo(e.target.value)
-              setFechaActual(new Date())
-            }}
-            className="bg-transparent font-semibold focus:outline-none dark:text-brand-200"
-          >
-            <option value="30">Últimos 30 días</option>
-            <option value="90">Últimos 90 días</option>
-          </select>
-        </label>
+        <div className="grid gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-4 text-sm dark:border-brand-700/50 dark:bg-brand-500/10 sm:grid-cols-[auto_1fr_1fr] sm:items-end">
+          <label className="flex flex-col gap-1 font-semibold text-brand-700 dark:text-brand-300">
+            Período
+            <select
+              aria-label="Período de métricas"
+              value={periodo}
+              onChange={(evento) => {
+                const valor = evento.target.value
+                setFechaActual(new Date())
+                if (valor === 'personalizado') {
+                  setRangoPersonalizado(rango)
+                  setPeriodo(valor)
+                } else {
+                  setPeriodo(valor)
+                  setRangoPersonalizado(null)
+                }
+              }}
+              className="min-h-10 rounded-lg border border-brand-200 bg-white px-3 font-semibold text-slate-800 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-brand-700 dark:bg-slate-900 dark:text-slate-100"
+            >
+              <option value="7">Últimos 7 días</option>
+              <option value="30">Últimos 30 días</option>
+              <option value="90">Últimos 90 días</option>
+              <option value="personalizado">Rango personalizado</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 font-semibold text-brand-700 dark:text-brand-300">
+            Desde
+            <input
+              type="date"
+              aria-label="Fecha desde"
+              value={rango.desde}
+              max={fechaISO(fechaActual)}
+              onChange={actualizarFecha('desde')}
+              className="min-h-10 rounded-lg border border-brand-200 bg-white px-3 font-normal text-slate-800 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-brand-700 dark:bg-slate-900 dark:text-slate-100"
+            />
+          </label>
+          <label className="flex flex-col gap-1 font-semibold text-brand-700 dark:text-brand-300">
+            Hasta
+            <input
+              type="date"
+              aria-label="Fecha hasta"
+              value={rango.hasta}
+              max={fechaISO(fechaActual)}
+              onChange={actualizarFecha('hasta')}
+              className="min-h-10 rounded-lg border border-brand-200 bg-white px-3 font-normal text-slate-800 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-brand-700 dark:bg-slate-900 dark:text-slate-100"
+            />
+          </label>
+          <p className="text-xs text-brand-800 dark:text-brand-200 sm:col-span-3">
+            Rango aplicado: {fechaLegible(rango.desde) || '—'} al {fechaLegible(rango.hasta) || '—'}.
+          </p>
+        </div>
       </div>
 
+      {errorRango && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{errorRango}</p>}
       {(cargando || cargandoReportes) && <p className="text-sm text-slate-500 dark:text-slate-400">Cargando métricas…</p>}
       {!cargando && error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {!cargando && errorMetricas && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{errorMetricas}</p>}
       {!cargandoReportes && reportes.error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{reportes.error}</p>}
       {errorGeneracion && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{errorGeneracion}</p>}
 
-      {!cargando && !error && !cargandoReportes && !reportes.error && (
+      {!errorRango && !cargando && !error && !cargandoReportes && !reportes.error && (
         <>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             {resumen.map((item) => (
@@ -308,6 +381,80 @@ export default function AdminMetricas() {
                       </p>
                     ))}
                   </div>
+                  <section aria-label="Recaudación de penalizaciones" className="mt-5 border-t border-slate-200 pt-4 dark:border-slate-700">
+                    {metricas.penalizaciones.recaudado ? (
+                      <>
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <h3 className="font-semibold text-epn-900 dark:text-white">Recaudación por penalizaciones</h3>
+                          <p>
+                            <span className="mr-2 text-sm text-slate-500 dark:text-slate-400">Total recaudado</span>
+                            <strong className="text-lg text-epn-900 dark:text-white">
+                              {formatearMoneda(metricas.penalizaciones.recaudado.total)}
+                            </strong>
+                          </p>
+                        </div>
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                          Solo incluye penalizaciones pagadas.
+                        </p>
+                        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                          <div>
+                            <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                              Por recurso
+                            </h4>
+                            {metricas.penalizaciones.recaudado.porRecurso?.length ? (
+                              <ul className="max-h-52 space-y-2 overflow-y-auto">
+                                {metricas.penalizaciones.recaudado.porRecurso.map((item) => (
+                                  <li key={item.recurso ?? item.nombre} className="flex items-start justify-between gap-3 text-sm">
+                                    <span className="min-w-0">
+                                      <span className="block truncate font-medium text-slate-700 dark:text-slate-200">{item.nombre}</span>
+                                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                                        {formatearNumero(item.cantidad)} {item.cantidad === 1 ? 'penalización' : 'penalizaciones'}
+                                      </span>
+                                    </span>
+                                    <span className="shrink-0 text-right">
+                                      <span className="block font-semibold text-epn-900 dark:text-white">{formatearMoneda(item.monto)}</span>
+                                      <span className="text-xs text-slate-500 dark:text-slate-400">{formatearPorcentaje(item.porcentaje)} %</span>
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="text-sm text-slate-500 dark:text-slate-400">Sin recaudación por recurso.</p>
+                            )}
+                          </div>
+                          <div>
+                            <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                              Por tipo
+                            </h4>
+                            {metricas.penalizaciones.recaudado.porTipo?.length ? (
+                              <ul className="space-y-2">
+                                {metricas.penalizaciones.recaudado.porTipo.map((item) => (
+                                  <li key={item.tipo} className="flex items-center justify-between gap-3 text-sm">
+                                    <span>
+                                      <span className="block font-medium text-slate-700 dark:text-slate-200">
+                                        {etiquetasTipoPenalizacion[item.tipo] ?? item.tipo}
+                                      </span>
+                                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                                        {formatearNumero(item.cantidad)} {item.cantidad === 1 ? 'penalización' : 'penalizaciones'}
+                                      </span>
+                                    </span>
+                                    <span className="text-right">
+                                      <span className="block font-semibold text-epn-900 dark:text-white">{formatearMoneda(item.monto)}</span>
+                                      <span className="text-xs text-slate-500 dark:text-slate-400">{formatearPorcentaje(item.porcentaje)} %</span>
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="text-sm text-slate-500 dark:text-slate-400">Sin recaudación por tipo.</p>
+                            )}
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <p className="text-sm text-slate-500 dark:text-slate-400">Datos de recaudación no disponibles.</p>
+                    )}
+                  </section>
                 </>
               ) : (
                 <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Resumen de penalizaciones no disponible.</p>
@@ -356,7 +503,7 @@ export default function AdminMetricas() {
 
           <div className="grid gap-6 xl:grid-cols-[1.8fr_1fr]">
             <section className={`${tarjeta} p-4`}>
-              <Tendencia prestamos={prestamos} periodo={periodo} fechaActual={fechaActual} />
+              <Tendencia prestamos={prestamos} rango={rango} />
             </section>
             <section className={`${tarjeta} p-4`}>
               <h2 className="mb-4 text-lg font-bold text-epn-900 dark:text-white">Distribución por Categoría</h2>
@@ -424,13 +571,13 @@ export default function AdminMetricas() {
               <button
                 type="button"
                 onClick={generarReporte}
-                disabled={generando || cargandoReportes}
+                disabled={generando || cargandoReportes || Boolean(errorRango)}
                 className="mt-5 w-full rounded-xl bg-brand-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-brand-500/30 transition hover:bg-brand-500 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {generando ? 'Generando…' : 'Generar Reporte CSV'}
+                {generando ? 'Generando…' : 'Generar Reporte PDF'}
               </button>
               <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                Se aplicará el período seleccionado: últimos {periodo} días.
+                Se aplicará el rango seleccionado: {fechaLegible(rango.desde)} al {fechaLegible(rango.hasta)}.
               </p>
             </section>
           </div>

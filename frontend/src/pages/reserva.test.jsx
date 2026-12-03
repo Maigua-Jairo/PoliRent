@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { StrictMode } from 'react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import DetalleRecurso from './DetalleRecurso.jsx'
@@ -16,23 +17,25 @@ vi.mock('../services/prestamoService.js', () => ({
 }))
 
 const usuario = { id: '1', nombres: 'Jairo', apellidos: 'Maigua', rol: 'estudiante' }
-const microscopio = { _id: 'r9', nombre: 'Microscopio óptico', descripcion: 'Para laboratorio', categoria: 'academico', estado: 'disponible', imagen: '' }
+const microscopio = { _id: 'r9', nombre: 'Microscopio óptico', descripcion: 'Para laboratorio', categoria: 'academico', estado: 'disponible', cantidad: 3, cantidadDisponible: 3, imagen: '' }
 
 function Destino() {
   const { state } = useLocation()
   return <p>Mis solicitudes: {state?.mensaje}</p>
 }
 
-const renderDetalle = (ruta = '/recursos/r9#solicitar') =>
-  render(
+const renderDetalle = (ruta = '/recursos/r9#solicitar', estricto = false) => {
+  const pagina = (
     <MemoryRouter initialEntries={[ruta]}>
       <Routes>
         <Route path="/recursos/:id" element={<DetalleRecurso />} />
         <Route path="/solicitudes" element={<Destino />} />
         <Route path="/login" element={<p>Login</p>} />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
   )
+  return render(estricto ? <StrictMode>{pagina}</StrictMode> : pagina)
+}
 
 const elegirFecha = (valor) => {
   const campo = screen.getByLabelText('Fecha de devolución')
@@ -49,6 +52,7 @@ beforeEach(() => {
     version: '1.0',
     tarifas: { atrasoPorDia: 5, danio: 20, perdida: 100, tope: 100 },
     horario: { inicio: '07:00', fin: '18:00' },
+    maxSolicitudesActivas: 5,
     condiciones: [
       'Si el recurso se devuelve dañado o incompleto, pagarás el 20 % de su precio.',
       'La entrega y la devolución solo se realizan entre las 07:00 y las 18:00.',
@@ -100,7 +104,7 @@ describe('Reserva desde el detalle del recurso (HU-008)', () => {
     expect(screen.queryByRole('dialog', { name: 'Imagen ampliada de Microscopio óptico' })).not.toBeInTheDocument()
   })
 
-  test('bloquea una nueva solicitud mientras existe un préstamo activo, aunque sea de otro recurso', async () => {
+  test('permite solicitar mientras hay menos del máximo de solicitudes activas', async () => {
     prestamoService.listarMisPrestamos.mockResolvedValue({
       prestamos: [{
         _id: 'p-activo',
@@ -111,8 +115,23 @@ describe('Reserva desde el detalle del recurso (HU-008)', () => {
     useAuthStore.getState().iniciarSesion({ token: 'jwt', usuario })
     renderDetalle()
 
-    expect(await screen.findByText('Ya tienes una solicitud en revisión (Laptop). Cancélala o espera la respuesta antes de solicitar otro recurso.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Ver mi solicitud activa' })).toHaveAttribute('href', '/solicitudes/p-activo')
+    expect(await screen.findByText('Tienes 1 de 5 solicitudes activas; puedes pedir 4 recursos más.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Enviar solicitud' })).toBeInTheDocument()
+  })
+
+  test('bloquea una nueva solicitud al alcanzar el máximo de solicitudes activas', async () => {
+    prestamoService.listarMisPrestamos.mockResolvedValue({
+      prestamos: [1, 2, 3, 4, 5].map((numero) => ({
+        _id: `p-activo-${numero}`,
+        estado: numero === 5 ? 'entregado' : 'pendiente',
+        recurso: { _id: `otro-${numero}`, nombre: `Recurso ${numero}` },
+      })),
+    })
+    useAuthStore.getState().iniciarSesion({ token: 'jwt', usuario })
+    renderDetalle()
+
+    expect(await screen.findByText(/Alcanzaste el máximo de 5 solicitudes activas/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver mis solicitudes activas' })).toHaveAttribute('href', '/solicitudes/p-activo-1')
     expect(screen.queryByRole('button', { name: 'Enviar solicitud' })).not.toBeInTheDocument()
   })
 
@@ -137,7 +156,7 @@ describe('Reserva desde el detalle del recurso (HU-008)', () => {
     useAuthStore.getState().iniciarSesion({ token: 'jwt', usuario })
     renderDetalle()
 
-    expect(await screen.findByText(/No pudimos verificar si tienes un préstamo activo\. No se pudo consultar la lista/)).toBeInTheDocument()
+    expect(await screen.findByText(/No pudimos verificar si tienes solicitudes activas\. No se pudo consultar la lista/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Enviar solicitud' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reintentar verificación' })).toBeInTheDocument()
   })
@@ -166,7 +185,11 @@ describe('Reserva desde el detalle del recurso (HU-008)', () => {
     expect(prestamoService.solicitarPrestamo).toHaveBeenCalledWith({
       recursoId: 'r9',
       fechaDevolucion: expect.any(String),
-      motivo: 'Prácticas de biología',
+      fechaRetiro: undefined,
+      horaRetiro: undefined,
+      horaDevolucion: undefined,
+      cantidad: 1,
+      motivoPrestamo: 'Prácticas de biología',
       aceptaTerminos: true,
       docenteReferencia: {
         nombre: 'Carlos Ruiz',
@@ -219,11 +242,35 @@ describe('Reserva desde el detalle del recurso (HU-008)', () => {
     renderDetalle()
 
     expect(await screen.findByText('No se pudieron cargar los términos')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Enviar solicitud' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Enviar solicitud' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar carga' }))
 
     expect(await screen.findByText('Debes devolver el recurso en buen estado.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Enviar solicitud' })).toBeEnabled()
+  })
+
+  test('ignora la cancelación de términos al montar en modo estricto', async () => {
+    let resolverTerminos
+    prestamoService.obtenerTerminosPrestamo
+      .mockImplementationOnce(({ signal }) => new Promise((_, reject) => {
+        signal.addEventListener('abort', () => reject(Object.assign(new Error('Cancelado'), { code: 'ERR_CANCELED' })), { once: true })
+      }))
+      .mockImplementationOnce(() => new Promise((resolve) => {
+        resolverTerminos = resolve
+      }))
+    useAuthStore.getState().iniciarSesion({ token: 'jwt', usuario })
+    renderDetalle('/recursos/r9#solicitar', true)
+
+    expect(await screen.findByText('Verificando tus solicitudes…')).toBeInTheDocument()
+    expect(prestamoService.obtenerTerminosPrestamo).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    await act(async () => resolverTerminos({
+      maxSolicitudesActivas: 5,
+      condiciones: [],
+      horario: { inicio: '07:00', fin: '18:00' },
+    }))
+    expect(await screen.findByRole('button', { name: 'Enviar solicitud' })).toBeInTheDocument()
   })
 
   test('muestra el error del backend', async () => {
@@ -248,6 +295,15 @@ describe('Reserva desde el detalle del recurso (HU-008)', () => {
     renderDetalle()
 
     expect(await screen.findByText(/no está disponible en este momento porque está prestado/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Enviar solicitud' })).not.toBeInTheDocument()
+  })
+
+  test('no permite reservar cuando no quedan unidades disponibles', async () => {
+    recursoService.obtenerRecurso.mockResolvedValue({ ...microscopio, cantidad: 3, cantidadDisponible: 0 })
+    useAuthStore.getState().iniciarSesion({ token: 'jwt', usuario })
+    renderDetalle()
+
+    expect(await screen.findByText(/No quedan unidades disponibles en este momento/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Enviar solicitud' })).not.toBeInTheDocument()
   })
 

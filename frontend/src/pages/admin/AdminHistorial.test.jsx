@@ -48,7 +48,10 @@ describe('Historial de préstamos del administrador', () => {
     const estados = within(screen.getByRole('combobox', { name: 'Filtrar por estado' }))
     expect(estados.getByRole('option', { name: 'Todos los estados' })).toBeInTheDocument()
     expect(estados.getByRole('option', { name: 'Devuelto' })).toBeInTheDocument()
-    expect(estados.getByRole('option', { name: 'En revisión' })).toBeInTheDocument()
+    expect(estados.getByRole('option', { name: 'Pendiente' })).toHaveValue('pendiente')
+    expect(estados.queryByRole('option', { name: 'En revisión' })).not.toBeInTheDocument()
+    expect(estados.getByRole('option', { name: 'Devuelto' })).toBeInTheDocument()
+    expect(tabla.getByText('Pendiente')).toBeInTheDocument()
   })
 
   test('filtra por estudiante o recurso sin distinguir tildes y por estado', async () => {
@@ -65,5 +68,12 @@ describe('Historial de préstamos del administrador', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Filtrar por estado' }), 'pendiente')
     expect(tabla.getByText('Laptop')).toBeInTheDocument()
     expect(tabla.queryByText('Multímetro')).not.toBeInTheDocument()
+  })
+
+  test('muestra el enlace al detalle de entrega o devolución', () => {
+    renderAdminHistorial()
+
+    expect(screen.getByRole('link', { name: 'Ver detalle de devolución de Multímetro' }))
+      .toHaveAttribute('href', '/admin/entrega/p-devuelto')
   })
 })

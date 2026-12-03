@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import Recomendaciones from './Recomendaciones.jsx'
@@ -83,6 +83,28 @@ describe('Recomendaciones inteligentes (HU-009)', () => {
     const recientes = within(screen.getByRole('region', { name: 'Mis consultas recientes' }))
     expect(recientes.getByText('Proyecto de visión por computadora')).toBeInTheDocument()
     expect(recientes.getByRole('button', { name: /Proyecto de visión por computadora/ }).querySelector('svg')).toBeNull()
+  })
+
+  test('muestra el modal de carga solo mientras espera las recomendaciones', async () => {
+    let resolver
+    recomendacionService.obtenerRecomendaciones.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolver = resolve
+      }),
+    )
+    useAuthStore.getState().iniciarSesion({ token: 'jwt', usuario })
+    renderPagina()
+
+    await userEvent.type(screen.getByLabelText('Describe tu proyecto'), 'Proyecto de visión por computadora')
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar consulta' }))
+
+    const modal = await screen.findByRole('dialog', { name: 'Buscando recursos para ti' })
+    expect(modal).toHaveAttribute('aria-busy', 'true')
+    expect(within(modal).getByText('Analizando las necesidades de tu proyecto…')).toBeInTheDocument()
+
+    await act(async () => resolver(RESPUESTA))
+    expect(screen.queryByRole('dialog', { name: 'Buscando recursos para ti' })).not.toBeInTheDocument()
+    expect(await screen.findByText(/¡Perfecto! Para tu proyecto te recomiendo/)).toBeInTheDocument()
   })
 
   test('confirma el borrado de la conversación y las consultas recientes', async () => {

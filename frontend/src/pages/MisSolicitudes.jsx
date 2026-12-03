@@ -160,7 +160,7 @@ export default function MisSolicitudes() {
       {!cargando && prestamos.length > 0 && (
         <p className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
           <Icon size={14}>{iconos.reloj}</Icon>
-          Puedes cancelar una solicitud mientras esté en revisión o aprobada.
+          Puedes cancelar una solicitud mientras esté pendiente de revisión.
         </p>
       )}
 

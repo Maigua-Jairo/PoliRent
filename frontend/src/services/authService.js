@@ -10,6 +10,11 @@ export const registrarUsuario = async (usuario) => {
   return data
 }
 
+export const obtenerFacultades = async () => {
+  const { data } = await axiosClient.get('/api/facultades')
+  return data.facultades
+}
+
 export const cerrarSesion = async () => {
   const { data } = await axiosClient.post('/api/logout')
   return data

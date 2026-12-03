@@ -3,6 +3,7 @@ import Alerta from '../components/Alerta.jsx'
 import { TarjetaResumen } from '../components/dashboard/Resumen.jsx'
 import { Esqueleto, tarjeta } from '../components/dashboard/comunes.jsx'
 import { iconos } from '../components/layout/iconos.jsx'
+import DialogoComprobante from '../components/DialogoComprobante.jsx'
 import { obtenerMensajeError } from '../services/authService.js'
 import { consultarMisPenalizaciones } from '../services/penalizacionService.js'
 
@@ -14,6 +15,7 @@ const ETIQUETAS_TIPO = {
 
 const ETIQUETAS_ESTADO = {
   pendiente: 'Pendiente',
+  en_revision: 'En revisión',
   pagada: 'Pagada',
   anulada: 'Anulada',
 }
@@ -36,10 +38,13 @@ export default function MisPenalizaciones() {
     error: '',
     total: 0,
     totalAdeudado: 0,
+    totalEnRevision: 0,
     totalAtrasoEnCurso: 0,
     atrasoEnCurso: [],
     penalizaciones: [],
   })
+  const [penalizacionComprobante, setPenalizacionComprobante] = useState(null)
+  const [mensajeExito, setMensajeExito] = useState('')
 
   useEffect(() => {
     const controlador = new AbortController()
@@ -53,6 +58,7 @@ export default function MisPenalizaciones() {
             error: '',
             total: respuesta.total ?? respuesta.penalizaciones?.length ?? 0,
             totalAdeudado: respuesta.totalAdeudado ?? 0,
+            totalEnRevision: respuesta.totalEnRevision ?? 0,
             totalAtrasoEnCurso: respuesta.totalAtrasoEnCurso ?? 0,
             atrasoEnCurso: respuesta.atrasoEnCurso ?? [],
             penalizaciones: respuesta.penalizaciones ?? [],
@@ -81,7 +87,7 @@ export default function MisPenalizaciones() {
     {
       titulo: 'Total adeudado',
       valor: formatearMoneda(datos.totalAdeudado),
-      detalle: 'penalizaciones pendientes',
+      detalle: 'pendientes y en revisión',
       icono: iconos.bolsa,
       tono: 'bg-red-500 shadow-red-500/30',
     },
@@ -99,6 +105,13 @@ export default function MisPenalizaciones() {
       icono: iconos.historial,
       tono: 'bg-brand-500 shadow-brand-500/30',
     },
+    {
+      titulo: 'En revisión',
+      valor: formatearMoneda(datos.totalEnRevision),
+      detalle: 'comprobantes pendientes de verificación',
+      icono: iconos.reloj,
+      tono: 'bg-blue-500 shadow-blue-500/30',
+    },
   ]
 
   return (
@@ -109,6 +122,8 @@ export default function MisPenalizaciones() {
           Revisa tus saldos pendientes, atrasos en curso y el historial de penalizaciones.
         </p>
       </header>
+
+      {mensajeExito && <Alerta tipo="exito">{mensajeExito}</Alerta>}
 
       {datos.error ? (
         <div className="space-y-3">
@@ -123,7 +138,7 @@ export default function MisPenalizaciones() {
         </div>
       ) : (
         <>
-          <section aria-label="Resumen de penalizaciones" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <section aria-label="Resumen de penalizaciones" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {metricas.map((metrica) => (
               <TarjetaResumen key={metrica.titulo} {...metrica} cargando={datos.cargando} />
             ))}
@@ -191,7 +206,7 @@ export default function MisPenalizaciones() {
                   <caption className="sr-only">Historial de penalizaciones del estudiante</caption>
                   <thead className="sticky top-0 bg-slate-50 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                     <tr>
-                      {['ID', 'Fecha', 'Recurso', 'Tipo', 'Días', 'Descripción', 'Monto', 'Estado', 'Fecha de pago', 'Motivo de anulación'].map((columna) => (
+                      {['ID', 'Fecha', 'Recurso', 'Tipo', 'Días', 'Descripción', 'Monto', 'Estado', 'Fecha de pago', 'Motivo de anulación', 'Comprobante', 'Acciones'].map((columna) => (
                         <th key={columna} scope="col" className="px-4 py-3">{columna}</th>
                       ))}
                     </tr>
@@ -200,7 +215,7 @@ export default function MisPenalizaciones() {
                     {datos.penalizaciones.map((penalizacion, indice) => (
                       <tr key={penalizacion._id} className="align-top text-slate-700 dark:text-slate-300">
                         <td className="px-4 py-3">{indice + 1}</td>
-                        <td className="whitespace-nowrap px-4 py-3">{formatearFecha(penalizacion.createdAt)}</td>
+                        <td className="whitespace-nowrap px-4 py-3">{formatearFecha(penalizacion.fechaRegistro ?? penalizacion.createdAt)}</td>
                         <td className="px-4 py-3 font-medium text-epn-900 dark:text-white">
                           {penalizacion.recurso?.nombre ?? 'Recurso eliminado'}
                         </td>
@@ -213,6 +228,53 @@ export default function MisPenalizaciones() {
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">{formatearFecha(penalizacion.fechaPago)}</td>
                         <td className="max-w-56 whitespace-normal px-4 py-3">{penalizacion.motivoAnulacion || '—'}</td>
+                        <td className="max-w-64 px-4 py-3">
+                          {penalizacion.comprobante?.url ? (
+                            <div className="space-y-1">
+                              <a
+                                href={penalizacion.comprobante.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-block"
+                              >
+                                <img
+                                  src={penalizacion.comprobante.url}
+                                  alt={`Comprobante de pago de ${penalizacion.recurso?.nombre ?? 'la penalización'}`}
+                                  className="h-16 w-24 rounded-md object-cover"
+                                />
+                              </a>
+                              {penalizacion.comprobante.referencia && (
+                                <p>Referencia: {penalizacion.comprobante.referencia}</p>
+                              )}
+                              {penalizacion.comprobante.observaciones && (
+                                <p className="whitespace-normal">{penalizacion.comprobante.observaciones}</p>
+                              )}
+                              {penalizacion.comprobante.subidoEn && (
+                                <p className="text-xs text-slate-500 dark:text-slate-400">
+                                  Enviado: {formatearFecha(penalizacion.comprobante.subidoEn)}
+                                </p>
+                              )}
+                            </div>
+                          ) : penalizacion.motivoRechazoComprobante ? (
+                            <p className="max-w-64 whitespace-normal text-red-700 dark:text-red-300">
+                              Motivo del rechazo: {penalizacion.motivoRechazoComprobante}
+                            </p>
+                          ) : '—'}
+                        </td>
+                        <td className="px-4 py-3">
+                          {['pendiente', 'en_revision'].includes(penalizacion.estado) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMensajeExito('')
+                                setPenalizacionComprobante(penalizacion)
+                              }}
+                              className="whitespace-nowrap rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+                            >
+                              Subir comprobante
+                            </button>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -222,6 +284,16 @@ export default function MisPenalizaciones() {
           </section>
         </>
       )}
+      <DialogoComprobante
+        penalizacion={penalizacionComprobante}
+        onCerrar={() => setPenalizacionComprobante(null)}
+        onExito={(mensaje) => {
+          setMensajeExito(mensaje || 'Comprobante enviado para revisión')
+          setPenalizacionComprobante(null)
+          setDatos((actuales) => ({ ...actuales, cargando: true, error: '' }))
+          setVersion((actual) => actual + 1)
+        }}
+      />
     </div>
   )
 }

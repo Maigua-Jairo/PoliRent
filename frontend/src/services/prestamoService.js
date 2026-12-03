@@ -23,14 +23,29 @@ export const obtenerTerminosPrestamo = async ({ signal } = {}) => {
 }
 
 /* HU-008: docente de referencia y aceptación de términos son obligatorios */
-export const solicitarPrestamo = async ({ recursoId, fechaDevolucion, motivo, aceptaTerminos, docenteReferencia }) => {
-  const { data } = await axiosClient.post('/api/prestamos', {
+export const solicitarPrestamo = async ({
+  recursoId,
+  fechaDevolucion,
+  fechaRetiro,
+  horaRetiro,
+  horaDevolucion,
+  cantidad,
+  motivoPrestamo,
+  aceptaTerminos,
+  docenteReferencia,
+}) => {
+  const cuerpo = {
     recursoId,
     fechaDevolucion,
-    motivo,
+    motivoPrestamo,
     aceptaTerminos,
     docenteReferencia,
-  })
+  }
+  if (fechaRetiro) cuerpo.fechaRetiro = fechaRetiro
+  if (horaRetiro) cuerpo.horaRetiro = horaRetiro
+  if (horaDevolucion) cuerpo.horaDevolucion = horaDevolucion
+  if (cantidad) cuerpo.cantidad = cantidad
+  const { data } = await axiosClient.post('/api/prestamos', cuerpo)
   return data
 }
 
@@ -59,9 +74,9 @@ export const registrarDevolucion = async (id, { responsable, observaciones, cond
   return data
 }
 
-/* Solo se pueden cancelar solicitudes pendientes o aprobadas */
-export const cancelarPrestamo = async (id) => {
-  const { data } = await axiosClient.put(`/api/prestamos/${id}/cancelar`)
+/* Solo se pueden cancelar solicitudes pendientes */
+export const cancelarPrestamo = async (id, motivoCancelacion) => {
+  const { data } = await axiosClient.put(`/api/prestamos/${id}/cancelar`, { motivoCancelacion })
   return data
 }
 
@@ -77,8 +92,8 @@ export const aprobarPrestamo = async (id) => {
   return data
 }
 
-/* motivo opcional (≤ 200) */
-export const rechazarPrestamo = async (id, motivo) => {
-  const { data } = await axiosClient.put(`/api/prestamos/${id}/rechazar`, { motivo })
+/* motivo obligatorio (30–200 caracteres) */
+export const rechazarPrestamo = async (id, motivoRechazo) => {
+  const { data } = await axiosClient.put(`/api/prestamos/${id}/rechazar`, { motivoRechazo })
   return data
 }

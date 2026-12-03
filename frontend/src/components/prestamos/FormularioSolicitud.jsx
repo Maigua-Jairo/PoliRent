@@ -11,18 +11,22 @@ import {
   aValorInput,
   DIAS_MAX_PRESTAMO,
   fechaDevolucionISO,
+  desdeInput,
   MOTIVO_MAX,
   sumarDias,
   validarFechaDevolucion,
+  validarFechaEntrega,
+  validarHoraDevolucion,
+  validarHoraEntrega,
   validarMotivo,
 } from '../../utils/prestamos.js'
 
 /* ---------- Solicitud de préstamo de un recurso disponible (HU-008) ---------- */
-export default function FormularioSolicitud({ recurso }) {
+export default function FormularioSolicitud({ recurso, terminosInicial = null }) {
   const navigate = useNavigate()
   const [hoy] = useState(() => new Date())
   const [errorServidor, setErrorServidor] = useState('')
-  const [terminos, setTerminos] = useState(null)
+  const [terminos, setTerminos] = useState(terminosInicial)
   const [errorTerminos, setErrorTerminos] = useState('')
   const [reintentosTerminos, setReintentosTerminos] = useState(0)
   const {
@@ -33,17 +37,28 @@ export default function FormularioSolicitud({ recurso }) {
   } = useForm({
     mode: 'onTouched',
     defaultValues: {
+      fechaRetiro: '',
+      horaRetiro: '',
       fechaDevolucion: '',
-      motivo: '',
+      horaDevolucion: '',
+      cantidad: 1,
+      motivoPrestamo: '',
       docenteNombre: '',
       docenteCorreo: '',
       docenteTelefono: '',
       aceptaTerminos: false,
     },
   })
-  const motivo = useWatch({ control, name: 'motivo' }) ?? ''
+  const motivoPrestamo = useWatch({ control, name: 'motivoPrestamo' }) ?? ''
+  const [fechaRetiro, horaRetiro, horaDevolucion] = useWatch({
+    control,
+    name: ['fechaRetiro', 'horaRetiro', 'horaDevolucion'],
+  })
+  const cantidadDisponible = Number(recurso.cantidadDisponible ?? recurso.cantidad ?? 1)
+  const cantidadMaxima = Math.max(1, cantidadDisponible)
 
   useEffect(() => {
+    if (terminosInicial) return undefined
     const controlador = new AbortController()
     let vigente = true
     obtenerTerminosPrestamo({ signal: controlador.signal })
@@ -60,15 +75,29 @@ export default function FormularioSolicitud({ recurso }) {
       vigente = false
       controlador.abort()
     }
-  }, [reintentosTerminos])
+  }, [reintentosTerminos, terminosInicial])
 
-  const onSubmit = async ({ fechaDevolucion, motivo, docenteNombre, docenteCorreo, docenteTelefono }) => {
+  const onSubmit = async ({
+    fechaRetiro,
+    horaRetiro,
+    fechaDevolucion,
+    horaDevolucion,
+    cantidad,
+    motivoPrestamo,
+    docenteNombre,
+    docenteCorreo,
+    docenteTelefono,
+  }) => {
     setErrorServidor('')
     try {
       const respuesta = await solicitarPrestamo({
         recursoId: recurso._id,
         fechaDevolucion: fechaDevolucionISO(fechaDevolucion),
-        motivo: motivo.trim() || undefined,
+        fechaRetiro: fechaRetiro || undefined,
+        horaRetiro: horaRetiro || undefined,
+        horaDevolucion: horaDevolucion || undefined,
+        cantidad: Number(cantidad),
+        motivoPrestamo: motivoPrestamo.trim() || undefined,
         aceptaTerminos: true,
         docenteReferencia: {
           nombre: docenteNombre.trim(),
@@ -157,36 +186,115 @@ export default function FormularioSolicitud({ recurso }) {
         </Field>
       </div>
 
-      <Field id="fechaDevolucion" label="Fecha de devolución" icon="calendar" error={errors.fechaDevolucion?.message}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="fechaRetiro" label="Fecha de retiro" icon="calendar" error={errors.fechaRetiro?.message}>
+          <input
+            id="fechaRetiro"
+            type="date"
+            min={aValorInput(hoy)}
+            max={aValorInput(sumarDias(hoy, DIAS_MAX_PRESTAMO))}
+            aria-invalid={!!errors.fechaRetiro}
+            aria-describedby={errors.fechaRetiro ? 'fechaRetiro-error' : undefined}
+            className={inputClass(errors.fechaRetiro)}
+            {...register('fechaRetiro', {
+              validate: regla((v) => validarFechaEntrega(v, horaRetiro, hoy)),
+            })}
+          />
+        </Field>
+        <Field id="horaRetiro" label="Hora de retiro" icon="clock" error={errors.horaRetiro?.message}>
+          <input
+            id="horaRetiro"
+            type="time"
+            min="07:00"
+            max="18:00"
+            aria-invalid={!!errors.horaRetiro}
+            aria-describedby={errors.horaRetiro ? 'horaRetiro-error' : undefined}
+            className={inputClass(errors.horaRetiro)}
+            {...register('horaRetiro', { validate: regla(validarHoraEntrega) })}
+          />
+        </Field>
+      </div>
+
+      <Field
+        id="cantidad"
+        label="Cantidad de unidades"
+        icon="recursos"
+        error={errors.cantidad?.message}
+        hint={`${cantidadMaxima} unidad(es) disponible(s)`}
+      >
         <input
-          id="fechaDevolucion"
-          type="date"
-          min={aValorInput(sumarDias(hoy, 1))}
-          max={aValorInput(sumarDias(hoy, DIAS_MAX_PRESTAMO))}
-          aria-invalid={!!errors.fechaDevolucion}
-          aria-describedby={errors.fechaDevolucion ? 'fechaDevolucion-error' : undefined}
-          className={inputClass(errors.fechaDevolucion)}
-          {...register('fechaDevolucion', { validate: regla((v) => validarFechaDevolucion(v, hoy)) })}
+          id="cantidad"
+          type="number"
+          min={1}
+          max={cantidadMaxima}
+          step={1}
+          aria-invalid={!!errors.cantidad}
+          aria-describedby={errors.cantidad ? 'cantidad-error' : undefined}
+          className={inputClass(errors.cantidad)}
+          {...register('cantidad', {
+            valueAsNumber: true,
+            validate: regla((valor) => {
+              if (!Number.isInteger(valor) || valor < 1) return 'La cantidad debe ser al menos 1.'
+              if (valor > cantidadMaxima) return `Solo quedan ${cantidadMaxima} unidad(es) disponibles.`
+              return ''
+            }),
+          })}
         />
       </Field>
 
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="fechaDevolucion" label="Fecha de devolución" icon="calendar" error={errors.fechaDevolucion?.message}>
+          <input
+            id="fechaDevolucion"
+            type="date"
+            min={fechaRetiro || aValorInput(hoy)}
+            max={aValorInput(sumarDias(fechaRetiro ? desdeInput(fechaRetiro) : hoy, DIAS_MAX_PRESTAMO))}
+            aria-invalid={!!errors.fechaDevolucion}
+            aria-describedby={errors.fechaDevolucion ? 'fechaDevolucion-error' : undefined}
+            className={inputClass(errors.fechaDevolucion)}
+            {...register('fechaDevolucion', {
+              validate: regla((v) => validarFechaDevolucion(
+                v,
+                fechaRetiro || hoy,
+                horaRetiro,
+                horaDevolucion,
+                hoy,
+              )),
+            })}
+          />
+        </Field>
+        <Field id="horaDevolucion" label="Hora de devolución" icon="clock" error={errors.horaDevolucion?.message}>
+          <input
+            id="horaDevolucion"
+            type="time"
+            min="07:00"
+            max="18:00"
+            aria-invalid={!!errors.horaDevolucion}
+            aria-describedby={errors.horaDevolucion ? 'horaDevolucion-error' : undefined}
+            className={inputClass(errors.horaDevolucion)}
+            {...register('horaDevolucion', { validate: regla(validarHoraDevolucion) })}
+          />
+        </Field>
+      </div>
+
       <div>
-        <label htmlFor="motivo" className="mb-1.5 block text-sm font-semibold text-epn-900 dark:text-slate-200">
+        <label htmlFor="motivoPrestamo" className="mb-1.5 block text-sm font-semibold text-epn-900 dark:text-slate-200">
           Motivo <span className="font-normal text-slate-400">(opcional)</span>
         </label>
         <textarea
-          id="motivo"
+          id="motivoPrestamo"
           rows={3}
           maxLength={MOTIVO_MAX}
           placeholder="¿Para qué proyecto o actividad lo necesitas?"
-          aria-invalid={!!errors.motivo}
-          className={`${inputClass(errors.motivo, false)} resize-y`}
-          {...register('motivo', { validate: regla(validarMotivo) })}
+          aria-invalid={!!errors.motivoPrestamo}
+          aria-describedby={errors.motivoPrestamo ? 'motivoPrestamo-error' : undefined}
+          className={`${inputClass(errors.motivoPrestamo, false)} resize-y`}
+          {...register('motivoPrestamo', { validate: regla(validarMotivo) })}
         />
         <p className="mt-1 flex justify-between text-xs">
-          <span className="text-red-600 dark:text-red-400">{errors.motivo?.message}</span>
+          <span id="motivoPrestamo-error" className="text-red-600 dark:text-red-400">{errors.motivoPrestamo?.message}</span>
           <span className="text-slate-400">
-            {motivo.length}/{MOTIVO_MAX}
+            {motivoPrestamo.length}/{MOTIVO_MAX}
           </span>
         </p>
       </div>

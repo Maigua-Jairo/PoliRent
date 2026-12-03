@@ -1,31 +1,48 @@
 export const DOMINIO_INSTITUCIONAL = '@epn.edu.ec'
 
-// Deben coincidir con FACULTADES en backend/src/models/Usuario.js
-export const FACULTADES = [
-  'Escuela de Formación de Tecnólogos',
-  'Ingeniería Civil',
-  'Ingeniería Mecánica',
-  'Ingeniería en Sistemas',
-  'Ingeniería Química',
-  'Ingeniería Eléctrica y Electrónica',
-  'Ingeniería Ambiental',
-]
-
 const CORREO_EPN = /^[a-zA-Z0-9._%+-]+@epn\.edu\.ec$/i
 const SOLO_LETRAS = /^[A-Za-zÁÉÍÓÚáéíóúÑñÜü]+(\s[A-Za-zÁÉÍÓÚáéíóúÑñÜü]+)*$/
+const FACULTADES_ANTERIORES = {
+  'ingenieria en sistemas': 'FIS',
+  'ingenieria civil': 'FICA',
+  'ingenieria ambiental': 'FICA',
+  'ingenieria quimica': 'FIQA',
+}
+const clave = (valor) =>
+  String(valor).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLowerCase()
 
 /* Cada validador devuelve '' si el valor es válido o el mensaje de error */
 
 export const validarCorreoEPN = (correo = '') => {
   const valor = correo.trim()
-  if (!valor) return 'El correo es obligatorio.'
-  if (!CORREO_EPN.test(valor)) return `Solo se permiten correos institucionales (${DOMINIO_INSTITUCIONAL}).`
+  if (!valor) return 'El campo correo es obligatorio'
+  if (valor.length > 100) return 'El campo correo debe tener maximo 100 caracteres'
+  if (!CORREO_EPN.test(valor)) return 'Usa tu correo institucional @epn.edu.ec'
   return ''
 }
 
-export const validarNombre = (valor = '', campo) => {
+export const validarCorreoLogin = (correo = '') => {
+  const valor = correo.trim()
+  if (!valor) return 'El campo correo es obligatorio'
+  if (valor.length > 100) return 'El campo correo debe tener maximo 100 caracteres'
+  return ''
+}
+
+export const validarContrasenaLogin = (contrasena = '') => {
+  if (!contrasena.trim()) return 'El campo contraseña es obligatorio'
+  if (contrasena.trim().length > 72) return 'El campo contraseña debe tener maximo 72 caracteres'
+  return ''
+}
+
+export const validarNombre = (valor = '', campo, maximo = 50) => {
   const texto = valor.trim()
-  if (!texto) return `${campo} es obligatorio.`
+  const nombreCampo = campo === 'El nombre' ? 'nombres' : 'apellidos'
+  if (!texto) return `El campo ${nombreCampo} es obligatorio`
+  if (texto.length > maximo) {
+    return maximo === 50
+      ? `El campo ${nombreCampo} debe tener maximo 50 caracteres`
+      : `El campo ${nombreCampo} debe tener un máximo de ${maximo} caracteres`
+  }
   if (texto.length < 2) return `${campo} es demasiado corto.`
   if (!SOLO_LETRAS.test(texto)) return `${campo} solo puede contener letras.`
   return ''
@@ -33,7 +50,7 @@ export const validarNombre = (valor = '', campo) => {
 
 /* Cédula ecuatoriana: 10 dígitos, provincia 01-24 (o 30), tercer dígito < 6 y dígito verificador (módulo 10) */
 export const validarCedula = (cedula = '') => {
-  if (!cedula) return 'La cédula es obligatoria.'
+  if (!cedula.trim()) return 'El campo cedula es obligatorio'
   if (!/^\d{10}$/.test(cedula)) return 'La cédula debe tener 10 dígitos.'
 
   const provincia = Number(cedula.slice(0, 2))
@@ -54,15 +71,33 @@ export const validarCedula = (cedula = '') => {
 }
 
 export const validarTelefono = (telefono = '') => {
-  if (!telefono) return 'El teléfono es obligatorio.'
+  if (!telefono.trim()) return 'El campo telefono es obligatorio'
   if (!/^09\d{8}$/.test(telefono)) return 'Ingresa un celular válido de 10 dígitos (09XXXXXXXX).'
   return ''
 }
 
-export const validarFacultad = (facultad = '') => (FACULTADES.includes(facultad) ? '' : 'Selecciona tu facultad.')
+export const codigoFacultad = (facultad = '', facultades = []) => {
+  if (typeof facultad !== 'string' || !facultad.trim()) return ''
+  const valor = clave(facultad)
+  const coincidencia = facultades.find((f) => clave(f.codigo) === valor || clave(f.nombre) === valor)
+  if (coincidencia) return coincidencia.codigo
+  const codigoAnterior = FACULTADES_ANTERIORES[valor]
+  return facultades.find((f) => f.codigo === codigoAnterior)?.codigo ?? codigoAnterior ?? facultad
+}
+
+export const validarFacultad = (facultad = '', facultades = []) => {
+  if (typeof facultad !== 'string' || !facultad.trim()) return 'El campo facultad es obligatorio'
+  const codigo = codigoFacultad(facultad, facultades)
+  if (facultades.some((f) => f.codigo === codigo)) return ''
+  if (facultades.length) {
+    return `Selecciona una facultad valida: ${facultades.map((f) => `${f.codigo} (${f.nombre})`).join(', ')}`
+  }
+  return 'Selecciona una facultad valida.'
+}
 
 export const validarContrasena = (contrasena = '') => {
-  if (!contrasena) return 'La contraseña es obligatoria.'
+  if (!contrasena.trim()) return 'El campo contraseña es obligatorio'
+  if (contrasena.length > 72) return 'El campo contraseña debe tener maximo 72 caracteres'
   if (contrasena.length < 8) return 'Debe tener al menos 8 caracteres.'
   if (!/[A-Z]/.test(contrasena)) return 'Debe incluir al menos una letra mayúscula.'
   if (!/[a-z]/.test(contrasena)) return 'Debe incluir al menos una letra minúscula.'

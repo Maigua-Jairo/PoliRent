@@ -7,11 +7,11 @@ import {
 } from './recursos.jsx'
 
 describe('validaciones de recursos', () => {
-  test('valida el nombre entre 3 y 80 caracteres luego de normalizar espacios', () => {
+  test('valida el nombre entre 3 y 30 caracteres luego de normalizar espacios', () => {
     expect(validarNombreRecurso('  A   B  ')).toBe('')
-    expect(validarNombreRecurso('AB')).toMatch(/entre 3 y 80/)
-    expect(validarNombreRecurso('a'.repeat(80))).toBe('')
-    expect(validarNombreRecurso('a'.repeat(81))).toMatch(/entre 3 y 80/)
+    expect(validarNombreRecurso('AB')).toMatch(/entre 3 y 30/)
+    expect(validarNombreRecurso('a'.repeat(30))).toBe('')
+    expect(validarNombreRecurso('a'.repeat(31))).toMatch(/entre 3 y 30/)
   })
 
   test('acepta la descripción vacía o de 10 a 500 caracteres', () => {

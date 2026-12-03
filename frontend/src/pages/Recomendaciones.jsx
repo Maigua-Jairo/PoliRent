@@ -6,7 +6,8 @@ import { iconos } from '../components/layout/iconos.jsx'
 import { tarjeta } from '../components/dashboard/comunes.jsx'
 import PanelFiltros from '../components/recomendaciones/PanelFiltros.jsx'
 import { ConsejosRapidos, ConsultasRecientes } from '../components/recomendaciones/PanelLateral.jsx'
-import { Escribiendo, MensajeAsistente, MensajeUsuario } from '../components/recomendaciones/Mensajes.jsx'
+import ModalCargaRecomendaciones from '../components/recomendaciones/ModalCargaRecomendaciones.jsx'
+import { MensajeAsistente, MensajeUsuario } from '../components/recomendaciones/Mensajes.jsx'
 import { obtenerRecomendaciones } from '../services/recomendacionService.js'
 import { obtenerMensajeError } from '../services/authService.js'
 import { useAuthStore } from '../store/authStore.js'
@@ -156,7 +157,6 @@ export default function Recomendaciones() {
                 <MensajeAsistente key={m.id} mensaje={m} nombre={nombre} onEjemplo={usarEjemplo} />
               ),
             )}
-            {enviando && <Escribiendo />}
           </ol>
 
           <form onSubmit={onSubmit} className="mt-auto space-y-3 border-t border-slate-200 p-4 dark:border-slate-800">
@@ -222,6 +222,7 @@ export default function Recomendaciones() {
           <ConsultasRecientes consultas={consultas} ahora={ahora} onRepetir={consultar} deshabilitado={enviando} />
         </aside>
       </div>
+      {enviando && <ModalCargaRecomendaciones />}
       <DialogoConfirmacion
         abierto={confirmarBorrado}
         titulo="Borrar historial del asistente"

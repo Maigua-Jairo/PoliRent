@@ -11,7 +11,20 @@ vi.mock('../services/authService.js', async (importOriginal) => ({
   ...(await importOriginal()),
   iniciarSesion: vi.fn(),
   registrarUsuario: vi.fn(),
+  obtenerFacultades: vi.fn(),
 }))
+
+const facultades = [
+  { codigo: 'ESFOT', nombre: 'Escuela de Formación de Tecnólogos' },
+  { codigo: 'FIS', nombre: 'Ingeniería de Sistemas' },
+  { codigo: 'FIEE', nombre: 'Ingeniería Eléctrica y Electrónica' },
+  { codigo: 'FIM', nombre: 'Ingeniería Mecánica' },
+  { codigo: 'FICA', nombre: 'Ingeniería Civil y Ambiental' },
+  { codigo: 'FIQA', nombre: 'Ingeniería Química y Agroindustria' },
+  { codigo: 'FIGP', nombre: 'Ingeniería en Geología y Petróleos' },
+  { codigo: 'FC', nombre: 'Ciencias' },
+  { codigo: 'FCA', nombre: 'Ciencias Administrativas' },
+]
 
 const renderEn = (ruta, elemento) =>
   render(
@@ -28,6 +41,7 @@ const renderEn = (ruta, elemento) =>
 beforeEach(() => {
   vi.clearAllMocks()
   useAuthStore.getState().cerrarSesion()
+  authService.obtenerFacultades.mockResolvedValue(facultades)
 })
 
 describe('Login', () => {
@@ -35,8 +49,8 @@ describe('Login', () => {
     renderEn('/login', <Login />)
     await userEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
 
-    expect(await screen.findByText('El correo es obligatorio.')).toBeInTheDocument()
-    expect(screen.getByText('La contraseña es obligatoria.')).toBeInTheDocument()
+    expect(await screen.findByText('El campo correo es obligatorio')).toBeInTheDocument()
+    expect(screen.getByText('El campo contraseña es obligatorio')).toBeInTheDocument()
     expect(authService.iniciarSesion).not.toHaveBeenCalled()
   })
 
@@ -45,7 +59,7 @@ describe('Login', () => {
     authService.iniciarSesion.mockResolvedValue({ token: 'jwt-123', usuario })
     renderEn('/login', <Login />)
 
-    await userEvent.type(screen.getByLabelText('Correo institucional'), 'juan.perez@epn.edu.ec')
+    await userEvent.type(screen.getByLabelText('Correo electrónico'), 'juan.perez@epn.edu.ec')
     await userEvent.type(screen.getByLabelText('Contraseña'), 'Clave1234')
     await userEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
 
@@ -55,36 +69,49 @@ describe('Login', () => {
   })
 
   test('muestra el mensaje de error del backend', async () => {
-    authService.iniciarSesion.mockRejectedValue({ response: { data: { msg: 'Usuario o Contraseña incorrecta' } } })
+    authService.iniciarSesion.mockRejectedValue({ response: { data: { msg: 'Contraseña incorrecta' } } })
     renderEn('/login', <Login />)
 
-    await userEvent.type(screen.getByLabelText('Correo institucional'), 'juan.perez@epn.edu.ec')
+    await userEvent.type(screen.getByLabelText('Correo electrónico'), 'admin@ejemplo.com')
     await userEvent.type(screen.getByLabelText('Contraseña'), 'Mala1234')
     await userEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Usuario o Contraseña incorrecta')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Contraseña incorrecta')
+    expect(authService.iniciarSesion).toHaveBeenCalledWith({ correo: 'admin@ejemplo.com', password: 'Mala1234' })
     expect(useAuthStore.getState().token).toBeNull()
+  })
+
+  test('muestra el error de correo no registrado del backend', async () => {
+    authService.iniciarSesion.mockRejectedValue({ response: { data: { msg: 'Correo no registrado' } } })
+    renderEn('/login', <Login />)
+
+    await userEvent.type(screen.getByLabelText('Correo electrónico'), 'admin@ejemplo.com')
+    await userEvent.type(screen.getByLabelText('Contraseña'), 'Clave1234')
+    await userEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Correo no registrado')
   })
 })
 
 describe('Registro', () => {
-  test('ofrece solo las facultades de la lista', () => {
+  test('carga las facultades oficiales desde el servicio', async () => {
     renderEn('/registro', <Register />)
-    const opciones = screen.getAllByRole('option').map((o) => o.textContent)
-    expect(opciones).toContain('Escuela de Formación de Tecnólogos')
-    expect(opciones).toHaveLength(8) // placeholder + 7 facultades
+    expect(await screen.findByRole('option', { name: 'Escuela de Formación de Tecnólogos' })).toBeInTheDocument()
+    expect(screen.getAllByRole('option')).toHaveLength(10)
+    expect(authService.obtenerFacultades).toHaveBeenCalled()
   })
 
   test('envía los datos completos y redirige al login con el mensaje', async () => {
     authService.registrarUsuario.mockResolvedValue({ msg: 'Usuario registrado correctamente, ya puedes iniciar sesion' })
     renderEn('/registro', <Register />)
 
+    await screen.findByRole('option', { name: 'Ingeniería de Sistemas' })
     await userEvent.type(screen.getByLabelText('Nombres'), 'Juan Carlos')
     await userEvent.type(screen.getByLabelText('Apellidos'), 'Pérez López')
     await userEvent.type(screen.getByLabelText('Cédula'), '17-1234-5675')
     await userEvent.type(screen.getByLabelText('Teléfono'), '0991234567')
     await userEvent.type(screen.getByLabelText('Correo institucional'), 'juan.perez@epn.edu.ec')
-    await userEvent.selectOptions(screen.getByLabelText('Facultad'), 'Ingeniería en Sistemas')
+    await userEvent.selectOptions(screen.getByLabelText('Facultad'), 'FIS')
     await userEvent.type(screen.getByLabelText('Contraseña'), 'Clave1234')
     await userEvent.type(screen.getByLabelText('Confirmar contraseña'), 'Clave1234')
     await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
@@ -96,18 +123,26 @@ describe('Registro', () => {
       cedula: '1712345675',
       correo: 'juan.perez@epn.edu.ec',
       telefono: '0991234567',
-      facultad: 'Ingeniería en Sistemas',
+      facultad: 'FIS',
       password: 'Clave1234',
     })
   })
 
   test('detecta contraseñas que no coinciden', async () => {
     renderEn('/registro', <Register />)
+    await screen.findByRole('option', { name: 'Ingeniería de Sistemas' })
     await userEvent.type(screen.getByLabelText('Contraseña'), 'Clave1234')
     await userEvent.type(screen.getByLabelText('Confirmar contraseña'), 'Clave9999')
     await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
 
     expect(await screen.findByText('Las contraseñas no coinciden.')).toBeInTheDocument()
     expect(authService.registrarUsuario).not.toHaveBeenCalled()
+  })
+
+  test('alcanza el nuevo límite de longitud para nombres y contraseña en los campos', () => {
+    renderEn('/registro', <Register />)
+    expect(screen.getByLabelText('Nombres')).toHaveAttribute('maxLength', '50')
+    expect(screen.getByLabelText('Apellidos')).toHaveAttribute('maxLength', '50')
+    expect(screen.getByLabelText('Contraseña')).toHaveAttribute('maxLength', '72')
   })
 })

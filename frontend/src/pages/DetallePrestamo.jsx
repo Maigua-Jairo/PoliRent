@@ -13,6 +13,7 @@ import {
   codigoRecurso,
   diasRestantes,
   formatearFecha,
+  formatearFechaHora,
   enCurso,
   INFO_ENTREGA,
   INSTRUCCIONES_DEVOLUCION,
@@ -145,11 +146,24 @@ export default function DetallePrestamo() {
           </h3>
           <dl className="mt-2">
             <Fila etiqueta="Fecha de solicitud">{formatearFecha(prestamo.createdAt)}</Fila>
-            {prestamo.fechaEntrega && <Fila etiqueta="Fecha de préstamo">{formatearFecha(prestamo.fechaEntrega)}</Fila>}
-            <Fila etiqueta="Fecha de devolución">{formatearFecha(prestamo.fechaDevolucion)}</Fila>
+            {(prestamo.fechaEntregaReal || prestamo.fechaEntrega) && (
+              <Fila etiqueta="Fecha de préstamo">{formatearFecha(prestamo.fechaEntregaReal ?? prestamo.fechaEntrega)}</Fila>
+            )}
+            {(prestamo.fechaRetiroProgramada ?? prestamo.fechaEntregaProgramada) && (
+              <Fila etiqueta="Retiro programado">
+                {formatearFechaHora(prestamo.fechaRetiroProgramada ?? prestamo.fechaEntregaProgramada)}
+              </Fila>
+            )}
+            <Fila etiqueta="Fecha de devolución">{formatearFecha(prestamo.fechaDevolucionProgramada ?? prestamo.fechaDevolucion)}</Fila>
             {prestamo.fechaDevolucionReal && <Fila etiqueta="Devuelto el">{formatearFecha(prestamo.fechaDevolucionReal)}</Fila>}
-            {enCurso(prestamo) && <Fila etiqueta="Días restantes">{textoDias(diasRestantes(prestamo.fechaDevolucion, ahora))}</Fila>}
-            {prestamo.motivo && <Fila etiqueta="Motivo">{prestamo.motivo}</Fila>}
+            {enCurso(prestamo) && (
+              <Fila etiqueta="Días restantes">
+                {textoDias(diasRestantes(prestamo.fechaDevolucionProgramada ?? prestamo.fechaDevolucion, ahora))}
+              </Fila>
+            )}
+            {(prestamo.motivoPrestamo ?? prestamo.motivo) && (
+              <Fila etiqueta="Motivo">{prestamo.motivoPrestamo ?? prestamo.motivo}</Fila>
+            )}
             {prestamo.estado === 'rechazado' && <Fila etiqueta="Motivo del rechazo">{prestamo.motivoRechazo || 'Sin detalle'}</Fila>}
           </dl>
         </section>
@@ -164,7 +178,7 @@ export default function DetallePrestamo() {
             <DatoEntrega
               icono={iconos.cuenta}
               etiqueta="Entregado por"
-              valor={prestamo.entrega?.responsableNombre ?? 'Se registrará al momento de retirar el recurso.'}
+              valor={prestamo.entrega?.entregadoPor ?? prestamo.entrega?.responsableNombre ?? 'Se registrará al momento de retirar el recurso.'}
             />
             <DatoEntrega
               icono={iconos.recursos}
@@ -183,7 +197,11 @@ export default function DetallePrestamo() {
             )}
             {prestamo.devolucion && (
               <>
-                <DatoEntrega icono={iconos.cuenta} etiqueta="Recibido por" valor={prestamo.devolucion.responsableNombre} />
+                <DatoEntrega
+                  icono={iconos.cuenta}
+                  etiqueta="Recibido por"
+                  valor={prestamo.devolucion.recibidoPor ?? prestamo.devolucion.responsableNombre}
+                />
                 <DatoEntrega icono={iconos.recursos} etiqueta="Condición al devolver" valor={etiquetaCondicion(prestamo.devolucion.condicion)} />
                 {prestamo.devolucion.observaciones && (
                   <DatoEntrega icono={iconos.historial} etiqueta="Observaciones de devolución" valor={prestamo.devolucion.observaciones} />

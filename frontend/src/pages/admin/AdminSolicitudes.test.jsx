@@ -40,7 +40,7 @@ beforeEach(() => {
 })
 
 describe('Solicitudes de préstamo del administrador', () => {
-  test('usa las columnas de la tabla de Inicio y lista todos los estados', () => {
+  test('muestra el estado Pendiente en el filtro y omite Devuelto', () => {
     renderAdminSolicitudes()
 
     const region = screen.getByRole('region', { name: 'Tabla de solicitudes de préstamo' })
@@ -56,9 +56,14 @@ describe('Solicitudes de préstamo del administrador', () => {
     expect(tabla.getByRole('columnheader', { name: 'ID' })).not.toHaveClass('hidden')
     expect(tabla.getByRole('columnheader', { name: 'Estado' })).toHaveClass('text-center')
     expect(tabla.getByRole('columnheader', { name: 'Acciones' })).toHaveClass('text-center')
+    const filtroEstado = within(screen.getByRole('combobox', { name: 'Filtrar por estado' }))
+    expect(filtroEstado.getByRole('option', { name: 'Pendiente' })).toHaveValue('pendiente')
+    expect(filtroEstado.queryByRole('option', { name: 'En revisión' })).not.toBeInTheDocument()
+    expect(filtroEstado.queryByRole('option', { name: 'Devuelto' })).not.toBeInTheDocument()
 
     const filas = tabla.getAllByRole('row')
     expect(filas[1]).toHaveTextContent('Ana')
+    expect(within(filas[1]).getByText('En revisión')).toBeInTheDocument()
     expect(filas[1]).toHaveTextContent('Libro de cálculo')
     expect(filas[1]).toHaveTextContent('1')
     expect(filas[1].querySelector('td:nth-child(6)')).toHaveClass('text-center')

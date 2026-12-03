@@ -7,10 +7,29 @@ import ImagenRecurso from '../../components/recursos/ImagenRecurso.jsx'
 import { btnPrimary, btnSecondary, icons, inputClass, selectClass } from '../../components/auth/authStyles.jsx'
 import { actualizarRecurso, crearRecurso, obtenerRecurso } from '../../services/recursoService.js'
 import { obtenerMensajeError } from '../../services/authService.js'
-import { CATEGORIAS, ESTADOS, TIPOS_IMAGEN, validarImagen, validarNombreRecurso } from '../../utils/recursos.jsx'
+import {
+  CATEGORIAS,
+  ESTADOS,
+  normalizarEtiquetasRecurso,
+  TIPOS_IMAGEN,
+  validarDescripcionRecurso,
+  validarEtiquetasRecurso,
+  validarImagen,
+  validarNombreRecurso,
+  validarPrecioRecurso,
+} from '../../utils/recursos.jsx'
 import { regla } from '../../utils/validaciones.js'
 
-const VACIO = { nombre: '', categoria: '', estado: 'disponible', descripcion: '', imagen: null }
+const VACIO = {
+  nombre: '',
+  categoria: '',
+  estado: 'disponible',
+  descripcion: '',
+  cantidad: 1,
+  precio: '',
+  etiquetas: '',
+  imagen: null,
+}
 const MAX_DESCRIPCION = 500
 const btnGuardar = btnPrimary.replace('w-full', 'w-full sm:w-auto')
 const etiqueta = 'mb-1.5 block text-sm font-semibold text-epn-900 dark:text-slate-200'
@@ -39,12 +58,24 @@ export default function FormularioRecurso() {
     obtenerRecurso(id)
       .then((r) => {
         setOriginal(r)
-        reset({ nombre: r.nombre, categoria: r.categoria, estado: r.estado, descripcion: r.descripcion ?? '', imagen: null })
+        reset({
+          nombre: r.nombre,
+          categoria: r.categoria,
+          estado: r.estado,
+          descripcion: r.descripcion ?? '',
+          cantidad: r.cantidad ?? 1,
+          precio: Number(r.precio) > 0 ? String(r.precio) : '',
+          etiquetas: normalizarEtiquetasRecurso(r.etiquetas ?? []).join(', '),
+          imagen: null,
+        })
       })
       .catch((e) => setErrorServidor(obtenerMensajeError(e)))
   }, [edicion, id, reset])
 
-  const [imagenes, descripcion = '', categoriaElegida] = useWatch({ control, name: ['imagen', 'descripcion', 'categoria'] })
+  const [imagenes, descripcion = '', categoriaElegida, etiquetas = '', nombre = ''] = useWatch({
+    control,
+    name: ['imagen', 'descripcion', 'categoria', 'etiquetas', 'nombre'],
+  })
   const archivo = imagenes?.[0]
   // URL temporal para previsualizar el archivo elegido; se libera al cambiarlo o salir
   const vistaPrevia = useMemo(
@@ -58,8 +89,11 @@ export default function FormularioRecurso() {
     const datos = {
       nombre: form.nombre.trim(),
       categoria: form.categoria,
-      estado: form.estado,
+      estado: edicion ? form.estado : 'disponible',
       descripcion: form.descripcion.trim(),
+      cantidad: Number(form.cantidad),
+      precio: form.precio === '' ? undefined : Number(form.precio),
+      etiquetas: normalizarEtiquetasRecurso(form.etiquetas),
       imagen: form.imagen?.[0],
       // una cadena vacía le indica al backend que quite la imagen actual
       ...(quitarImagen && !form.imagen?.[0] && { imagen: '' }),
@@ -100,7 +134,7 @@ export default function FormularioRecurso() {
           <input
             id="nombre"
             type="text"
-            maxLength={100}
+            maxLength={30}
             placeholder="Kit Arduino Uno"
             aria-invalid={!!errors.nombre}
             aria-describedby={errors.nombre ? 'nombre-error' : undefined}
@@ -108,6 +142,7 @@ export default function FormularioRecurso() {
             {...register('nombre', { validate: regla(validarNombreRecurso) })}
           />
           {errors.nombre && <p id="nombre-error" className={errorTexto}>{errors.nombre.message}</p>}
+          <p className="mt-1 text-right text-xs text-slate-400">{nombre.length}/30 caracteres</p>
         </div>
 
         <div>
@@ -133,13 +168,44 @@ export default function FormularioRecurso() {
         <div>
           <label htmlFor="estado-recurso" className={etiqueta}>Estado</label>
           <div className="relative">
-            <select id="estado-recurso" className={selectClass} {...register('estado')}>
-              {ESTADOS.map((e) => (
+            <select
+              id="estado-recurso"
+              className={`${selectClass} disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 dark:disabled:bg-slate-800/60 dark:disabled:text-slate-400`}
+              disabled={!edicion}
+              {...register('estado')}
+            >
+              {ESTADOS.filter((estado) => edicion || estado.valor === 'disponible').map((e) => (
                 <option key={e.valor} value={e.valor}>{e.etiqueta}</option>
               ))}
             </select>
             <Icon size={18} className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-slate-400">{icons.chevron}</Icon>
           </div>
+          <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+            {edicion ? 'Puedes cambiar el estado del recurso.' : 'Los recursos nuevos siempre se registran como disponibles.'}
+          </p>
+        </div>
+
+        <div>
+          <label htmlFor="cantidad-recurso" className={etiqueta}>Cantidad de unidades</label>
+          <input
+            id="cantidad-recurso"
+            type="number"
+            min={1}
+            max={1000}
+            step={1}
+            aria-invalid={!!errors.cantidad}
+            aria-describedby={errors.cantidad ? 'cantidad-recurso-error' : undefined}
+            className={inputClass(errors.cantidad, false)}
+            {...register('cantidad', {
+              valueAsNumber: true,
+              validate: regla((valor) => {
+                if (!Number.isInteger(valor) || valor < 1) return 'La cantidad debe ser al menos 1.'
+                if (valor > 1000) return 'La cantidad no debe superar las 1000 unidades.'
+                return ''
+              }),
+            })}
+          />
+          {errors.cantidad && <p id="cantidad-recurso-error" className={errorTexto}>{errors.cantidad.message}</p>}
         </div>
 
         <div className="sm:col-span-2">
@@ -149,10 +215,60 @@ export default function FormularioRecurso() {
             rows={4}
             maxLength={MAX_DESCRIPCION}
             placeholder="Características, accesorios incluidos, cuidados…"
+            aria-invalid={!!errors.descripcion}
+            aria-describedby={errors.descripcion ? 'descripcion-error' : undefined}
             className={`${selectClass} resize-y pr-3`}
-            {...register('descripcion')}
+            {...register('descripcion', { validate: regla(validarDescripcionRecurso) })}
           />
+          {errors.descripcion && <p id="descripcion-error" className={errorTexto}>{errors.descripcion.message}</p>}
           <p className="mt-1 text-right text-xs text-slate-400">{descripcion.length}/{MAX_DESCRIPCION}</p>
+        </div>
+
+        <div>
+          <label htmlFor="precio-recurso" className={etiqueta}>
+            Precio de reposición por unidad <span className="font-normal text-slate-400">(opcional)</span>
+          </label>
+          <input
+            id="precio-recurso"
+            type="number"
+            min="0.01"
+            max="100000"
+            step="0.01"
+            inputMode="decimal"
+            aria-invalid={!!errors.precio}
+            aria-describedby={errors.precio ? 'precio-recurso-error' : 'precio-recurso-ayuda'}
+            className={inputClass(errors.precio, false)}
+            {...register('precio', { validate: regla(validarPrecioRecurso) })}
+          />
+          {errors.precio ? (
+            <p id="precio-recurso-error" className={errorTexto}>{errors.precio.message}</p>
+          ) : (
+            <p id="precio-recurso-ayuda" className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+              Deja vacío si no aplica; en edición, dejarlo vacío conserva el valor actual.
+            </p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="etiquetas-recurso" className={etiqueta}>
+            Etiquetas <span className="font-normal text-slate-400">(opcional, separadas por comas)</span>
+          </label>
+          <input
+            id="etiquetas-recurso"
+            type="text"
+            value={etiquetas}
+            aria-invalid={!!errors.etiquetas}
+            aria-describedby={errors.etiquetas ? 'etiquetas-recurso-error' : 'etiquetas-recurso-ayuda'}
+            className={inputClass(errors.etiquetas, false)}
+            {...register('etiquetas', { validate: regla(validarEtiquetasRecurso) })}
+          />
+          {errors.etiquetas ? (
+            <p id="etiquetas-recurso-error" className={errorTexto}>{errors.etiquetas.message}</p>
+          ) : (
+            <p id="etiquetas-recurso-ayuda" className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+              Máximo 15 etiquetas, de 2 a 30 caracteres cada una y sin repetir.
+            </p>
+          )}
         </div>
 
         <div className="sm:col-span-2">

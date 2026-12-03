@@ -4,23 +4,36 @@ import {
   validarCedula,
   validarConfirmacion,
   validarContrasena,
+  validarContrasenaLogin,
   validarCorreoEPN,
+  validarCorreoLogin,
   validarFacultad,
   validarNombre,
   validarTelefono,
+  codigoFacultad,
 } from './validaciones.js'
 
 describe('validaciones', () => {
   test('correo: solo acepta el dominio institucional', () => {
     expect(validarCorreoEPN('juan.perez@epn.edu.ec')).toBe('')
-    expect(validarCorreoEPN('juan@gmail.com')).toMatch(/institucionales/)
-    expect(validarCorreoEPN('')).toMatch(/obligatorio/)
+    expect(validarCorreoEPN('juan@gmail.com')).toBe('Usa tu correo institucional @epn.edu.ec')
+    expect(validarCorreoEPN('')).toBe('El campo correo es obligatorio')
+  })
+
+  test('el login acepta correos no institucionales y valida campos requeridos', () => {
+    expect(validarCorreoLogin('admin@ejemplo.com')).toBe('')
+    expect(validarCorreoLogin('')).toBe('El campo correo es obligatorio')
+    expect(validarContrasenaLogin('')).toBe('El campo contraseña es obligatorio')
+    expect(validarContrasenaLogin('clave heredada')).toBe('')
   })
 
   test('nombre: exige letras y al menos 2 caracteres', () => {
     expect(validarNombre('José María', 'El nombre')).toBe('')
     expect(validarNombre('J', 'El nombre')).toMatch(/corto/)
     expect(validarNombre('Juan2', 'El nombre')).toMatch(/letras/)
+    expect(validarNombre('', 'El nombre')).toBe('El campo nombres es obligatorio')
+    expect(validarNombre('a'.repeat(51), 'El apellido')).toBe('El campo apellidos debe tener maximo 50 caracteres')
+    expect(validarNombre('a'.repeat(31), 'El nombre', 30)).toBe('El campo nombres debe tener un máximo de 30 caracteres')
   })
 
   test('cédula: verifica el dígito verificador', () => {
@@ -35,9 +48,16 @@ describe('validaciones', () => {
     expect(validarTelefono('0221234567')).toMatch(/09XXXXXXXX/)
   })
 
-  test('facultad: solo valores de la lista', () => {
-    expect(validarFacultad('Ingeniería en Sistemas')).toBe('')
-    expect(validarFacultad('Medicina')).toMatch(/Selecciona/)
+  test('facultad: valida códigos y nombres de la lista del API, incluidos alias antiguos', () => {
+    const facultades = [
+      { codigo: 'FIS', nombre: 'Ingeniería de Sistemas' },
+      { codigo: 'FICA', nombre: 'Ingeniería Civil y Ambiental' },
+    ]
+    expect(validarFacultad('FIS', facultades)).toBe('')
+    expect(validarFacultad('Ingeniería en Sistemas', facultades)).toBe('')
+    expect(codigoFacultad('Ingeniería en Sistemas', facultades)).toBe('FIS')
+    expect(validarFacultad('Medicina', facultades)).toMatch(/Selecciona una facultad valida: FIS/)
+    expect(validarFacultad('', facultades)).toBe('El campo facultad es obligatorio')
   })
 
   test('contraseña: mayúscula, minúscula, número y 8 caracteres', () => {
@@ -46,6 +66,7 @@ describe('validaciones', () => {
     expect(validarContrasena('clave1234')).toMatch(/mayúscula/)
     expect(validarContrasena('CLAVE1234')).toMatch(/minúscula/)
     expect(validarContrasena('ClaveSegura')).toMatch(/número/)
+    expect(validarContrasena('a'.repeat(73))).toBe('El campo contraseña debe tener maximo 72 caracteres')
   })
 
   test('confirmación: compara contra el campo original', () => {

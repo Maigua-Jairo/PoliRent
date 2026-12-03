@@ -18,6 +18,30 @@ const enlace = ({ isActive }) =>
 
 const seccionCuenta = (search) => new URLSearchParams(search).get('seccion') ?? 'perfil'
 
+const ETIQUETAS_NOTIFICACION = {
+  solicitud_nueva: 'Nueva solicitud',
+  aprobado: 'Solicitud aprobada',
+  rechazado: 'Solicitud rechazada',
+  cancelado: 'Solicitud cancelada',
+  entregado: 'Recurso entregado',
+  devuelto: 'Recurso devuelto',
+  recordatorio: 'Recordatorio de devolución',
+  vencido: 'Préstamo vencido',
+  penalizacion: 'Penalización',
+}
+
+const ICONOS_NOTIFICACION = {
+  solicitud_nueva: iconos.solicitudes,
+  aprobado: iconos.check,
+  rechazado: iconos.equis,
+  cancelado: iconos.equis,
+  entregado: iconos.camion,
+  devuelto: iconos.devolucion,
+  recordatorio: iconos.calendario,
+  vencido: iconos.reloj,
+  penalizacion: iconos.historial,
+}
+
 // Navegación del panel por rol. Los accesos administrativos apuntan a las vistas existentes
 // y reflejan la información que ya expone el backend.
 const navegacionPorRol = (usuario) => {
@@ -25,11 +49,9 @@ const navegacionPorRol = (usuario) => {
     return [
       { items: [{ to: '/admin', etiqueta: 'Inicio', icono: iconos.inicio, end: true }] },
       {
-        titulo: 'Gestión de Recursos',
-        items: [{ to: '/admin/recursos', etiqueta: 'Herramientas', icono: iconos.lapiz }],
+        items: [{ to: '/admin/recursos', etiqueta: 'Recursos', icono: iconos.recursos }],
       },
       {
-        titulo: 'Solicitudes',
         items: [
           { to: '/admin/solicitudes', etiqueta: 'Solicitudes de préstamo', icono: iconos.solicitudes },
           { to: '/admin/entrega', etiqueta: 'Entrega y devolución', icono: iconos.camion },
@@ -37,14 +59,12 @@ const navegacionPorRol = (usuario) => {
         ],
       },
       {
-        titulo: 'Reportes',
         items: [
           { to: '/admin/historial', etiqueta: 'Historial de préstamos', icono: iconos.historial },
           { to: '/admin/metricas', etiqueta: 'Métricas y reportes', icono: iconos.grafico },
         ],
       },
       {
-        titulo: 'Cuenta',
         items: [
           {
             to: '/perfil',
@@ -91,6 +111,8 @@ function ItemNavegacion({ item, onNavegar }) {
 
 /* ---------- Barra lateral: marca, navegación y lema ---------- */
 function BarraLateral({ usuario, onNavegar }) {
+  const items = navegacionPorRol(usuario).flatMap((grupo) => grupo.items)
+
   return (
     <div className="flex h-full flex-col bg-epn-950 px-4 py-6 text-white dark:bg-slate-900">
       <Link to={rutaInicio(usuario)} onClick={onNavegar} className="px-2">
@@ -102,16 +124,9 @@ function BarraLateral({ usuario, onNavegar }) {
         </span>
       </Link>
 
-      <nav aria-label="Principal" className="scroll-fino mt-8 -mx-1 min-h-0 flex-1 space-y-5 overflow-y-auto px-1 pb-4">
-        {navegacionPorRol(usuario).map((grupo, i) => (
-          <div key={grupo.titulo ?? i}>
-            {grupo.titulo && <p className="mb-2 px-4 text-xs font-semibold tracking-wide text-slate-400">{grupo.titulo}</p>}
-            <div className="flex flex-col gap-1.5">
-              {grupo.items.map((item) => (
-                <ItemNavegacion key={item.etiqueta} item={item} onNavegar={onNavegar} />
-              ))}
-            </div>
-          </div>
+      <nav aria-label="Principal" className="scroll-fino mt-8 -mx-1 flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-1 pb-4">
+        {items.map((item) => (
+          <ItemNavegacion key={item.etiqueta} item={item} onNavegar={onNavegar} />
         ))}
       </nav>
 
@@ -240,7 +255,17 @@ function Notificaciones() {
               {notificaciones.slice(0, 8).map((n) => (
                 <li key={n._id} className={`rounded-lg border p-2 ${n.leida ? 'border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60' : 'border-brand-200 bg-brand-50 dark:border-brand-500/40 dark:bg-brand-500/10'}`}>
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-xs leading-5 text-slate-700 dark:text-slate-200">{n.mensaje}</p>
+                    <div className="flex min-w-0 items-start gap-2">
+                      <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white text-brand-600 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-brand-300 dark:ring-slate-700">
+                        <Icon size={15}>{ICONOS_NOTIFICACION[n.tipo] ?? iconos.campana}</Icon>
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-brand-700 dark:text-brand-300">
+                          {ETIQUETAS_NOTIFICACION[n.tipo] ?? 'Notificación'}
+                        </p>
+                        <p className="text-xs leading-5 text-slate-700 dark:text-slate-200">{n.mensaje}</p>
+                      </div>
+                    </div>
                     {!n.leida && (
                       <button type="button" onClick={() => marcarLeida(n._id)} className="shrink-0 text-[10px] font-semibold text-brand-600 hover:underline dark:text-brand-400">
                         Marcar

@@ -85,6 +85,12 @@ export default function DialogoDevolucion({ prestamo, onCerrar, onResultado, onR
       if (respuesta.totalPenalizado > 0) {
         detalles.push(`Total penalizado: ${new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(respuesta.totalPenalizado)}.`)
       }
+      if (respuesta.penalizaciones?.length) {
+        for (const penalizacion of respuesta.penalizaciones) {
+          const monto = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(penalizacion.monto)
+          detalles.push(`${penalizacion.descripcion ?? penalizacion.tipo}: ${monto}.`)
+        }
+      }
       if (respuesta.advertencias?.length) detalles.push(...respuesta.advertencias)
       onResultado({ tipo: 'exito', texto: [respuesta.msg, ...detalles].join(' ') })
       onRecargar()

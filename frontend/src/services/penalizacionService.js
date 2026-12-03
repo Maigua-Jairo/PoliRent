@@ -24,7 +24,25 @@ export const pagarPenalizacion = async (id) => {
   return data
 }
 
-export const anularPenalizacion = async (id, motivo) => {
-  const { data } = await axiosClient.put(`/api/penalizaciones/${id}/anular`, { motivo })
+export const enviarComprobante = async (id, { comprobante, referencia, observaciones }) => {
+  const datos = new FormData()
+  datos.append('comprobante', comprobante)
+  if (referencia !== undefined) datos.append('referencia', referencia)
+  if (observaciones !== undefined) datos.append('observaciones', observaciones)
+  const { data } = await axiosClient.put(`/api/penalizaciones/${id}/comprobante`, datos, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  return data
+}
+
+export const anularPenalizacion = async (id, motivoAnulacion) => {
+  const { data } = await axiosClient.put(`/api/penalizaciones/${id}/anular`, { motivoAnulacion })
+  return data
+}
+
+export const rechazarComprobante = async (id, motivoRechazoComprobante) => {
+  const { data } = await axiosClient.put(`/api/penalizaciones/${id}/rechazar-comprobante`, {
+    motivoRechazoComprobante,
+  })
   return data
 }

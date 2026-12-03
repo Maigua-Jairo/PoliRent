@@ -1,9 +1,12 @@
 import { useCallback, useState } from 'react'
+import { Link } from 'react-router-dom'
 import useDashboardAdmin from '../../hooks/useDashboardAdmin.js'
 import DialogoEntrega from '../../components/admin/DialogoEntrega.jsx'
 import DialogoDevolucion from '../../components/admin/DialogoDevolucion.jsx'
 import Alerta from '../../components/Alerta.jsx'
 import FiltrosTablaAdmin from '../../components/admin/FiltrosTablaAdmin.jsx'
+import Icon from '../../components/Icon.jsx'
+import { iconos } from '../../components/layout/iconos.jsx'
 import { tarjeta } from '../../components/dashboard/comunes.jsx'
 import { ESTADOS_PRESTAMO, filtrarPrestamosAdmin } from '../../utils/prestamos.js'
 
@@ -13,10 +16,15 @@ const nombreUsuario = (usuario) => {
 }
 
 const nombreRecurso = (recurso) => recurso?.nombre ?? 'Recurso eliminado'
+const controlAccion = 'rounded-lg border border-slate-200 bg-transparent text-slate-600 transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:border-slate-700 dark:text-slate-300 dark:hover:border-brand-500/50 dark:hover:bg-brand-500/10 dark:hover:text-brand-300'
+const enlaceDetalle = `inline-grid h-9 w-9 shrink-0 place-items-center ${controlAccion}`
+const botonRegistro = `inline-flex h-9 items-center justify-center whitespace-nowrap px-3 text-xs font-semibold ${controlAccion}`
 const fechaMovimiento = (prestamo, esEntrega) => {
   const fecha = esEntrega
     ? prestamo.createdAt
-    : prestamo.estado === 'devuelto' ? prestamo.fechaDevolucionReal : prestamo.fechaEntrega
+    : prestamo.estado === 'devuelto'
+      ? (prestamo.fechaDevolucionReal ?? prestamo.fechaDevolucion)
+      : (prestamo.fechaEntregaReal ?? prestamo.fechaEntrega)
   return fecha ? new Date(fecha).toLocaleDateString('es-EC') : 'Sin fecha'
 }
 
@@ -137,31 +145,63 @@ export default function AdminEntrega() {
                       {fechaMovimiento(prestamo, esEntrega)}
                     </td>
                     <td className="break-words px-2 py-3 text-slate-600 sm:px-4 dark:text-slate-300">
-                      {prestamo.fechaDevolucion ? new Date(prestamo.fechaDevolucion).toLocaleDateString('es-EC') : 'Sin fecha'}
+                      {prestamo.fechaDevolucionProgramada ?? prestamo.fechaDevolucion
+                        ? new Date(prestamo.fechaDevolucionProgramada ?? prestamo.fechaDevolucion).toLocaleDateString('es-EC')
+                        : 'Sin fecha'}
                     </td>
                     <td className="px-2 py-3 text-center sm:px-4">
                       {esEntrega ? (
-                        <button
-                          type="button"
-                          onClick={() => setAEntregar(prestamo)}
-                          aria-label={`Registrar entrega de ${nombreRecurso(prestamo.recurso)}`}
-                          className="rounded-lg bg-brand-500 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
-                        >
-                          Registrar entrega
-                        </button>
+                        <div className="flex items-center justify-center gap-2">
+                          <Link
+                            to={`/admin/entrega/${prestamo._id}`}
+                            state={{ prestamo, tipoMovimiento: 'entrega' }}
+                            aria-label={`Ver detalle de entrega de ${nombreRecurso(prestamo.recurso)}`}
+                            className={enlaceDetalle}
+                          >
+                            <Icon size={17}>{iconos.ojo}</Icon>
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => setAEntregar(prestamo)}
+                            aria-label={`Registrar entrega de ${nombreRecurso(prestamo.recurso)}`}
+                            className={botonRegistro}
+                          >
+                            Registrar entrega
+                          </button>
+                        </div>
                       ) : prestamo.estado === 'entregado' ? (
-                        <button
-                          type="button"
-                          onClick={() => setADevolver(prestamo)}
-                          aria-label={`Registrar devolución de ${nombreRecurso(prestamo.recurso)}`}
-                          className="rounded-lg bg-brand-500 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
-                        >
-                          Registrar devolución
-                        </button>
+                        <div className="flex items-center justify-center gap-2">
+                          <Link
+                            to={`/admin/entrega/${prestamo._id}`}
+                            state={{ prestamo, tipoMovimiento: 'devolucion' }}
+                            aria-label={`Ver detalle de devolución de ${nombreRecurso(prestamo.recurso)}`}
+                            className={enlaceDetalle}
+                          >
+                            <Icon size={17}>{iconos.ojo}</Icon>
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => setADevolver(prestamo)}
+                            aria-label={`Registrar devolución de ${nombreRecurso(prestamo.recurso)}`}
+                            className={botonRegistro}
+                          >
+                            Registrar devolución
+                          </button>
+                        </div>
                       ) : (
-                        <span className="inline-flex rounded-full bg-blue-100 px-3 py-2 text-xs font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
-                          Devolución registrada
-                        </span>
+                        <div className="flex items-center justify-center gap-2">
+                          <Link
+                            to={`/admin/entrega/${prestamo._id}`}
+                            state={{ prestamo, tipoMovimiento: 'devolucion' }}
+                            aria-label={`Ver detalle de devolución de ${nombreRecurso(prestamo.recurso)}`}
+                            className={enlaceDetalle}
+                          >
+                            <Icon size={17}>{iconos.ojo}</Icon>
+                          </Link>
+                          <span className="inline-flex rounded-full bg-blue-100 px-3 py-2 text-xs font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+                            Devolución registrada
+                          </span>
+                        </div>
                       )}
                     </td>
                   </tr>

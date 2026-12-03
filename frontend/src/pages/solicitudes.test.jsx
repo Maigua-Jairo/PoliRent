@@ -7,7 +7,7 @@ import DetallePrestamo from './DetallePrestamo.jsx'
 import RutaProtegida from '../components/routes/RutaProtegida.jsx'
 import { useAuthStore } from '../store/authStore.js'
 import * as prestamoService from '../services/prestamoService.js'
-import { formatearFecha } from '../utils/prestamos.js'
+import { formatearFecha, formatearFechaHora } from '../utils/prestamos.js'
 
 vi.mock('../services/prestamoService.js', () => ({
   listarMisPrestamos: vi.fn(),
@@ -20,9 +20,9 @@ const kit = { _id: '64b000000000000000000a02', nombre: 'Kit de herramientas bás
 const tablet = { _id: '64b000000000000000000a03', nombre: 'Tablet gráfica Wacom', categoria: 'tecnico', imagen: '' }
 
 const PRESTAMOS = [
-  { _id: 'p1', estado: 'aprobado', recurso: laptop, motivo: 'Proyecto de tesis', fechaDevolucion: '2099-09-22T10:00:00Z', createdAt: '2026-09-15T10:00:00Z' },
-  { _id: 'p2', estado: 'pendiente', recurso: kit, fechaDevolucion: '2099-10-01T10:00:00Z', createdAt: '2026-09-12T10:00:00Z' },
-  { _id: 'p3', estado: 'rechazado', recurso: tablet, motivoRechazo: 'Sin stock', fechaDevolucion: '2026-09-10T10:00:00Z', createdAt: '2026-09-05T10:00:00Z' },
+  { _id: 'p1', estado: 'aprobado', recurso: laptop, motivoPrestamo: 'Proyecto de tesis', fechaDevolucionProgramada: '2099-09-22T10:00:00Z', createdAt: '2026-09-15T10:00:00Z' },
+  { _id: 'p2', estado: 'pendiente', recurso: kit, fechaDevolucionProgramada: '2099-10-01T10:00:00Z', createdAt: '2026-09-12T10:00:00Z' },
+  { _id: 'p3', estado: 'rechazado', recurso: tablet, motivoRechazo: 'Sin stock', fechaDevolucionProgramada: '2026-09-10T10:00:00Z', createdAt: '2026-09-05T10:00:00Z' },
 ]
 
 const renderEn = (ruta) =>
@@ -81,10 +81,10 @@ describe('Mis solicitudes (HU-007)', () => {
     expect(within(tabla).queryByText('Laptop Dell Inspiron 15')).not.toBeInTheDocument()
 
     await user.clear(busqueda)
-    const enlaceVer = within(tabla).getByRole('link', { name: 'Ver solicitud de Laptop Dell Inspiron 15' })
-    const botonCancelar = within(tabla).getByRole('button', { name: 'Cancelar solicitud de Laptop Dell Inspiron 15' })
+    const enlaceVer = within(tabla).getByRole('link', { name: 'Ver solicitud de Kit de herramientas básicas' })
+    const botonCancelar = within(tabla).getByRole('button', { name: 'Cancelar solicitud de Kit de herramientas básicas' })
     expect(enlaceVer.parentElement).toHaveClass('lg:justify-center')
-    expect(within(tabla).getByText('Aprobada').parentElement).toHaveClass('flex', 'justify-center')
+    expect(within(tabla).getByText('En revisión').parentElement).toHaveClass('flex', 'justify-center')
     expect(botonCancelar.querySelector('svg path')).toHaveAttribute('d', 'M18 6 6 18M6 6l12 12')
     for (const accion of [enlaceVer, botonCancelar]) {
       expect(accion).toHaveClass('h-9', 'w-9')
@@ -92,6 +92,18 @@ describe('Mis solicitudes (HU-007)', () => {
     }
     expect(enlaceVer).toHaveAttribute('title', 'Ver solicitud')
     expect(botonCancelar).toHaveAttribute('title', 'Cancelar solicitud')
+  })
+
+  test('navega desde la lista al detalle y permite regresar sin recargar la página', async () => {
+    const user = userEvent.setup()
+    renderEn('/solicitudes')
+
+    await user.click(await screen.findByRole('link', { name: 'Ver solicitud de Laptop Dell Inspiron 15' }))
+    expect(await screen.findByRole('heading', { name: 'Laptop Dell Inspiron 15' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'Mis solicitudes' }))
+    expect(await screen.findByRole('heading', { name: 'Mis Solicitudes' })).toBeInTheDocument()
+    expect(screen.getByText('Laptop Dell Inspiron 15')).toBeInTheDocument()
   })
 
   test('mantiene alineada la fecha aunque el recurso tenga un nombre largo', async () => {
@@ -124,7 +136,7 @@ describe('Mis solicitudes (HU-007)', () => {
     expect(filaCorta.className).toContain('lg:grid-cols-[6rem_minmax(0,1fr)_9rem_8rem_10rem]')
   })
 
-  test('solo permite cancelar solicitudes en revisión o aprobadas', async () => {
+  test('solo permite cancelar solicitudes pendientes', async () => {
     prestamoService.cancelarPrestamo.mockResolvedValue({ msg: 'Solicitud cancelada correctamente' })
     renderEn('/solicitudes')
 
@@ -132,9 +144,11 @@ describe('Mis solicitudes (HU-007)', () => {
     expect(screen.queryByRole('button', { name: 'Cancelar solicitud de Tablet gráfica Wacom' })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Cancelar solicitud de Kit de herramientas básicas' }))
-    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Sí, cancelar' }))
+    const dialogo = within(screen.getByRole('alertdialog'))
+    await userEvent.type(dialogo.getByLabelText('Motivo de cancelación'), 'El grupo cambió la fecha del proyecto')
+    await userEvent.click(dialogo.getByRole('button', { name: 'Sí, cancelar' }))
 
-    expect(prestamoService.cancelarPrestamo).toHaveBeenCalledWith('p2')
+    expect(prestamoService.cancelarPrestamo).toHaveBeenCalledWith('p2', 'El grupo cambió la fecha del proyecto')
     expect(await screen.findByText('Solicitud cancelada correctamente')).toBeInTheDocument()
   })
 })
@@ -150,6 +164,19 @@ describe('Detalle del préstamo (HU-007)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ver instrucciones' }))
     expect(screen.getByRole('heading', { name: 'Instrucciones de retiro' })).toBeInTheDocument()
     expect(screen.queryByText(/QR/)).not.toBeInTheDocument()
+  })
+
+  test('muestra la fecha y hora del retiro programado', async () => {
+    const fechaRetiroProgramada = '2026-12-04T15:00:00.000Z'
+    prestamoService.listarMisPrestamos.mockResolvedValueOnce({
+      prestamos: [{ ...PRESTAMOS[0], fechaRetiroProgramada }],
+    })
+
+    renderEn('/solicitudes/p1')
+
+    expect(await screen.findByText('Retiro programado')).toBeInTheDocument()
+    expect(screen.getByText('Retiro programado').nextElementSibling)
+      .toHaveTextContent(formatearFechaHora(fechaRetiroProgramada))
   })
 
   test('muestra quien entregó el recurso, su condición y la evidencia registrada', async () => {

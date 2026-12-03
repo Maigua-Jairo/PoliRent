@@ -78,12 +78,19 @@ describe('Entrega y devolución', () => {
     expect(await tabla.findByText('Libro de cálculo')).toBeInTheDocument()
     expect(tabla.getByText(new Date(prestamos[1].createdAt).toLocaleDateString('es-EC'))).toBeInTheDocument()
     expect(tabla.queryByText('Multímetro')).not.toBeInTheDocument()
+    const botonEntrega = tabla.getByRole('button', { name: 'Registrar entrega de Libro de cálculo' })
+    const ojoEntrega = tabla.getByRole('link', { name: 'Ver detalle de entrega de Libro de cálculo' })
+    expect(botonEntrega).toHaveClass('h-9', 'border', 'bg-transparent')
+    expect(ojoEntrega).toHaveClass('h-9', 'border', 'bg-transparent')
 
     await userEvent.click(screen.getByRole('tab', { name: /Devoluciones/ }))
     const devoluciones = within(await screen.findByRole('region', { name: 'Tabla de devoluciones pendientes y registradas' }))
     expect(devoluciones.getByText('Multímetro')).toBeInTheDocument()
     expect(devoluciones.getByText(new Date(prestamos[0].fechaEntrega).toLocaleDateString('es-EC'))).toBeInTheDocument()
-    expect(devoluciones.getByRole('button', { name: 'Registrar devolución de Multímetro' })).toBeInTheDocument()
+    const botonDevolucion = devoluciones.getByRole('button', { name: 'Registrar devolución de Multímetro' })
+    const ojoDevolucion = devoluciones.getByRole('link', { name: 'Ver detalle de devolución de Multímetro' })
+    expect(botonDevolucion).toHaveClass('h-9', 'border', 'bg-transparent')
+    expect(ojoDevolucion).toHaveClass('h-9', 'border', 'bg-transparent')
     expect(devoluciones.getByText('Proyector')).toBeInTheDocument()
     expect(devoluciones.getByText(new Date(prestamos[2].fechaDevolucionReal).toLocaleDateString('es-EC'))).toBeInTheDocument()
     expect(devoluciones.getByText('Devolución registrada')).toBeInTheDocument()
@@ -139,6 +146,10 @@ describe('Entrega y devolución', () => {
       msg: 'Devolución registrada correctamente',
       recurso: { estado: 'mantenimiento' },
       totalPenalizado: 5,
+      penalizaciones: [
+        { tipo: 'atraso', monto: 3, descripcion: 'Atraso por 1 día' },
+        { tipo: 'danio', monto: 2, descripcion: 'Daño parcial' },
+      ],
       advertencias: ['Se requiere revisar el recurso antes de volver a prestarlo'],
     })
     renderAdminEntrega()
@@ -167,6 +178,8 @@ describe('Entrega y devolución', () => {
     expect(resultado).toHaveTextContent('Devolución registrada correctamente')
     expect(resultado).toHaveTextContent('Estado del recurso: Mantenimiento.')
     expect(resultado).toHaveTextContent('$5,00')
+    expect(resultado).toHaveTextContent('Atraso por 1 día: $3,00')
+    expect(resultado).toHaveTextContent('Daño parcial: $2,00')
     expect(resultado).toHaveTextContent('Se requiere revisar el recurso antes de volver a prestarlo')
   })
 
@@ -185,5 +198,17 @@ describe('Entrega y devolución', () => {
       evidencia: null,
     })
     expect(await screen.findByRole('status')).toHaveTextContent('Devolución registrada correctamente')
+  })
+
+  test('permite abrir el detalle administrativo de un movimiento', async () => {
+    renderAdminEntrega()
+    await screen.findByRole('table')
+
+    expect(screen.getByRole('link', { name: 'Ver detalle de entrega de Libro de cálculo' }))
+      .toHaveAttribute('href', '/admin/entrega/p-academico')
+
+    await userEvent.click(screen.getByRole('tab', { name: /Devoluciones/ }))
+    expect(await screen.findByRole('link', { name: 'Ver detalle de devolución de Multímetro' }))
+      .toHaveAttribute('href', '/admin/entrega/p-tecnico')
   })
 })

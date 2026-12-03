@@ -48,7 +48,7 @@ export default function AsistenteFlotante() {
 
     setEnviando(true)
     try {
-      const { respuesta, recomendaciones = [], enlaces = [] } = await conversarConAsistente({
+      const { tipo, respuesta, recomendaciones = [], enlaces = [] } = await conversarConAsistente({
         mensaje: pregunta,
         historial: mensajes.slice(-10).map(({ autor, texto }) => ({ rol: autor, texto })),
       })
@@ -57,6 +57,7 @@ export default function AsistenteFlotante() {
         {
           autor: 'asistente',
           texto: respuesta,
+          tipo,
           recomendaciones,
           enlaces,
         },
@@ -149,6 +150,15 @@ export default function AsistenteFlotante() {
                   <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-brand-600 dark:text-brand-400">
                     <ThinkingOrb state="breathing" size={20} />
                     <span>Asistente</span>
+                    {mensaje.tipo && (
+                      <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
+                        {mensaje.tipo === 'fuera_de_tema'
+                          ? 'Fuera de tema'
+                          : mensaje.tipo === 'recomendacion'
+                            ? 'Recomendación'
+                            : 'Ayuda'}
+                      </span>
+                    )}
                   </div>
                 )}
                 <p className="whitespace-pre-line">{mensaje.texto}</p>

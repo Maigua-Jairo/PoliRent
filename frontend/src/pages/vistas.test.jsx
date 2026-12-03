@@ -14,9 +14,22 @@ vi.mock('../services/recursoService.js', () => ({ listarRecursos: vi.fn() }))
 vi.mock('../services/authService.js', async (importOriginal) => ({
   ...(await importOriginal()),
   obtenerPerfil: vi.fn(),
+  obtenerFacultades: vi.fn(),
   actualizarPerfil: vi.fn(),
   cerrarSesion: vi.fn(),
 }))
+
+const facultades = [
+  { codigo: 'ESFOT', nombre: 'Escuela de Formación de Tecnólogos' },
+  { codigo: 'FIS', nombre: 'Ingeniería de Sistemas' },
+  { codigo: 'FIEE', nombre: 'Ingeniería Eléctrica y Electrónica' },
+  { codigo: 'FIM', nombre: 'Ingeniería Mecánica' },
+  { codigo: 'FICA', nombre: 'Ingeniería Civil y Ambiental' },
+  { codigo: 'FIQA', nombre: 'Ingeniería Química y Agroindustria' },
+  { codigo: 'FIGP', nombre: 'Ingeniería en Geología y Petróleos' },
+  { codigo: 'FC', nombre: 'Ciencias' },
+  { codigo: 'FCA', nombre: 'Ciencias Administrativas' },
+]
 
 const usuario = {
   id: '1',
@@ -46,6 +59,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   useAuthStore.getState().cerrarSesion()
   recursoService.listarRecursos.mockResolvedValue({ total: 0, recursos: [] })
+  authService.obtenerFacultades.mockResolvedValue(facultades)
 })
 
 describe('Landing (HU-001)', () => {
@@ -95,6 +109,9 @@ describe('Perfil (HU-002)', () => {
     renderApp('/perfil')
 
     expect(screen.getByText('1712345675')).toBeInTheDocument()
+    const facultad = await screen.findByLabelText('Facultad')
+    await screen.findByRole('option', { name: 'Ingeniería de Sistemas' })
+    expect(facultad).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Cambiar foto' })).not.toBeInTheDocument()
     const telefono = screen.getByLabelText('Teléfono')
     await userEvent.clear(telefono)
@@ -102,31 +119,56 @@ describe('Perfil (HU-002)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
     expect(await screen.findByText('Perfil actualizado correctamente')).toBeInTheDocument()
-    expect(authService.actualizarPerfil).toHaveBeenCalledWith(expect.objectContaining({ telefono: '0987654321' }))
+    expect(authService.actualizarPerfil).toHaveBeenCalledWith({ telefono: '0987654321' })
     expect(useAuthStore.getState().usuario.telefono).toBe('0987654321')
   })
 
-  test('un estudiante no puede cambiar la facultad de su perfil', async () => {
+  test('limita nombres y apellidos a 30 caracteres mientras se escriben', async () => {
+    authService.obtenerPerfil.mockResolvedValue({ usuario })
+    useAuthStore.getState().iniciarSesion({ token: 'jwt', usuario })
+    renderApp('/perfil')
+
+    const nombres = await screen.findByLabelText('Nombres')
+    const apellidos = screen.getByLabelText('Apellidos')
+    await userEvent.clear(nombres)
+    await userEvent.type(nombres, 'N'.repeat(35))
+    await userEvent.clear(apellidos)
+    await userEvent.type(apellidos, 'A'.repeat(35))
+
+    expect(nombres).toHaveValue('N'.repeat(30))
+    expect(apellidos).toHaveValue('A'.repeat(30))
+    expect(screen.getAllByText('30/30 caracteres', { selector: 'p' })).toHaveLength(2)
+    expect(nombres).toHaveAttribute('maxLength', '30')
+    expect(apellidos).toHaveAttribute('maxLength', '30')
+  })
+
+  test('la facultad del estudiante se muestra como solo lectura', async () => {
     authService.obtenerPerfil.mockResolvedValue({ usuario })
     useAuthStore.getState().iniciarSesion({ token: 'jwt', usuario })
     renderApp('/perfil')
 
     const facultad = await screen.findByLabelText('Facultad')
+    await screen.findByRole('option', { name: 'Ingeniería de Sistemas' })
     expect(facultad).toBeDisabled()
-    expect(facultad).toHaveValue(usuario.facultad)
-    expect(screen.getByText(/La facultad identifica desde dónde solicitas recursos/)).toBeInTheDocument()
+    expect(facultad).toHaveValue('FIS')
+    expect(screen.getByText('La facultad asociada a tu cuenta es de solo lectura.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
+    expect(authService.actualizarPerfil).not.toHaveBeenCalled()
   })
 
-  test('un administrador no puede cambiar la facultad elegida al crear su cuenta', async () => {
-    const administrador = { ...usuario, rol: 'administrador' }
+  test('la facultad del administrador también es de solo lectura aunque no esté asignada', async () => {
+    const administrador = { ...usuario, facultad: null, rol: 'administrador' }
     authService.obtenerPerfil.mockResolvedValue({ usuario: administrador })
     useAuthStore.getState().iniciarSesion({ token: 'jwt', usuario: administrador })
     renderApp('/perfil')
 
     const facultad = await screen.findByLabelText('Facultad')
+    await screen.findByRole('option', { name: 'Facultad no asignada' })
     expect(facultad).toBeDisabled()
-    expect(facultad).toHaveValue(usuario.facultad)
-    expect(screen.getByText('La facultad elegida al crear la cuenta no se puede cambiar.')).toBeInTheDocument()
+    expect(facultad).toHaveValue('')
+    expect(screen.getByText('No hay una facultad registrada para esta cuenta.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled()
+    expect(authService.actualizarPerfil).not.toHaveBeenCalled()
   })
 
   test('la pestaña Seguridad muestra el cambio de contraseña', async () => {

@@ -21,11 +21,26 @@ const penalizacion = {
   estado: 'anulada',
   fechaRegistro: '2026-10-10T12:00:00.000Z',
   fechaPago: null,
+  fechaRevision: '2026-10-11T13:00:00.000Z',
+  motivoRechazoComprobante: 'La imagen no es legible',
   motivoAnulacion: 'Se comprobó la devolución a tiempo',
   createdAt: '2026-10-10T12:00:00.000Z',
   updatedAt: '2026-10-11T13:00:00.000Z',
   usuario: { nombres: 'Ana', apellidos: 'Pérez', correo: 'ana@epn.edu.ec', cedula: '1712345675' },
   recurso: { _id: 'rec-1', nombre: 'Cámara', categoria: 'tecnico', precio: 100 },
+  comprobante: {
+    url: 'https://imagenes.example/comprobante.webp',
+    referencia: 'TRX-123',
+    observaciones: 'Transferencia realizada',
+    subidoEn: '2026-10-10T11:00:00.000Z',
+  },
+  prestamo: {
+    _id: 'prestamo-1',
+    estado: 'devuelto',
+    fechaDevolucionProgramada: '2026-10-10T10:00:00.000Z',
+    fechaDevolucionReal: '2026-10-10T12:00:00.000Z',
+    docenteReferencia: { nombre: 'María Docente', correo: 'maria@epn.edu.ec', telefono: '0991234567' },
+  },
 }
 
 const recurso = {
@@ -68,6 +83,16 @@ describe('Detalle de penalización del administrador', () => {
     expect(screen.getByText('Devolución tardía del equipo')).toBeInTheDocument()
     expect(screen.getByText('No registrada')).toBeInTheDocument()
     expect(screen.getByText('Se comprobó la devolución a tiempo')).toBeInTheDocument()
+    expect(screen.getByText('La imagen no es legible')).toBeInTheDocument()
+    expect(screen.getByText('Última revisión')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Comprobante de pago' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Comprobante de pago de Ana Pérez' }))
+      .toHaveAttribute('src', penalizacion.comprobante.url)
+    expect(screen.getByText('TRX-123')).toBeInTheDocument()
+    expect(screen.getByText('Transferencia realizada')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Préstamo asociado' })).toBeInTheDocument()
+    expect(screen.getByText('prestamo-1')).toBeInTheDocument()
+    expect(screen.getByText('María Docente')).toBeInTheDocument()
     expect(await screen.findByRole('img', { name: 'Cámara' })).toHaveAttribute('src', recurso.imagen)
     expect(screen.getByText('Cámara para trabajos audiovisuales')).toBeInTheDocument()
     expect(screen.getByText('Mantenimiento')).toBeInTheDocument()

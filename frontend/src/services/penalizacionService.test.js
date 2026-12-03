@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import axiosClient from '../api/axiosCliente.js'
-import { anularPenalizacion, consultarMisPenalizaciones, pagarPenalizacion } from './penalizacionService.js'
+import {
+  anularPenalizacion,
+  consultarMisPenalizaciones,
+  enviarComprobante,
+  pagarPenalizacion,
+  rechazarComprobante,
+} from './penalizacionService.js'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -25,11 +31,42 @@ describe('penalizacionService', () => {
     expect(put).toHaveBeenCalledWith('/api/penalizaciones/penalizacion-1/pagar')
   })
 
-  test('envía el motivo al anular una penalización', async () => {
+  test('envía el comprobante, la referencia y las observaciones como multipart/form-data', async () => {
+    const put = vi.spyOn(axiosClient, 'put').mockResolvedValue({ data: { msg: 'Comprobante enviado' } })
+    const comprobante = new File(['imagen'], 'pago.png', { type: 'image/png' })
+
+    await enviarComprobante('penalizacion-3', {
+      comprobante,
+      referencia: 'TRX-123',
+      observaciones: 'Transferencia del día',
+    })
+
+    const [url, datos, config] = put.mock.calls[0]
+    expect(url).toBe('/api/penalizaciones/penalizacion-3/comprobante')
+    expect(datos).toBeInstanceOf(FormData)
+    expect(datos.get('comprobante')).toBe(comprobante)
+    expect(datos.get('referencia')).toBe('TRX-123')
+    expect(datos.get('observaciones')).toBe('Transferencia del día')
+    expect(config.headers['Content-Type']).toBe('multipart/form-data')
+  })
+
+  test('envía motivoAnulacion al anular una penalización', async () => {
     const respuesta = { msg: 'Penalización anulada correctamente' }
     const put = vi.spyOn(axiosClient, 'put').mockResolvedValue({ data: respuesta })
 
     await expect(anularPenalizacion('penalizacion-2', 'Artículo repuesto')).resolves.toEqual(respuesta)
-    expect(put).toHaveBeenCalledWith('/api/penalizaciones/penalizacion-2/anular', { motivo: 'Artículo repuesto' })
+    expect(put).toHaveBeenCalledWith('/api/penalizaciones/penalizacion-2/anular', {
+      motivoAnulacion: 'Artículo repuesto',
+    })
+  })
+
+  test('envía motivoRechazoComprobante al rechazar un comprobante', async () => {
+    const respuesta = { msg: 'Comprobante rechazado correctamente' }
+    const put = vi.spyOn(axiosClient, 'put').mockResolvedValue({ data: respuesta })
+
+    await expect(rechazarComprobante('penalizacion-4', 'La foto no se lee')).resolves.toEqual(respuesta)
+    expect(put).toHaveBeenCalledWith('/api/penalizaciones/penalizacion-4/rechazar-comprobante', {
+      motivoRechazoComprobante: 'La foto no se lee',
+    })
   })
 })

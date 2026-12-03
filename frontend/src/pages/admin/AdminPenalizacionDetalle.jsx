@@ -162,6 +162,7 @@ export default function AdminPenalizacionDetalle() {
               <DatoDetalle etiqueta="Cédula" valor={usuario?.cedula ?? 'No disponible'} />
               <DatoDetalle etiqueta="Tipo" valor={ETIQUETAS_TIPO[penalizacion.tipo] ?? penalizacion.tipo} />
               <DatoDetalle etiqueta="Días de atraso" valor={penalizacion.diasAtraso ?? 'No aplica'} />
+              <DatoDetalle etiqueta="Horas de atraso" valor={penalizacion.horasAtraso ?? 'No aplica'} />
               <DatoDetalle etiqueta="Monto" valor={formatearMoneda(penalizacion.monto)} />
               <div>
                 <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Estado</dt>
@@ -172,15 +173,68 @@ export default function AdminPenalizacionDetalle() {
                 </dd>
               </div>
               <DatoDetalle
-                etiqueta="Fecha de pago"
+                etiqueta="Pagada el"
                 valor={penalizacion.fechaPago ? formatearFechaHora(penalizacion.fechaPago) : 'No registrada'}
               />
+              <DatoDetalle etiqueta="Última revisión" valor={formatearFechaHora(penalizacion.fechaRevision)} />
               <DatoDetalle etiqueta="Motivo de anulación" valor={penalizacion.motivoAnulacion || 'No aplica'} />
+              <DatoDetalle etiqueta="Motivo de rechazo del comprobante" valor={penalizacion.motivoRechazoComprobante || 'No aplica'} />
               <div className="sm:col-span-2 lg:col-span-3">
                 <DatoDetalle etiqueta="Descripción de la penalización" valor={penalizacion.descripcion || 'Sin descripción'} />
               </div>
             </dl>
           </section>
+
+          {penalizacion.comprobante && (
+            <section aria-labelledby="titulo-detalle-comprobante" className={`${tarjeta} p-5 sm:p-7`}>
+              <h2 id="titulo-detalle-comprobante" className="text-lg font-bold text-epn-900 dark:text-white">Comprobante de pago</h2>
+              <div className="mt-5 grid gap-5 sm:grid-cols-[12rem_minmax(0,1fr)]">
+                <a
+                  href={penalizacion.comprobante.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Abrir comprobante de pago en una pestaña nueva"
+                  className="block overflow-hidden rounded-xl ring-1 ring-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:ring-slate-700"
+                >
+                  <img
+                    src={penalizacion.comprobante.url}
+                    alt={`Comprobante de pago de ${nombreUsuario(usuario)}`}
+                    className="h-48 w-full object-cover"
+                  />
+                </a>
+                <dl className="grid content-start gap-4 sm:grid-cols-2">
+                  <DatoDetalle etiqueta="Referencia" valor={penalizacion.comprobante.referencia || 'No indicada'} />
+                  <DatoDetalle etiqueta="Enviado el" valor={formatearFechaHora(penalizacion.comprobante.subidoEn)} />
+                  <div className="sm:col-span-2">
+                    <DatoDetalle etiqueta="Observaciones" valor={penalizacion.comprobante.observaciones || 'Sin observaciones'} />
+                  </div>
+                </dl>
+              </div>
+            </section>
+          )}
+
+          {penalizacion.prestamo && (
+            <section aria-labelledby="titulo-detalle-prestamo" className={`${tarjeta} p-5 sm:p-7`}>
+              <h2 id="titulo-detalle-prestamo" className="text-lg font-bold text-epn-900 dark:text-white">Préstamo asociado</h2>
+              <dl className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <DatoDetalle etiqueta="ID del préstamo" valor={penalizacion.prestamo._id ?? penalizacion.prestamo} />
+                {typeof penalizacion.prestamo === 'object' && (
+                  <>
+                    <DatoDetalle etiqueta="Estado del préstamo" valor={penalizacion.prestamo.estado} />
+                    <DatoDetalle etiqueta="Devolución programada" valor={formatearFechaHora(penalizacion.prestamo.fechaDevolucionProgramada)} />
+                    <DatoDetalle etiqueta="Devolución registrada" valor={formatearFechaHora(penalizacion.prestamo.fechaDevolucionReal)} />
+                    {penalizacion.prestamo.docenteReferencia && (
+                      <>
+                        <DatoDetalle etiqueta="Docente de referencia" valor={penalizacion.prestamo.docenteReferencia.nombre} />
+                        <DatoDetalle etiqueta="Correo del docente" valor={penalizacion.prestamo.docenteReferencia.correo} />
+                        <DatoDetalle etiqueta="Teléfono del docente" valor={penalizacion.prestamo.docenteReferencia.telefono || 'No indicado'} />
+                      </>
+                    )}
+                  </>
+                )}
+              </dl>
+            </section>
+          )}
 
           <section aria-labelledby="titulo-detalle-recurso" className={`${tarjeta} p-5 sm:p-7`}>
             <h2 id="titulo-detalle-recurso" className="text-lg font-bold text-epn-900 dark:text-white">Recurso asociado</h2>

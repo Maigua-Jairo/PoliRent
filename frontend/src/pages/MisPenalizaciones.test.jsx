@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import MisPenalizaciones from './MisPenalizaciones.jsx'
 import AppLayout from '../components/layout/AppLayout.jsx'
@@ -12,6 +13,7 @@ vi.mock('../services/penalizacionService.js', () => ({
   listarPenalizaciones: vi.fn(),
   pagarPenalizacion: vi.fn(),
   anularPenalizacion: vi.fn(),
+  enviarComprobante: vi.fn(),
 }))
 vi.mock('../services/notificacionService.js', () => ({
   listarNotificaciones: vi.fn().mockResolvedValue({ notificaciones: [] }),
@@ -47,6 +49,22 @@ const respuesta = {
     },
   ],
 }
+const respuestaConComprobante = {
+  ...respuesta,
+  totalEnRevision: 12,
+  penalizaciones: [
+    {
+      ...respuesta.penalizaciones[0],
+      estado: 'en_revision',
+      comprobante: {
+        url: 'https://ejemplo.test/comprobante.png',
+        referencia: 'TRX-123',
+        observaciones: 'Transferencia del día',
+        subidoEn: '2026-11-11T10:00:00.000Z',
+      },
+    },
+  ],
+}
 
 const renderEn = (ruta = '/penalizaciones') =>
   render(
@@ -67,6 +85,7 @@ beforeEach(() => {
   useAuthStore.getState().cerrarSesion()
   useAuthStore.getState().iniciarSesion({ token: 'jwt', usuario })
   penalizacionService.consultarMisPenalizaciones.mockResolvedValue(respuesta)
+  penalizacionService.enviarComprobante.mockResolvedValue({ msg: 'Comprobante enviado, el administrador lo revisará' })
 })
 
 describe('Mis penalizaciones', () => {
@@ -98,6 +117,66 @@ describe('Mis penalizaciones', () => {
       .getByRole('link', { name: 'Mis penalizaciones' })
     expect(enlace).toHaveAttribute('href', '/penalizaciones')
     expect(enlace).toHaveAttribute('aria-current', 'page')
+  })
+
+  test('permite enviar un comprobante y muestra el estado, la referencia y el total en revisión', async () => {
+    const usuarioInterfaz = userEvent.setup()
+    penalizacionService.consultarMisPenalizaciones
+      .mockResolvedValueOnce(respuesta)
+      .mockResolvedValueOnce(respuestaConComprobante)
+    renderEn()
+
+    await usuarioInterfaz.click(await screen.findByRole('button', { name: 'Subir comprobante' }))
+    const dialogo = within(screen.getByRole('alertdialog'))
+    const archivo = new File(['imagen'], 'pago.png', { type: 'image/png' })
+    await usuarioInterfaz.upload(dialogo.getByLabelText(/Comprobante/), archivo)
+    await usuarioInterfaz.type(dialogo.getByLabelText(/Referencia/), 'TRX-123')
+    await usuarioInterfaz.type(dialogo.getByLabelText(/Observaciones/), 'Transferencia del día')
+    await usuarioInterfaz.click(dialogo.getByRole('button', { name: 'Enviar comprobante' }))
+
+    expect(penalizacionService.enviarComprobante).toHaveBeenCalledWith('penalizacion-1', {
+      comprobante: archivo,
+      referencia: 'TRX-123',
+      observaciones: 'Transferencia del día',
+    })
+    const historial = within(await screen.findByRole('table', { name: 'Historial de penalizaciones del estudiante' }))
+    expect(historial.getByText('En revisión')).toBeInTheDocument()
+    expect(screen.getByText('Referencia: TRX-123')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Comprobante de pago de Laptop de laboratorio' }))
+      .toHaveAttribute('src', 'https://ejemplo.test/comprobante.png')
+    const resumen = within(await screen.findByRole('region', { name: 'Resumen de penalizaciones' }))
+    expect(resumen.getByText('En revisión').closest('article')).toHaveTextContent('$12,00')
+  })
+
+  test('muestra el motivo de rechazo para que el estudiante pueda corregir el comprobante', async () => {
+    penalizacionService.consultarMisPenalizaciones.mockResolvedValue({
+      ...respuesta,
+      penalizaciones: [{
+        ...respuesta.penalizaciones[0],
+        motivoRechazoComprobante: 'La imagen no es legible',
+      }],
+    })
+    renderEn()
+
+    expect(await screen.findByText('Motivo del rechazo: La imagen no es legible')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Subir comprobante' })).toBeInTheDocument()
+  })
+
+  test('rechaza una referencia fuera del rango antes de enviar el formulario', async () => {
+    const usuarioInterfaz = userEvent.setup()
+    renderEn()
+
+    await usuarioInterfaz.click(await screen.findByRole('button', { name: 'Subir comprobante' }))
+    const dialogo = within(screen.getByRole('alertdialog'))
+    await usuarioInterfaz.upload(
+      dialogo.getByLabelText(/Comprobante/),
+      new File(['imagen'], 'pago.png', { type: 'image/png' }),
+    )
+    await usuarioInterfaz.type(dialogo.getByLabelText(/Referencia/), 'AB')
+    await usuarioInterfaz.click(dialogo.getByRole('button', { name: 'Enviar comprobante' }))
+
+    expect(await dialogo.findByRole('alert')).toHaveTextContent('La referencia debe tener entre 3 y 50 caracteres')
+    expect(penalizacionService.enviarComprobante).not.toHaveBeenCalled()
   })
 
   test('requiere sesión de estudiante para entrar', () => {

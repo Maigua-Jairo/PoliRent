@@ -12,6 +12,10 @@ import { obtenerMensajeError } from '../../services/authService.js'
 import { buscarCategoria } from '../../utils/recursos.jsx'
 import { ESTADOS_PRESTAMO, filtrarPrestamosAdmin, formatearFechaHora } from '../../utils/prestamos.js'
 
+const ESTADOS_FILTRO_SOLICITUDES = ESTADOS_PRESTAMO
+  .filter((estado) => estado.valor !== 'devuelto')
+  .map((estado) => estado.valor === 'pendiente' ? { ...estado, etiqueta: 'Pendiente' } : estado)
+
 const accion =
   'grid h-9 w-9 place-items-center rounded-lg text-brand-600/70 transition-colors hover:bg-brand-500/10 hover:text-brand-600 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-40 dark:text-brand-400/70 dark:hover:text-brand-400'
 
@@ -74,7 +78,7 @@ export default function AdminSolicitudes() {
         onBusqueda={setBusqueda}
         estado={estado}
         onEstado={setEstado}
-        estados={ESTADOS_PRESTAMO}
+        estados={ESTADOS_FILTRO_SOLICITUDES}
         etiquetaBusqueda="Buscar estudiante o recurso..."
       />
 

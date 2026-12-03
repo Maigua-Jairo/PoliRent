@@ -63,4 +63,22 @@ describe('Gestión de herramientas', () => {
     expect(screen.getByRole('combobox', { name: 'Filtrar por estado' })).toBeInTheDocument()
     expect(useRecursos).toHaveBeenCalledWith({ categoria: '', estado: '', buscar: '' })
   })
+
+  test('solo habilita eliminar para recursos disponibles', () => {
+    useRecursos.mockReturnValue({
+      recursos: [
+        { _id: 'r1', nombre: 'Multímetro', categoria: 'tecnico', estado: 'disponible' },
+        { _id: 'r2', nombre: 'Cámara', categoria: 'tecnico', estado: 'prestado' },
+        { _id: 'r3', nombre: 'Proyector', categoria: 'tecnico', estado: 'mantenimiento' },
+      ],
+      cargando: false,
+      error: '',
+      recargar: vi.fn(),
+    })
+    renderGestionRecursos()
+
+    expect(screen.getByRole('button', { name: 'Eliminar Multímetro' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Eliminar Cámara' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Eliminar Proyector' })).toBeDisabled()
+  })
 })

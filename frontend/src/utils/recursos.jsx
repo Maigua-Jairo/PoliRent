@@ -57,10 +57,48 @@ export const TAMANO_MAXIMO_IMAGEN = 2 * 1024 * 1024
 
 /* Validadores del formulario de recursos (mismas reglas que validarRecurso en el backend) */
 export const validarNombreRecurso = (valor = '') => {
-  const texto = valor.trim()
+  const texto = valor.trim().replace(/\s+/g, ' ')
   if (!texto) return 'El nombre es obligatorio.'
-  if (texto.length < 3) return 'El nombre debe tener al menos 3 caracteres.'
-  if (texto.length > 100) return 'El nombre no debe superar los 100 caracteres.'
+  if (texto.length < 3 || texto.length > 30) return 'El nombre debe tener entre 3 y 30 caracteres.'
+  return ''
+}
+
+export const validarDescripcionRecurso = (valor = '') => {
+  const longitud = valor.trim().length
+  if (longitud > 0 && (longitud < 10 || longitud > 500)) {
+    return 'La descripción debe tener entre 10 y 500 caracteres, o dejarse vacía.'
+  }
+  return ''
+}
+
+export const validarPrecioRecurso = (valor = '') => {
+  const texto = String(valor).trim()
+  if (!texto) return ''
+  if (!/^\d+(\.\d+)?$/.test(texto)) return 'Ingresa un precio numérico válido.'
+
+  const numero = Number(texto)
+  if (!Number.isFinite(numero) || numero <= 0) return 'El precio debe ser mayor que 0.'
+  if (numero > 100000) return 'El precio debe ser mayor que 0 y no superar 100000.'
+  if (Math.abs(numero * 100 - Math.round(numero * 100)) > 1e-9) return 'El precio debe tener máximo 2 decimales.'
+  return ''
+}
+
+export const normalizarEtiquetasRecurso = (valor = '') => {
+  const lista = Array.isArray(valor) ? valor : String(valor).split(',')
+  return lista.map((etiqueta) => etiqueta.trim().replace(/\s+/g, ' ')).filter(Boolean)
+}
+
+export const validarEtiquetasRecurso = (valor = '') => {
+  const etiquetas = normalizarEtiquetasRecurso(valor)
+  if (etiquetas.length > 15) return 'El recurso puede tener máximo 15 etiquetas.'
+  if (etiquetas.some((etiqueta) => etiqueta.length < 2 || etiqueta.length > 30)) {
+    return 'Cada etiqueta debe tener entre 2 y 30 caracteres.'
+  }
+
+  const normalizadas = etiquetas.map((etiqueta) =>
+    etiqueta.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es'),
+  )
+  if (new Set(normalizadas).size !== normalizadas.length) return 'Las etiquetas no pueden repetirse.'
   return ''
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useSearchParams } from 'react-router-dom'
 import { Field } from '../components/auth/AuthLayout.jsx'
 import { btnPrimary, btnSecondary, icons, inputClass, pestana } from '../components/auth/authStyles.jsx'
@@ -7,12 +7,12 @@ import PasswordInput from '../components/auth/PasswordInput.jsx'
 import Alerta from '../components/Alerta.jsx'
 import Icon from '../components/Icon.jsx'
 import Avatar from '../components/Avatar.jsx'
+import useFacultades from '../hooks/useFacultades.js'
 import {
-  FACULTADES,
+  codigoFacultad,
   regla,
   validarConfirmacion,
   validarContrasena,
-  validarFacultad,
   validarNombre,
   validarTelefono,
 } from '../utils/validaciones.js'
@@ -22,11 +22,11 @@ import { esAdministrador, useAuthStore } from '../store/authStore.js'
 const tarjeta = 'rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8 dark:bg-slate-900 dark:ring-slate-800'
 const btnGuardar = btnPrimary.replace('w-full', 'w-full sm:w-auto')
 
-const datosEditables = (u) => ({
+const datosEditables = (u, facultades) => ({
   nombres: u?.nombres ?? '',
   apellidos: u?.apellidos ?? '',
   telefono: u?.telefono ?? '',
-  facultad: u?.facultad ?? '',
+  facultad: codigoFacultad(u?.facultad, facultades),
 })
 
 const SECCIONES = [
@@ -88,26 +88,35 @@ export default function Perfil() {
 function FormularioDatos({ usuario, onActualizado }) {
   const [errorServidor, setErrorServidor] = useState('')
   const [mensajeExito, setMensajeExito] = useState('')
-  const esAdmin = esAdministrador(usuario)
-  const facultadBloqueada = !esAdmin || Boolean(usuario?.facultad)
-  const mensajeFacultad = esAdmin
-    ? 'La facultad elegida al crear la cuenta no se puede cambiar.'
-    : 'La facultad identifica desde dónde solicitas recursos y no se puede cambiar.'
-  const hintFacultad = facultadBloqueada ? mensajeFacultad : undefined
+  const { facultades, cargando: cargandoFacultades, error: errorFacultades, reintentar } = useFacultades()
   const {
     register,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting, isDirty },
-  } = useForm({ mode: 'onTouched', values: datosEditables(usuario) })
+    control,
+    formState: { errors, isSubmitting, isDirty, dirtyFields },
+  } = useForm({
+    mode: 'onTouched',
+    values: datosEditables(usuario, facultades),
+    resetOptions: { keepDirtyValues: true },
+  })
+  const [nombres = '', apellidos = ''] = useWatch({
+    control,
+    name: ['nombres', 'apellidos'],
+  })
   // `values` sincroniza el formulario cuando el usuario del store cambia (carga inicial o guardado)
 
   const onSubmit = async (form) => {
     setErrorServidor('')
     setMensajeExito('')
     try {
-      const respuesta = await actualizarPerfil({ ...form, nombres: form.nombres.trim(), apellidos: form.apellidos.trim() })
+      const cambios = {}
+      if (dirtyFields.nombres) cambios.nombres = form.nombres.trim()
+      if (dirtyFields.apellidos) cambios.apellidos = form.apellidos.trim()
+      if (dirtyFields.telefono) cambios.telefono = form.telefono
+      const respuesta = await actualizarPerfil(cambios)
       onActualizado(respuesta.usuario)
+      reset(datosEditables(respuesta.usuario, facultades))
       setMensajeExito(respuesta.msg)
     } catch (error) {
       setErrorServidor(obtenerMensajeError(error))
@@ -121,6 +130,8 @@ function FormularioDatos({ usuario, onActualizado }) {
     className: inputClass(errors[name]),
     ...register(name, { validate: regla(validador) }),
   })
+  const facultadActual = datosEditables(usuario, facultades).facultad
+  const facultadActualOficial = facultades.some((facultad) => facultad.codigo === facultadActual)
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className={tarjeta} aria-labelledby="titulo-datos">
@@ -131,12 +142,20 @@ function FormularioDatos({ usuario, onActualizado }) {
         <div className="grid content-start gap-5 sm:grid-cols-2">
           <Alerta className="sm:col-span-2">{errorServidor}</Alerta>
           <Alerta tipo="exito" className="sm:col-span-2">{mensajeExito}</Alerta>
+          {errorFacultades && (
+            <div className="sm:col-span-2">
+              <Alerta>{errorFacultades}</Alerta>
+              <button type="button" onClick={reintentar} className="mt-2 text-sm font-semibold text-brand-600 hover:underline">
+                Reintentar carga de facultades
+              </button>
+            </div>
+          )}
 
-          <Field id="nombres" label="Nombres" icon="user" error={errors.nombres?.message}>
-            <input {...campo('nombres', (v) => validarNombre(v, 'El nombre'))} type="text" autoComplete="given-name" />
+          <Field id="nombres" label="Nombres" icon="user" error={errors.nombres?.message} hint={`${nombres.length}/30 caracteres`}>
+            <input {...campo('nombres', (v) => validarNombre(v, 'El nombre', 30))} type="text" maxLength={30} autoComplete="given-name" />
           </Field>
-          <Field id="apellidos" label="Apellidos" icon="user" error={errors.apellidos?.message}>
-            <input {...campo('apellidos', (v) => validarNombre(v, 'El apellido'))} type="text" autoComplete="family-name" />
+          <Field id="apellidos" label="Apellidos" icon="user" error={errors.apellidos?.message} hint={`${apellidos.length}/30 caracteres`}>
+            <input {...campo('apellidos', (v) => validarNombre(v, 'El apellido', 30))} type="text" maxLength={30} autoComplete="family-name" />
           </Field>
           <div className="sm:col-span-2">
             <Field id="correo" label="Correo electrónico" icon="mail" hint="El correo institucional no se puede modificar.">
@@ -156,23 +175,36 @@ function FormularioDatos({ usuario, onActualizado }) {
             id="facultad"
             label="Facultad"
             icon="cap"
-            error={errors.facultad?.message}
-            hint={hintFacultad}
+            hint={cargandoFacultades
+              ? 'Cargando la facultad…'
+              : facultadActual
+                ? 'La facultad asociada a tu cuenta es de solo lectura.'
+                : 'No hay una facultad registrada para esta cuenta.'}
           >
-            <select
-              {...campo('facultad', validarFacultad)}
-              disabled={facultadBloqueada}
-              className={`${inputClass(errors.facultad, true, true)} disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 dark:disabled:bg-slate-800/60 dark:disabled:text-slate-400`}
-            >
-              <option value="" disabled>
-                Selecciona tu facultad
-              </option>
-              {FACULTADES.map((f) => (
-                <option key={f} value={f}>
-                  {f}
-                </option>
-              ))}
-            </select>
+            <Controller
+              name="facultad"
+              control={control}
+              render={({ field }) => (
+                <select
+                  {...field}
+                  id="facultad"
+                  disabled
+                  className={`${inputClass(false, true, true)} disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 dark:disabled:bg-slate-800/60 dark:disabled:text-slate-400`}
+                >
+                  <option value="" disabled>
+                    Facultad no asignada
+                  </option>
+                  {facultadActual && !facultadActualOficial && (
+                    <option value={facultadActual}>{usuario?.facultad}</option>
+                  )}
+                  {facultades.map((facultad) => (
+                    <option key={facultad.codigo} value={facultad.codigo}>
+                      {facultad.nombre}
+                    </option>
+                  ))}
+                </select>
+              )}
+            />
             <Icon size={18} className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-slate-400">
               {icons.chevron}
             </Icon>
@@ -265,13 +297,14 @@ function FormularioClave() {
           label="Nueva contraseña"
           icon="lock"
           error={errors.password?.message}
-          hint="Mín. 8 caracteres, con mayúscula, minúscula y número."
+          hint="Mín. 8 y máx. 72 caracteres, con mayúscula, minúscula y número."
         >
           <PasswordInput
             id="password"
             autoComplete="new-password"
             error={errors.password?.message}
             {...password}
+            maxLength={72}
             onChange={onChangePassword}
           />
         </Field>
