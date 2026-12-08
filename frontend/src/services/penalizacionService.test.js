@@ -37,6 +37,7 @@ describe('penalizacionService', () => {
 
     await enviarComprobante('penalizacion-3', {
       comprobante,
+      metodoPago: 'transferencia',
       referencia: 'TRX-123',
       observaciones: 'Transferencia del día',
     })
@@ -45,6 +46,7 @@ describe('penalizacionService', () => {
     expect(url).toBe('/api/penalizaciones/penalizacion-3/comprobante')
     expect(datos).toBeInstanceOf(FormData)
     expect(datos.get('comprobante')).toBe(comprobante)
+    expect(datos.get('metodoPago')).toBe('transferencia')
     expect(datos.get('referencia')).toBe('TRX-123')
     expect(datos.get('observaciones')).toBe('Transferencia del día')
     expect(config.headers['Content-Type']).toBe('multipart/form-data')

@@ -98,6 +98,29 @@ const DIA = 24 * 60 * 60 * 1000
 export const DIAS_MAX_PRESTAMO = 30
 export const MOTIVO_MAX = 300
 
+const CORRECCIONES_ORTOGRAFICAS_TERMINOS = [
+  [/\bprestamo\b/gi, 'préstamo'],
+  [/\bprestamos\b/gi, 'préstamos'],
+  [/\bdevolucion\b/gi, 'devolución'],
+  [/\bpenalizacion\b/gi, 'penalización'],
+  [/\bpenalizaciones\b/gi, 'penalizaciones'],
+  [/\bdanado\b/gi, 'dañado'],
+  [/\bdanio\b/gi, 'daño'],
+  [/\bperdida\b/gi, 'pérdida'],
+  [/\basociacion\b/gi, 'asociación'],
+  [/\bpagaras\b/gi, 'pagarás'],
+  [/\bpodras\b/gi, 'podrás'],
+  [/\bmaximo\b/gi, 'máximo'],
+  [/\bdias\b/gi, 'días'],
+  [/\bdia\b/gi, 'día'],
+]
+
+export const normalizarOrtografiaTerminos = (texto = '') =>
+  CORRECCIONES_ORTOGRAFICAS_TERMINOS.reduce(
+    (resultado, [expresion, reemplazo]) => resultado.replace(expresion, reemplazo),
+    String(texto),
+  )
+
 const inicioDelDia = (fecha) => new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate())
 
 /* 'YYYY-MM-DD' (valor de <input type="date">) en hora local */

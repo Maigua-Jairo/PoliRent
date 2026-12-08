@@ -574,12 +574,23 @@ const validarEscaneo = (req, res, next) => {
 // datos opcionales de la entrega o la devolucion (JSON o multipart/form-data)
 const validarMovimiento = (req, res, next) => {
     const {responsable, observaciones, condicion} = req.body ?? {}
-    if(responsable !== undefined && responsable !== ''
-        && (typeof responsable !== 'string' || responsable.trim().length < 3 || responsable.trim().length > 100)){
-        return res.status(400).json({msg: 'El responsable debe tener entre 3 y 100 caracteres'})
+    if(req.originalUrl?.includes('/api/prestamos/escanear')){
+        if(condicion !== undefined && condicion !== '' && !CONDICIONES.includes(condicion)){
+            return res.status(400).json({msg: `La condicion debe ser: ${CONDICIONES.join(', ')}`})
+        }
+        return next()
     }
-    if(observaciones !== undefined && (typeof observaciones !== 'string' || observaciones.length > 300)){
+    if(typeof responsable !== 'string' || responsable.trim().length < 3 || responsable.trim().length > 100){
+        return res.status(400).json({msg: 'El responsable es obligatorio y debe tener entre 3 y 100 caracteres'})
+    }
+    if(typeof observaciones !== 'string' || !observaciones.trim()){
+        return res.status(400).json({msg: 'Las observaciones son obligatorias'})
+    }
+    if(observaciones.length > 300){
         return res.status(400).json({msg: 'Las observaciones deben ser texto de maximo 300 caracteres'})
+    }
+    if(!req.file){
+        return res.status(400).json({msg: 'Adjunta una foto de evidencia del movimiento'})
     }
     if(condicion !== undefined && condicion !== '' && !CONDICIONES.includes(condicion)){
         return res.status(400).json({msg: `La condicion debe ser: ${CONDICIONES.join(', ')}`})
@@ -657,11 +668,13 @@ const validarAnulacion = (req, res, next) => {
     next()
 }
 
-// datos opcionales del comprobante de pago (multipart): referencia de la transferencia (3-50) y observaciones (<= 200)
+// datos del comprobante de pago (multipart): metodo, referencia y observaciones
 const validarComprobante = (req, res, next) => {
-    const {referencia, observaciones} = req.body ?? {}
-    if(referencia !== undefined && referencia !== ''
-        && (typeof referencia !== 'string' || referencia.trim().length < 3 || referencia.trim().length > 50)){
+    const {metodoPago, referencia, observaciones} = req.body ?? {}
+    if(metodoPago !== undefined && !['deposito', 'transferencia'].includes(metodoPago)){
+        return res.status(400).json({msg: 'Selecciona un metodo de pago valido'})
+    }
+    if(typeof referencia !== 'string' || referencia.trim().length < 3 || referencia.trim().length > 50){
         return res.status(400).json({msg: 'La referencia debe tener entre 3 y 50 caracteres'})
     }
     if(observaciones !== undefined && (typeof observaciones !== 'string' || observaciones.length > 200)){

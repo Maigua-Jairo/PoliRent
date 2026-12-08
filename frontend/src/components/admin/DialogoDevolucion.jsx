@@ -12,7 +12,6 @@ const CONDICIONES = [
   { valor: 'incompleto', etiqueta: 'Incompleto' },
   { valor: 'perdido', etiqueta: 'Perdido' },
 ]
-const CONDICIONES_CON_EVIDENCIA = ['danado', 'incompleto']
 
 export default function DialogoDevolucion({ prestamo, onCerrar, onResultado, onRecargar }) {
   const [responsable, setResponsable] = useState('')
@@ -56,16 +55,24 @@ export default function DialogoDevolucion({ prestamo, onCerrar, onResultado, onR
   const confirmar = async () => {
     const nombreResponsable = responsable.trim()
     const detalle = observaciones.trim()
-    if (nombreResponsable && (nombreResponsable.length < 3 || nombreResponsable.length > 100)) {
+    if (!nombreResponsable) {
+      setError('El responsable es obligatorio.')
+      return
+    }
+    if (nombreResponsable.length < 3 || nombreResponsable.length > 100) {
       setError('El responsable debe tener entre 3 y 100 caracteres.')
+      return
+    }
+    if (!detalle) {
+      setError('Las observaciones son obligatorias.')
       return
     }
     if (detalle.length > LIMITE_OBSERVACIONES) {
       setError(`Las observaciones no deben superar los ${LIMITE_OBSERVACIONES} caracteres.`)
       return
     }
-    if (CONDICIONES_CON_EVIDENCIA.includes(condicion) && !evidencia) {
-      setError('Adjunta una foto de evidencia para devolver un recurso dañado o incompleto.')
+    if (!evidencia) {
+      setError('Adjunta una foto de evidencia de la devolución.')
       return
     }
 
@@ -102,8 +109,6 @@ export default function DialogoDevolucion({ prestamo, onCerrar, onResultado, onR
     }
   }
 
-  const requiereEvidencia = CONDICIONES_CON_EVIDENCIA.includes(condicion)
-
   return (
     <DialogoConfirmacion
       abierto={Boolean(prestamo)}
@@ -122,7 +127,7 @@ export default function DialogoDevolucion({ prestamo, onCerrar, onResultado, onR
         <Alerta>{error}</Alerta>
         <div>
           <label htmlFor="condicion-devolucion" className="mb-1.5 block font-semibold text-epn-900 dark:text-slate-200">
-            Condición del recurso
+            Condición del recurso <span className="text-red-600">*</span>
           </label>
           <select
             id="condicion-devolucion"
@@ -140,13 +145,14 @@ export default function DialogoDevolucion({ prestamo, onCerrar, onResultado, onR
         </div>
         <div>
           <label htmlFor="responsable-devolucion" className="mb-1.5 block font-semibold text-epn-900 dark:text-slate-200">
-            Responsable <span className="font-normal text-slate-400">(opcional)</span>
+            Responsable <span className="text-red-600">*</span>
           </label>
           <input
             id="responsable-devolucion"
             type="text"
             value={responsable}
             maxLength={100}
+            required
             onChange={(event) => setResponsable(event.target.value)}
             placeholder="Por defecto, tu nombre de administrador"
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
@@ -154,13 +160,14 @@ export default function DialogoDevolucion({ prestamo, onCerrar, onResultado, onR
         </div>
         <div>
           <label htmlFor="observaciones-devolucion" className="mb-1.5 block font-semibold text-epn-900 dark:text-slate-200">
-            Observaciones <span className="font-normal text-slate-400">(opcional)</span>
+            Observaciones <span className="text-red-600">*</span>
           </label>
           <textarea
             id="observaciones-devolucion"
             rows={3}
             value={observaciones}
             maxLength={LIMITE_OBSERVACIONES}
+            required
             onChange={(event) => setObservaciones(event.target.value)}
             className="w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           />
@@ -168,14 +175,14 @@ export default function DialogoDevolucion({ prestamo, onCerrar, onResultado, onR
         </div>
         <div>
           <label htmlFor="evidencia-devolucion" className="mb-1.5 block font-semibold text-epn-900 dark:text-slate-200">
-            Foto de evidencia {requiereEvidencia ? <span className="text-red-600 dark:text-red-400">(obligatoria)</span> : <span className="font-normal text-slate-400">(opcional)</span>}
+            Foto de evidencia <span className="text-red-600 dark:text-red-400">*</span>
           </label>
           <input
             id="evidencia-devolucion"
             type="file"
             accept="image/jpeg,image/png,image/webp"
             onChange={elegirEvidencia}
-            aria-required={requiereEvidencia}
+            required
             className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-500/10 file:px-3 file:py-2 file:font-semibold file:text-brand-700 hover:file:bg-brand-500/20 dark:text-slate-300 dark:file:text-brand-300"
           />
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">

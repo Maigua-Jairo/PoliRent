@@ -16,7 +16,7 @@ const clave = (valor) =>
 export const validarCorreoEPN = (correo = '') => {
   const valor = correo.trim()
   if (!valor) return 'El campo correo es obligatorio'
-  if (valor.length > 100) return 'El campo correo debe tener maximo 100 caracteres'
+  if (valor.length > 100) return 'El campo correo debe tener máximo 100 caracteres'
   if (!CORREO_EPN.test(valor)) return 'Usa tu correo institucional @epn.edu.ec'
   return ''
 }
@@ -24,13 +24,13 @@ export const validarCorreoEPN = (correo = '') => {
 export const validarCorreoLogin = (correo = '') => {
   const valor = correo.trim()
   if (!valor) return 'El campo correo es obligatorio'
-  if (valor.length > 100) return 'El campo correo debe tener maximo 100 caracteres'
+  if (valor.length > 100) return 'El campo correo debe tener máximo 100 caracteres'
   return ''
 }
 
 export const validarContrasenaLogin = (contrasena = '') => {
   if (!contrasena.trim()) return 'El campo contraseña es obligatorio'
-  if (contrasena.trim().length > 72) return 'El campo contraseña debe tener maximo 72 caracteres'
+  if (contrasena.trim().length > 72) return 'El campo contraseña debe tener máximo 72 caracteres'
   return ''
 }
 
@@ -40,7 +40,7 @@ export const validarNombre = (valor = '', campo, maximo = 50) => {
   if (!texto) return `El campo ${nombreCampo} es obligatorio`
   if (texto.length > maximo) {
     return maximo === 50
-      ? `El campo ${nombreCampo} debe tener maximo 50 caracteres`
+      ? `El campo ${nombreCampo} debe tener máximo 50 caracteres`
       : `El campo ${nombreCampo} debe tener un máximo de ${maximo} caracteres`
   }
   if (texto.length < 2) return `${campo} es demasiado corto.`
@@ -97,7 +97,7 @@ export const validarFacultad = (facultad = '', facultades = []) => {
 
 export const validarContrasena = (contrasena = '') => {
   if (!contrasena.trim()) return 'El campo contraseña es obligatorio'
-  if (contrasena.length > 72) return 'El campo contraseña debe tener maximo 72 caracteres'
+  if (contrasena.length > 72) return 'El campo contraseña debe tener máximo 72 caracteres'
   if (contrasena.length < 8) return 'Debe tener al menos 8 caracteres.'
   if (!/[A-Z]/.test(contrasena)) return 'Debe incluir al menos una letra mayúscula.'
   if (!/[a-z]/.test(contrasena)) return 'Debe incluir al menos una letra minúscula.'

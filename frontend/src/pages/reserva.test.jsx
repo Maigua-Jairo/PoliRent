@@ -17,7 +17,7 @@ vi.mock('../services/prestamoService.js', () => ({
 }))
 
 const usuario = { id: '1', nombres: 'Jairo', apellidos: 'Maigua', rol: 'estudiante' }
-const microscopio = { _id: 'r9', nombre: 'Microscopio óptico', descripcion: 'Para laboratorio', categoria: 'academico', estado: 'disponible', cantidad: 3, cantidadDisponible: 3, imagen: '' }
+const microscopio = { _id: 'r9', nombre: 'Microscopio óptico', descripcion: 'Para laboratorio', categoria: 'academico', estado: 'disponible', cantidad: 3, cantidadDisponible: 3, precio: 125.5, imagen: '' }
 
 function Destino() {
   const { state } = useLocation()
@@ -82,6 +82,8 @@ describe('Reserva desde el detalle del recurso (HU-008)', () => {
 
     expect(ficha).toHaveClass('mx-auto', 'max-w-5xl')
     expect(informacion).toContainElement(imagen)
+    expect(informacion).toHaveTextContent('Precio de reposición')
+    expect(informacion).toHaveTextContent('$125,50')
     expect(ficha).toContainElement(reserva)
     expect(informacion).not.toContainElement(reserva)
   })
@@ -210,6 +212,7 @@ describe('Reserva desde el detalle del recurso (HU-008)', () => {
 
     expect(fecha.compareDocumentPosition(motivo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(motivo.compareDocumentPosition(terminos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByText(/Horario de entrega y devolución:/)).not.toBeInTheDocument()
   })
 
   test('requiere datos válidos del docente y aceptar los términos', async () => {
@@ -275,7 +278,7 @@ describe('Reserva desde el detalle del recurso (HU-008)', () => {
 
   test('muestra el error del backend', async () => {
     prestamoService.solicitarPrestamo.mockRejectedValue({
-      response: { data: { msg: 'Ya tienes una solicitud en revision (Laptop). Cancelala o espera la respuesta antes de solicitar otro recurso' } },
+      response: { data: { msg: 'Ya tienes una solicitud en revisión (Laptop). Cancélala o espera la respuesta antes de solicitar otro recurso' } },
     })
     useAuthStore.getState().iniciarSesion({ token: 'jwt', usuario })
     renderDetalle()
@@ -286,7 +289,7 @@ describe('Reserva desde el detalle del recurso (HU-008)', () => {
     await userEvent.type(screen.getByLabelText('Correo electrónico'), 'carlos@epn.edu.ec')
     await userEvent.click(screen.getByRole('checkbox', { name: 'Acepto los términos y condiciones del préstamo.' }))
     await userEvent.click(screen.getByRole('button', { name: 'Enviar solicitud' }))
-    expect(await screen.findByText('Ya tienes una solicitud en revision (Laptop). Cancelala o espera la respuesta antes de solicitar otro recurso')).toBeInTheDocument()
+    expect(await screen.findByText('Ya tienes una solicitud en revisión (Laptop). Cancélala o espera la respuesta antes de solicitar otro recurso')).toBeInTheDocument()
   })
 
   test('un recurso prestado no se puede reservar', async () => {

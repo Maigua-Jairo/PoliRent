@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import Alerta from '../components/Alerta.jsx'
+import Icon from '../components/Icon.jsx'
 import { TarjetaResumen } from '../components/dashboard/Resumen.jsx'
 import { Esqueleto, tarjeta } from '../components/dashboard/comunes.jsx'
 import { iconos } from '../components/layout/iconos.jsx'
@@ -166,7 +168,7 @@ export default function MisPenalizaciones() {
                   <caption className="sr-only">Préstamos con atraso y monto acumulado</caption>
                   <thead className="bg-slate-50 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                     <tr>
-                      {['Recurso', 'Días de atraso', 'Monto acumulado'].map((columna) => (
+                      {['Recurso', 'Precio del recurso', 'Días de atraso', 'Monto acumulado'].map((columna) => (
                         <th key={columna} scope="col" className="px-5 py-3">{columna}</th>
                       ))}
                     </tr>
@@ -176,6 +178,11 @@ export default function MisPenalizaciones() {
                       <tr key={atraso.prestamo} className="text-slate-700 dark:text-slate-300">
                         <td className="px-5 py-3 font-medium text-epn-900 dark:text-white">
                           {atraso.recurso?.nombre ?? 'Recurso eliminado'}
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-3">
+                          {Number(atraso.recurso?.precio) > 0
+                            ? formatearMoneda(atraso.recurso.precio)
+                            : 'Sin precio registrado'}
                         </td>
                         <td className="px-5 py-3">{atraso.diasAtraso}</td>
                         <td className="px-5 py-3 font-semibold">{formatearMoneda(atraso.montoAcumulado)}</td>
@@ -206,7 +213,7 @@ export default function MisPenalizaciones() {
                   <caption className="sr-only">Historial de penalizaciones del estudiante</caption>
                   <thead className="sticky top-0 bg-slate-50 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                     <tr>
-                      {['ID', 'Fecha', 'Recurso', 'Tipo', 'Días', 'Descripción', 'Monto', 'Estado', 'Fecha de pago', 'Motivo de anulación', 'Comprobante', 'Acciones'].map((columna) => (
+                      {['ID', 'Fecha', 'Recurso', 'Precio del recurso', 'Tipo', 'Descripción', 'Monto', 'Estado', 'Fecha de pago', 'Acciones'].map((columna) => (
                         <th key={columna} scope="col" className="px-4 py-3">{columna}</th>
                       ))}
                     </tr>
@@ -219,49 +226,29 @@ export default function MisPenalizaciones() {
                         <td className="px-4 py-3 font-medium text-epn-900 dark:text-white">
                           {penalizacion.recurso?.nombre ?? 'Recurso eliminado'}
                         </td>
+                        <td className="whitespace-nowrap px-4 py-3">
+                          {Number(penalizacion.recurso?.precio) > 0
+                            ? formatearMoneda(penalizacion.recurso.precio)
+                            : 'Sin precio registrado'}
+                        </td>
                         <td className="whitespace-nowrap px-4 py-3">{ETIQUETAS_TIPO[penalizacion.tipo] ?? penalizacion.tipo}</td>
-                        <td className="px-4 py-3">{penalizacion.dias ?? '—'}</td>
                         <td className="max-w-64 whitespace-normal px-4 py-3">{penalizacion.descripcion || '—'}</td>
                         <td className="whitespace-nowrap px-4 py-3 font-semibold">{formatearMoneda(penalizacion.monto)}</td>
                         <td className="px-4 py-3">
                           {ETIQUETAS_ESTADO[penalizacion.estado] ?? penalizacion.estado}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">{formatearFecha(penalizacion.fechaPago)}</td>
-                        <td className="max-w-56 whitespace-normal px-4 py-3">{penalizacion.motivoAnulacion || '—'}</td>
-                        <td className="max-w-64 px-4 py-3">
-                          {penalizacion.comprobante?.url ? (
-                            <div className="space-y-1">
-                              <a
-                                href={penalizacion.comprobante.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-block"
-                              >
-                                <img
-                                  src={penalizacion.comprobante.url}
-                                  alt={`Comprobante de pago de ${penalizacion.recurso?.nombre ?? 'la penalización'}`}
-                                  className="h-16 w-24 rounded-md object-cover"
-                                />
-                              </a>
-                              {penalizacion.comprobante.referencia && (
-                                <p>Referencia: {penalizacion.comprobante.referencia}</p>
-                              )}
-                              {penalizacion.comprobante.observaciones && (
-                                <p className="whitespace-normal">{penalizacion.comprobante.observaciones}</p>
-                              )}
-                              {penalizacion.comprobante.subidoEn && (
-                                <p className="text-xs text-slate-500 dark:text-slate-400">
-                                  Enviado: {formatearFecha(penalizacion.comprobante.subidoEn)}
-                                </p>
-                              )}
-                            </div>
-                          ) : penalizacion.motivoRechazoComprobante ? (
-                            <p className="max-w-64 whitespace-normal text-red-700 dark:text-red-300">
-                              Motivo del rechazo: {penalizacion.motivoRechazoComprobante}
-                            </p>
-                          ) : '—'}
-                        </td>
                         <td className="px-4 py-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Link
+                              to={`/penalizaciones/${penalizacion._id}`}
+                              state={{ penalizacion }}
+                              aria-label={`Ver detalle de la penalización de ${penalizacion.recurso?.nombre ?? 'el recurso'}`}
+                              title="Ver detalle"
+                              className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:border-slate-700 dark:text-slate-300 dark:hover:border-brand-500/50 dark:hover:bg-brand-500/10 dark:hover:text-brand-300"
+                            >
+                              <Icon size={17}>{iconos.ojo}</Icon>
+                            </Link>
                           {['pendiente', 'en_revision'].includes(penalizacion.estado) && (
                             <button
                               type="button"
@@ -274,6 +261,7 @@ export default function MisPenalizaciones() {
                               Subir comprobante
                             </button>
                           )}
+                          </div>
                         </td>
                       </tr>
                     ))}

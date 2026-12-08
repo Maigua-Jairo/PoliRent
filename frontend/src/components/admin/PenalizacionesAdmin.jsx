@@ -249,7 +249,7 @@ export default function PenalizacionesAdmin({
             <caption className="sr-only">Listado de penalizaciones registradas</caption>
             <thead className="sticky top-0 bg-slate-50 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
               <tr>
-                {['ID', 'Estudiante', 'Tipo', 'Monto', 'Estado', 'Acciones'].map((columna) => (
+                {['ID', 'Estudiante', 'Tipo', 'Monto', 'Precio del recurso', 'Estado', 'Acciones'].map((columna) => (
                   <th key={columna} scope="col" className="px-4 py-3">{columna}</th>
                 ))}
               </tr>
@@ -277,6 +277,11 @@ export default function PenalizacionesAdmin({
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">{ETIQUETAS_TIPO[penalizacion.tipo] ?? penalizacion.tipo}</td>
                     <td className="whitespace-nowrap px-4 py-3 font-semibold">{formatearMoneda(penalizacion.monto)}</td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      {Number(recurso?.precio) > 0
+                        ? formatearMoneda(recurso.precio)
+                        : 'Sin precio registrado'}
+                    </td>
                     <td className="px-4 py-3">
                       <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${TONOS_ESTADO[penalizacion.estado] ?? TONOS_ESTADO.anulada}`}>
                         {ESTADOS.find((estado) => estado.valor === penalizacion.estado)?.etiqueta ?? penalizacion.estado}

@@ -32,7 +32,7 @@ describe('validaciones', () => {
     expect(validarNombre('J', 'El nombre')).toMatch(/corto/)
     expect(validarNombre('Juan2', 'El nombre')).toMatch(/letras/)
     expect(validarNombre('', 'El nombre')).toBe('El campo nombres es obligatorio')
-    expect(validarNombre('a'.repeat(51), 'El apellido')).toBe('El campo apellidos debe tener maximo 50 caracteres')
+    expect(validarNombre('a'.repeat(51), 'El apellido')).toBe('El campo apellidos debe tener máximo 50 caracteres')
     expect(validarNombre('a'.repeat(31), 'El nombre', 30)).toBe('El campo nombres debe tener un máximo de 30 caracteres')
   })
 
@@ -66,7 +66,7 @@ describe('validaciones', () => {
     expect(validarContrasena('clave1234')).toMatch(/mayúscula/)
     expect(validarContrasena('CLAVE1234')).toMatch(/minúscula/)
     expect(validarContrasena('ClaveSegura')).toMatch(/número/)
-    expect(validarContrasena('a'.repeat(73))).toBe('El campo contraseña debe tener maximo 72 caracteres')
+    expect(validarContrasena('a'.repeat(73))).toBe('El campo contraseña debe tener máximo 72 caracteres')
   })
 
   test('confirmación: compara contra el campo original', () => {

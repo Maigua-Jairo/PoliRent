@@ -86,11 +86,12 @@ describe('Penalizaciones del administrador', () => {
     const tabla = within(screen.getByRole('table', { name: 'Listado de penalizaciones registradas' }))
     expect(seccion.getByText('2 registros')).toBeInTheDocument()
     expect(tabla.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
-      'ID', 'Estudiante', 'Tipo', 'Monto', 'Estado', 'Acciones',
+      'ID', 'Estudiante', 'Tipo', 'Monto', 'Precio del recurso', 'Estado', 'Acciones',
     ])
     expect(tabla.getByText('Carlos Méndez')).toBeInTheDocument()
     expect(tabla.getByText('Atraso')).toBeInTheDocument()
     expect(tabla.getByText('$4,50')).toBeInTheDocument()
+    expect(tabla.getByText('$45,00')).toBeInTheDocument()
     expect(tabla.getByText('Pendiente')).toBeInTheDocument()
     expect(tabla.queryByText('carlos@epn.edu.ec')).not.toBeInTheDocument()
     expect(tabla.queryByText('Multímetro digital')).not.toBeInTheDocument()

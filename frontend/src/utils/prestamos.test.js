@@ -4,6 +4,7 @@ import {
   fechaDevolucionISO,
   mensajeMaximoSolicitudes,
   mensajeSolicitudesActivas,
+  normalizarOrtografiaTerminos,
   obtenerProgramacionEntrega,
   puedeCancelar,
   validarFechaDevolucion,
@@ -13,6 +14,16 @@ import {
 } from './prestamos.js'
 
 const AHORA = new Date('2026-11-25T10:00:00-05:00')
+
+describe('presentación ortográfica de los términos', () => {
+  test('normaliza las palabras sin tildes recibidas por el backend', () => {
+    expect(normalizarOrtografiaTerminos(
+      'Si el recurso se devuelve danado, pagaras el daño. Puedes tener como maximo 5 solicitudes.',
+    )).toBe(
+      'Si el recurso se devuelve dañado, pagarás el daño. Puedes tener como máximo 5 solicitudes.',
+    )
+  })
+})
 
 describe('validaciones de fecha y hora del préstamo', () => {
   test('acepta entrega para hoy y hasta 30 días de anticipación', () => {

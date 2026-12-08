@@ -102,7 +102,7 @@ describe('Registro', () => {
   })
 
   test('envía los datos completos y redirige al login con el mensaje', async () => {
-    authService.registrarUsuario.mockResolvedValue({ msg: 'Usuario registrado correctamente, ya puedes iniciar sesion' })
+    authService.registrarUsuario.mockResolvedValue({ msg: 'Usuario registrado correctamente, ya puedes iniciar sesión' })
     renderEn('/registro', <Register />)
 
     await screen.findByRole('option', { name: 'Ingeniería de Sistemas' })

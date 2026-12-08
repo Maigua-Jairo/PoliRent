@@ -280,6 +280,9 @@ describe('Dashboard del estudiante', () => {
     renderPanel()
 
     await user.click(screen.getByRole('button', { name: 'Abrir asistente PoliRent' }))
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'Usa criterio crítico con las respuestas de la inteligencia artificial y valida la información antes de tomar una decisión.',
+    )
     const entrada = screen.getByRole('textbox', { name: 'Escribe una pregunta o describe tu proyecto' })
     await user.type(entrada, 'hola')
     await user.click(screen.getByRole('button', { name: 'Enviar mensaje' }))

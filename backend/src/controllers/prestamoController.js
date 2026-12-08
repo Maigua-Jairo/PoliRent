@@ -16,7 +16,6 @@ const CAMPOS_USUARIO = 'nombres apellidos cedula correo facultad'
 const CAMPOS_RECURSO = 'nombre categoria estado imagen precio cantidad'
 const MSG_MANTENIMIENTO = 'El recurso no esta disponible: esta en mantenimiento'
 const MSG_SIN_CLOUDINARY = 'La subida de imagenes no esta disponible: falta configurar Cloudinary'
-const CONDICIONES_CON_EVIDENCIA = ['danado', 'incompleto']
 
 // entrega o devolucion registrada (sin el publicId de la evidencia en cloudinary).
 // `nombrePersona`: entregadoPor (quien entrego el recurso al estudiante) o recibidoPor (quien lo recibio de vuelta).
@@ -355,8 +354,9 @@ const registrarMovimiento = async (req, res, prestamo, esperada = null) => {
         }
     }
     const condicion = req.body.condicion || 'bueno'
-    if(accion === 'devolucion' && CONDICIONES_CON_EVIDENCIA.includes(condicion) && !req.file){
-        return res.status(400).json({msg: 'Adjunta una foto de evidencia del estado del recurso'})
+    const esEscaneo = req.originalUrl?.includes('/api/prestamos/escanear')
+    if(!esEscaneo && !req.file){
+        return res.status(400).json({msg: 'Adjunta una foto de evidencia del movimiento'})
     }
     // declarar una perdida no es una entrega fisica: no se valida el horario ni el dia
     const esPerdida = accion === 'devolucion' && condicion === 'perdido'

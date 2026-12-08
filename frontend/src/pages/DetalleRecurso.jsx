@@ -19,6 +19,8 @@ import {
 } from '../utils/prestamos.js'
 
 const fecha = (iso) => (iso ? new Date(iso).toLocaleDateString('es-EC', { dateStyle: 'long' }) : '—')
+const formatearMoneda = (monto) =>
+  new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(Number(monto) || 0)
 
 /* ---------- Bloque de reserva: formulario, aviso de no disponible o acceso para invitados ---------- */
 function Reserva({ recurso, conSesion }) {
@@ -233,6 +235,12 @@ export default function DetalleRecurso() {
               <div>
                 <dt className="text-slate-500 dark:text-slate-400">Registrado</dt>
                 <dd className="mt-1 font-semibold text-slate-800 dark:text-slate-100">{fecha(recurso.createdAt)}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-500 dark:text-slate-400">Precio de reposición</dt>
+                <dd className="mt-1 font-semibold text-slate-800 dark:text-slate-100">
+                  {Number(recurso.precio) > 0 ? formatearMoneda(recurso.precio) : 'Sin precio registrado'}
+                </dd>
               </div>
               <div>
                 <dt className="text-slate-500 dark:text-slate-400">Última actualización</dt>

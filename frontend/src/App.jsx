@@ -9,6 +9,7 @@ import Dashboard from './pages/Dashboard.jsx'
 import Recomendaciones from './pages/Recomendaciones.jsx'
 import MisSolicitudes from './pages/MisSolicitudes.jsx'
 import MisPenalizaciones from './pages/MisPenalizaciones.jsx'
+import DetallePenalizacionEstudiante from './pages/DetallePenalizacionEstudiante.jsx'
 import DetallePrestamo from './pages/DetallePrestamo.jsx'
 import Catalogo from './pages/Catalogo.jsx'
 import DetalleRecurso from './pages/DetalleRecurso.jsx'
@@ -55,6 +56,7 @@ function App() {
             <Route path="/solicitudes" element={<MisSolicitudes />} />
             <Route path="/solicitudes/:id" element={<DetallePrestamo />} />
             <Route path="/penalizaciones" element={<MisPenalizaciones />} />
+            <Route path="/penalizaciones/:id" element={<DetallePenalizacionEstudiante />} />
           </Route>
 
           {/* Requieren sesión (cualquier rol) */}

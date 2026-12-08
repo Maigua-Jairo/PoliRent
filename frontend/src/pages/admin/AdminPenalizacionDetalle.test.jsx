@@ -31,6 +31,7 @@ const penalizacion = {
   comprobante: {
     url: 'https://imagenes.example/comprobante.webp',
     referencia: 'TRX-123',
+    metodoPago: 'transferencia',
     observaciones: 'Transferencia realizada',
     subidoEn: '2026-10-10T11:00:00.000Z',
   },
@@ -89,6 +90,7 @@ describe('Detalle de penalización del administrador', () => {
     expect(screen.getByRole('img', { name: 'Comprobante de pago de Ana Pérez' }))
       .toHaveAttribute('src', penalizacion.comprobante.url)
     expect(screen.getByText('TRX-123')).toBeInTheDocument()
+    expect(screen.getByText('Transferencia')).toBeInTheDocument()
     expect(screen.getByText('Transferencia realizada')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Préstamo asociado' })).toBeInTheDocument()
     expect(screen.getByText('prestamo-1')).toBeInTheDocument()

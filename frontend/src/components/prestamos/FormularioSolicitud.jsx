@@ -13,6 +13,7 @@ import {
   fechaDevolucionISO,
   desdeInput,
   MOTIVO_MAX,
+  normalizarOrtografiaTerminos,
   sumarDias,
   validarFechaDevolucion,
   validarFechaEntrega,
@@ -313,11 +314,10 @@ export default function FormularioSolicitud({ recurso, terminosInicial = null })
         ) : (
           <>
             <ul className="list-disc space-y-2 pl-5 text-sm text-slate-600 dark:text-slate-300">
-              {terminos.condiciones.map((condicion) => <li key={condicion}>{condicion}</li>)}
+              {terminos.condiciones.map((condicion) => (
+                <li key={condicion}>{normalizarOrtografiaTerminos(condicion)}</li>
+              ))}
             </ul>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Horario de entrega y devolución: {terminos.horario.inicio}–{terminos.horario.fin} (hora de Ecuador).
-            </p>
             <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
               <input
                 type="checkbox"

@@ -12,7 +12,13 @@ const MSG_NO_ENCONTRADA = 'Penalizacion no encontrada'
 
 // comprobante que se envia al cliente (nunca el publicId de cloudinary)
 const datosComprobante = (c) => c?.url
-    ? {url: c.url, subidoEn: c.subidoEn ?? null, referencia: c.referencia ?? '', observaciones: c.observaciones ?? ''}
+    ? {
+        url: c.url,
+        subidoEn: c.subidoEn ?? null,
+        referencia: c.referencia ?? '',
+        metodoPago: c.metodoPago ?? 'deposito',
+        observaciones: c.observaciones ?? ''
+    }
     : null
 
 // prestamo poblado con nombres claros (como en datosPrestamo); si no esta poblado, el id
@@ -64,7 +70,7 @@ const misPenalizaciones = async (req, res) => {
         const filtro = {usuario: req.usuarioHeader._id}
         if(estado) filtro.estado = estado
         const [penalizaciones, resumen] = await Promise.all([
-            Penalizacion.find(filtro).populate('recurso', 'nombre').populate('prestamo', '_id').sort({createdAt: -1}),
+            Penalizacion.find(filtro).populate('recurso', 'nombre precio').populate('prestamo', '_id').sort({createdAt: -1}),
             resumenPenalizaciones(req.usuarioHeader._id)
         ])
         res.status(200).json({
@@ -154,6 +160,7 @@ const enviarComprobante = async (req, res) => {
             publicId: subido.publicId,
             subidoEn: new Date(),
             referencia: texto(req.body.referencia),
+            metodoPago: texto(req.body.metodoPago) || 'deposito',
             observaciones: texto(req.body.observaciones)
         }
         penalizacion.motivoRechazoComprobante = undefined

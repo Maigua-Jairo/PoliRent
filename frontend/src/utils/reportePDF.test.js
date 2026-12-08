@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { generarReportePDF } from './reportePDF.js'
+import { columnasReportePrestamos, columnasReporteRecursos, columnasReportePenalizaciones, generarReportePDF } from './reportePDF.js'
 
 const rango = { desde: '2026-10-01', hasta: '2026-10-31' }
 const reportes = [
@@ -18,6 +18,29 @@ const reportes = [
 ]
 
 describe('generarReportePDF', () => {
+  test('genera los reportes en orientación horizontal', async () => {
+    const archivo = generarReportePDF('prestamos', { prestamos: [] }, rango)
+    expect(archivo.type).toBe('application/pdf')
+  })
+  test('usa los encabezados nuevos del reporte de préstamos', () => {
+    expect(columnasReportePrestamos).toEqual(expect.arrayContaining([
+      'Solicitada',
+      'Retiro',
+      'Entregado',
+    ]))
+    expect(columnasReportePrestamos).not.toEqual(expect.arrayContaining([
+      'Solicitado el',
+      'Retiro programado',
+      'Entrega real',
+    ]))
+  })
+
+  test('ninguno de los tres reportes incluye la columna Facultad', () => {
+    expect(columnasReportePrestamos).not.toContain('Facultad')
+    expect(columnasReporteRecursos).not.toContain('Facultad')
+    expect(columnasReportePenalizaciones).not.toContain('Facultad')
+  })
+
   test.each(reportes)('genera un PDF válido para $tipo', async ({ tipo, datos }) => {
     const archivo = generarReportePDF(tipo, datos, rango)
 

@@ -13,6 +13,7 @@ const ComprobanteSchema = new Schema({
     publicId: String,
     subidoEn: Date,
     referencia: {type: String, trim: true},
+    metodoPago: {type: String, enum: ['deposito', 'transferencia'], default: 'deposito'},
     observaciones: {type: String, trim: true}
 },{_id: false})
 

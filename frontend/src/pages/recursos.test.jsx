@@ -17,8 +17,8 @@ vi.mock('../services/recursoService.js', async (importOriginal) => ({
 }))
 
 const RECURSOS = [
-  { _id: 'a1', nombre: 'Kit Arduino Uno', descripcion: 'Placa y sensores', categoria: 'tecnico', estado: 'disponible', imagen: '' },
-  { _id: 'b2', nombre: 'Balón de fútbol', descripcion: '', categoria: 'recreativo', estado: 'prestado', imagen: '' },
+  { _id: 'a1', nombre: 'Kit Arduino Uno', descripcion: 'Placa y sensores', categoria: 'tecnico', estado: 'disponible', precio: 99.99, imagen: '' },
+  { _id: 'b2', nombre: 'Balón de fútbol', descripcion: '', categoria: 'recreativo', estado: 'prestado', precio: 25, imagen: '' },
 ]
 
 const renderEn = (ruta) =>
@@ -52,6 +52,8 @@ describe('Catálogo público (HU-006/007)', () => {
     const tarjeta = screen.getByRole('link', { name: 'Balón de fútbol' }).closest('article')
     expect(tarjeta).toHaveTextContent('Recreativo')
     expect(tarjeta).toHaveTextContent('Prestado')
+    expect(tarjeta).toHaveTextContent('Precio:')
+    expect(tarjeta).toHaveTextContent('$25,00')
   })
 
   test('filtra por categoría (también desde la URL)', async () => {

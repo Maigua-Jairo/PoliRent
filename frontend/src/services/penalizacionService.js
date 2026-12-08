@@ -24,9 +24,10 @@ export const pagarPenalizacion = async (id) => {
   return data
 }
 
-export const enviarComprobante = async (id, { comprobante, referencia, observaciones }) => {
+export const enviarComprobante = async (id, { comprobante, metodoPago, referencia, observaciones }) => {
   const datos = new FormData()
   datos.append('comprobante', comprobante)
+  if (metodoPago) datos.append('metodoPago', metodoPago)
   if (referencia !== undefined) datos.append('referencia', referencia)
   if (observaciones !== undefined) datos.append('observaciones', observaciones)
   const { data } = await axiosClient.put(`/api/penalizaciones/${id}/comprobante`, datos, {

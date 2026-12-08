@@ -1,5 +1,6 @@
 import {jest} from '@jest/globals'
 import request from 'supertest'
+import {v2 as cloudinary} from 'cloudinary'
 import app from '../src/server.js'
 import Usuario from '../src/models/Usuario.js'
 import Recurso from '../src/models/Recurso.js'
@@ -43,6 +44,9 @@ afterEach(() => {
     process.env.VALIDAR_HORARIO = 'false'
     delete process.env.HORARIO_INICIO
     delete process.env.HORARIO_FIN
+    delete process.env.CLOUDINARY_CLOUD_NAME
+    delete process.env.CLOUDINARY_API_KEY
+    delete process.env.CLOUDINARY_API_SECRET
 })
 
 describe('POST /api/prestamos (solicitud)', () => {
@@ -131,11 +135,27 @@ describe('Entrega y devolucion', () => {
         _id: ID_PRESTAMO, usuario: ESTUDIANTE._id, recurso: ID_RECURSO, estado: 'entregado',
         fechaDevolucion: new Date(Date.now() + DIA), codigoQR: 'a'.repeat(32), ...cambios
     })
-    const devolver = (cuerpo = {}) => request(app).put(`/api/prestamos/${ID_PRESTAMO}/devolver`).set('Authorization', token(ADMIN)).send(cuerpo)
-    const entregar = (cuerpo = {}) => request(app).put(`/api/prestamos/${ID_PRESTAMO}/entregar`).set('Authorization', token(ADMIN)).send(cuerpo)
+    const movimientoMultipart = (ruta, cuerpo = {}, conEvidencia = true) => {
+        let req = request(app).put(ruta).set('Authorization', token(ADMIN))
+            .field('responsable', cuerpo.responsable ?? 'Luis Paz')
+            .field('observaciones', cuerpo.observaciones ?? 'Registro obligatorio del movimiento')
+            .field('condicion', cuerpo.condicion ?? 'bueno')
+        if(conEvidencia) req = req.attach('evidencia', Buffer.from('imagen'), {filename: 'evidencia.png', contentType: 'image/png'})
+        return req
+    }
+    const devolver = (cuerpo = {}, conEvidencia = true) =>
+        movimientoMultipart(`/api/prestamos/${ID_PRESTAMO}/devolver`, cuerpo, conEvidencia)
+    const entregar = (cuerpo = {}, conEvidencia = true) =>
+        movimientoMultipart(`/api/prestamos/${ID_PRESTAMO}/entregar`, cuerpo, conEvidencia)
 
     beforeEach(() => {
         sesion(ADMIN)
+        process.env.CLOUDINARY_CLOUD_NAME = 'nube'
+        process.env.CLOUDINARY_API_KEY = 'clave'
+        process.env.CLOUDINARY_API_SECRET = 'secreto'
+        jest.spyOn(cloudinary.uploader, 'upload_stream').mockImplementation((opciones, cb) => ({
+            end: () => cb(null, {secure_url: 'https://res.cloudinary.com/evidencia.png', public_id: 'polirent/evidencias/evidencia'})
+        }))
         prestamo = nuevoPrestamo()
         recurso = documento({_id: ID_RECURSO, nombre: 'Proyector Epson', estado: 'prestado', precio: 100})
         jest.spyOn(Prestamo, 'findById').mockImplementation(() => consulta(prestamo))
@@ -148,7 +168,7 @@ describe('Entrega y devolucion', () => {
         const res = await devolver()
         expect(res.status).toBe(200)
         expect(res.body).toMatchObject({accion: 'devolucion', recurso: {estado: 'disponible'}, penalizaciones: [], totalPenalizado: 0, advertencias: []})
-        expect(res.body.prestamo.devolucion).toMatchObject({recibidoPor: 'Luis Paz', condicion: 'bueno', evidencia: null})
+        expect(res.body.prestamo.devolucion).toMatchObject({recibidoPor: 'Luis Paz', condicion: 'bueno', evidencia: {url: expect.any(String)}})
         expect(prestamo.codigoQR).toBeUndefined()
         expect(Penalizacion.insertMany).not.toHaveBeenCalled()
     })
@@ -166,13 +186,18 @@ describe('Entrega y devolucion', () => {
     })
 
     test('devolver danado sin evidencia responde 400', async () => {
-        const res = await devolver({condicion: 'danado'})
+        const res = await devolver({condicion: 'danado'}, false)
         expect(res.status).toBe(400)
-        expect(res.body.msg).toBe('Adjunta una foto de evidencia del estado del recurso')
+        expect(res.body.msg).toBe('Adjunta una foto de evidencia del movimiento')
     })
 
     test('devolver incompleto con evidencia sin Cloudinary responde 503', async () => {
+        delete process.env.CLOUDINARY_CLOUD_NAME
+        delete process.env.CLOUDINARY_API_KEY
+        delete process.env.CLOUDINARY_API_SECRET
         const res = await request(app).put(`/api/prestamos/${ID_PRESTAMO}/devolver`).set('Authorization', token(ADMIN))
+            .field('responsable', 'Luis Paz')
+            .field('observaciones', 'Recurso incompleto')
             .field('condicion', 'incompleto')
             .attach('evidencia', Buffer.from('imagen'), {filename: 'foto.png', contentType: 'image/png'})
         expect(res.status).toBe(503)
@@ -243,7 +268,7 @@ describe('Entrega y devolucion', () => {
         const res = await entregar({observaciones: 'Con cable HDMI'})
         expect(res.status).toBe(200)
         expect(res.body).toMatchObject({accion: 'entrega', recurso: {estado: 'prestado'}})
-        expect(res.body.prestamo.entrega).toMatchObject({entregadoPor: 'Luis Paz', observaciones: 'Con cable HDMI', condicion: 'bueno', evidencia: null})
+        expect(res.body.prestamo.entrega).toMatchObject({entregadoPor: 'Luis Paz', observaciones: 'Con cable HDMI', condicion: 'bueno', evidencia: {url: expect.any(String)}})
         expect(res.body.penalizaciones).toBeUndefined()
     })
 

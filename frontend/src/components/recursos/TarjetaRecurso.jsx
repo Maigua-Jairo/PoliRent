@@ -3,6 +3,9 @@ import EtiquetaEstado from './EtiquetaEstado.jsx'
 import ImagenRecurso from './ImagenRecurso.jsx'
 import { buscarCategoria } from '../../utils/recursos.jsx'
 
+const formatearMoneda = (monto) =>
+  new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(Number(monto) || 0)
+
 /* ---------- Tarjeta del catálogo (HU-006/007) ---------- */
 export default function TarjetaRecurso({ recurso, indice = 0 }) {
   const categoria = buscarCategoria(recurso.categoria)
@@ -28,6 +31,11 @@ export default function TarjetaRecurso({ recurso, indice = 0 }) {
         </h3>
         <p className="mt-1.5 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
           {recurso.descripcion || 'Sin descripción.'}
+        </p>
+        <p className="mt-auto pt-4 text-sm font-bold text-epn-900 dark:text-white">
+          {Number(recurso.precio) > 0
+            ? <><span className="mr-1 text-xs font-medium text-slate-500 dark:text-slate-400">Precio:</span>{formatearMoneda(recurso.precio)}</>
+            : 'Sin precio registrado'}
         </p>
       </div>
       <span className="pointer-events-none absolute inset-0 rounded-2xl ring-brand-500 group-has-[:focus-visible]:ring-2" aria-hidden="true" />

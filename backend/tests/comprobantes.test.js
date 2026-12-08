@@ -34,6 +34,8 @@ const nuevaPenalizacion = (campos = {}) => documento({
 
 const enviar = (u = ESTUDIANTE) => request(app).put(`/api/penalizaciones/${ID}/comprobante`).set('Authorization', token(u))
 const conArchivo = (req) => req.attach('comprobante', IMAGEN, {filename: 'pago.png', contentType: 'image/png'})
+    .field('metodoPago', 'deposito')
+    .field('referencia', 'TRX-000001')
 
 beforeEach(() => {
     process.env.CLOUDINARY_CLOUD_NAME = 'nube'
@@ -90,13 +92,14 @@ describe('PUT /api/penalizaciones/:id/comprobante (estudiante)', () => {
     beforeEach(() => sesion(ESTUDIANTE))
 
     test('sube el comprobante, pasa a en_revision y notifica a los administradores', async () => {
-        const res = await conArchivo(enviar()).field('referencia', ' TRX-004512 ').field('observaciones', 'Deposito en Banco Pichincha')
+        const res = await enviar().attach('comprobante', IMAGEN, {filename: 'pago.png', contentType: 'image/png'})
+            .field('metodoPago', 'deposito').field('referencia', ' TRX-004512 ').field('observaciones', 'Deposito en Banco Pichincha')
         expect(res.status).toBe(200)
         expect(res.body.msg).toBe('Comprobante enviado, el administrador lo revisara')
         expect(res.body.penalizacion).toMatchObject({
             estado: 'en_revision',
             motivoRechazoComprobante: '',
-            comprobante: {url: expect.stringContaining('polirent/comprobantes'), referencia: 'TRX-004512', observaciones: 'Deposito en Banco Pichincha', subidoEn: expect.any(String)}
+            comprobante: {url: expect.stringContaining('polirent/comprobantes'), referencia: 'TRX-004512', metodoPago: 'deposito', observaciones: 'Deposito en Banco Pichincha', subidoEn: expect.any(String)}
         })
         expect(JSON.stringify(res.body)).not.toContain('publicId')
         expect(cloudinary.uploader.upload_stream).toHaveBeenCalledWith(expect.objectContaining({folder: 'polirent/comprobantes'}), expect.any(Function))
@@ -146,7 +149,11 @@ describe('PUT /api/penalizaciones/:id/comprobante (estudiante)', () => {
         ['referencia', 'x'.repeat(51), 'La referencia debe tener entre 3 y 50 caracteres'],
         ['observaciones', 'x'.repeat(201), 'Las observaciones deben ser texto de maximo 200 caracteres']
     ])('valida %s (400)', async (campo, valor, msg) => {
-        const res = await conArchivo(enviar()).field(campo, valor)
+        const req = enviar().attach('comprobante', IMAGEN, {filename: 'pago.png', contentType: 'image/png'})
+            .field('metodoPago', 'deposito')
+        if(campo === 'referencia') req.field('referencia', valor)
+        else req.field('referencia', 'TRX-000001').field(campo, valor)
+        const res = await req
         expect(res.status).toBe(400)
         expect(res.body.msg).toBe(msg)
     })
@@ -154,6 +161,14 @@ describe('PUT /api/penalizaciones/:id/comprobante (estudiante)', () => {
     test('un campo repetido (arreglo) responde 400', async () => {
         const res = await conArchivo(enviar()).field('referencia', 'TRX-1').field('referencia', 'TRX-2')
         expect(res.status).toBe(400)
+    })
+
+    test('rechaza un metodo de pago invalido', async () => {
+        const res = await enviar().attach('comprobante', IMAGEN, {filename: 'pago.png', contentType: 'image/png'})
+            .field('metodoPago', 'efectivo')
+            .field('referencia', 'TRX-123')
+        expect(res.status).toBe(400)
+        expect(res.body.msg).toBe('Selecciona un metodo de pago valido')
     })
 
     test('un id invalido responde 400', async () => {
@@ -305,7 +320,7 @@ describe('La penalizacion en revision sigue siendo deuda', () => {
         expect(res.status).toBe(200)
         expect(res.body).toMatchObject({totalAdeudado: 27.5, totalEnRevision: 7.5})
         expect(res.body.penalizaciones[0].motivoRechazoComprobante).toBe('La foto no se lee')
-        expect(res.body.penalizaciones[1].comprobante).toEqual({url: 'https://res.cloudinary.com/c.png', subidoEn: expect.any(String), referencia: '', observaciones: ''})
+        expect(res.body.penalizaciones[1].comprobante).toEqual({url: 'https://res.cloudinary.com/c.png', subidoEn: expect.any(String), referencia: '', metodoPago: 'deposito', observaciones: ''})
         expect(JSON.stringify(res.body)).not.toContain('secreto/')
     })
 

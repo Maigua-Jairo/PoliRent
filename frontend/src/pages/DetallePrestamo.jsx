@@ -32,6 +32,8 @@ const ETIQUETAS_CONDICION = {
 }
 
 const etiquetaCondicion = (condicion) => ETIQUETAS_CONDICION[condicion] ?? 'Pendiente de registro'
+const formatearMoneda = (monto) =>
+  new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(Number(monto) || 0)
 
 function Fila({ etiqueta, children }) {
   return (
@@ -146,6 +148,9 @@ export default function DetallePrestamo() {
           </h3>
           <dl className="mt-2">
             <Fila etiqueta="Fecha de solicitud">{formatearFecha(prestamo.createdAt)}</Fila>
+            <Fila etiqueta="Precio de reposición">
+              {Number(recurso.precio) > 0 ? formatearMoneda(recurso.precio) : 'Sin precio registrado'}
+            </Fila>
             {(prestamo.fechaEntregaReal || prestamo.fechaEntrega) && (
               <Fila etiqueta="Fecha de préstamo">{formatearFecha(prestamo.fechaEntregaReal ?? prestamo.fechaEntrega)}</Fila>
             )}

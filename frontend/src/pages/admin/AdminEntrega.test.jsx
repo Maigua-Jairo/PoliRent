@@ -118,13 +118,13 @@ describe('Entrega y devolución', () => {
     expect(screen.queryByRole('option', { name: 'En revisión' })).not.toBeInTheDocument()
   })
 
-  test('registra una entrega aprobada y adjunta la foto de evidencia opcional', async () => {
+  test('registra una entrega aprobada con todos los datos obligatorios', async () => {
     const user = userEvent.setup()
     renderAdminEntrega()
     await screen.findByRole('table')
 
     await user.click(await screen.findByRole('button', { name: 'Registrar entrega de Libro de cálculo' }))
-    await user.selectOptions(screen.getByLabelText('Condición del recurso al entregarlo'), 'incompleto')
+    await user.selectOptions(screen.getByLabelText(/Condición del recurso al entregarlo/), 'incompleto')
     const evidencia = new File(['foto'], 'evidencia.png', { type: 'image/png' })
     await user.upload(screen.getByLabelText(/Foto de evidencia/), evidencia)
     await user.type(screen.getByLabelText(/Responsable/), 'María López')
@@ -156,16 +156,16 @@ describe('Entrega y devolución', () => {
     await screen.findByRole('table')
     await user.click(screen.getByRole('tab', { name: /Devoluciones/ }))
     await user.click(await screen.findByRole('button', { name: 'Registrar devolución de Multímetro' }))
-    await user.selectOptions(screen.getByLabelText('Condición del recurso'), 'danado')
+    await user.selectOptions(screen.getByLabelText(/Condición del recurso/), 'danado')
+    await user.type(screen.getByLabelText(/Responsable/), 'María López')
+    await user.type(screen.getByLabelText(/Observaciones/), 'Carcasa agrietada')
     await user.click(screen.getByRole('button', { name: 'Registrar devolución' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Adjunta una foto de evidencia para devolver un recurso dañado o incompleto.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Adjunta una foto de evidencia de la devolución.')
     expect(prestamoService.registrarDevolucion).not.toHaveBeenCalled()
 
     const evidencia = new File(['foto'], 'danio.jpg', { type: 'image/jpeg' })
     await user.upload(screen.getByLabelText(/Foto de evidencia/), evidencia)
-    await user.type(screen.getByLabelText(/Responsable/), 'María López')
-    await user.type(screen.getByLabelText(/Observaciones/), 'Carcasa agrietada')
     await user.click(screen.getByRole('button', { name: 'Registrar devolución' }))
 
     expect(prestamoService.registrarDevolucion).toHaveBeenCalledWith('p-tecnico', {
@@ -183,19 +183,30 @@ describe('Entrega y devolución', () => {
     expect(resultado).toHaveTextContent('Se requiere revisar el recurso antes de volver a prestarlo')
   })
 
-  test('permite devolver en buen estado sin foto de evidencia', async () => {
+  test('exige los datos completos al devolver en buen estado', async () => {
     const user = userEvent.setup()
     renderAdminEntrega()
     await screen.findByRole('table')
     await user.click(screen.getByRole('tab', { name: /Devoluciones/ }))
     await user.click(await screen.findByRole('button', { name: 'Registrar devolución de Multímetro' }))
     await user.click(screen.getByRole('button', { name: 'Registrar devolución' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('El responsable es obligatorio.')
+    expect(prestamoService.registrarDevolucion).not.toHaveBeenCalled()
 
+    await user.type(screen.getByLabelText(/Responsable/), 'María López')
+    await user.type(screen.getByLabelText(/Observaciones/), 'Recurso recibido completo')
+    await user.click(screen.getByRole('button', { name: 'Registrar devolución' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Adjunta una foto de evidencia de la devolución.')
+    expect(prestamoService.registrarDevolucion).not.toHaveBeenCalled()
+
+    const evidencia = new File(['foto'], 'devolucion.png', { type: 'image/png' })
+    await user.upload(screen.getByLabelText(/Foto de evidencia/), evidencia)
+    await user.click(screen.getByRole('button', { name: 'Registrar devolución' }))
     expect(prestamoService.registrarDevolucion).toHaveBeenCalledWith('p-tecnico', {
-      responsable: '',
-      observaciones: '',
+      responsable: 'María López',
+      observaciones: 'Recurso recibido completo',
       condicion: 'bueno',
-      evidencia: null,
+      evidencia,
     })
     expect(await screen.findByRole('status')).toHaveTextContent('Devolución registrada correctamente')
   })

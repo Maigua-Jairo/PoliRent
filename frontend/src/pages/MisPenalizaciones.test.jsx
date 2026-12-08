@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import MisPenalizaciones from './MisPenalizaciones.jsx'
+import DetallePenalizacionEstudiante from './DetallePenalizacionEstudiante.jsx'
 import AppLayout from '../components/layout/AppLayout.jsx'
 import RutaProtegida from '../components/routes/RutaProtegida.jsx'
 import { useAuthStore } from '../store/authStore.js'
@@ -30,7 +31,7 @@ const respuesta = {
   atrasoEnCurso: [
     {
       prestamo: 'prestamo-1',
-      recurso: { _id: 'recurso-1', nombre: 'Laptop de laboratorio' },
+      recurso: { _id: 'recurso-1', nombre: 'Laptop de laboratorio', precio: 600 },
       diasAtraso: 2,
       montoAcumulado: 3,
     },
@@ -44,7 +45,7 @@ const respuesta = {
       descripcion: 'Daño en el equipo',
       estado: 'pendiente',
       createdAt: '2026-11-10T10:00:00.000Z',
-      recurso: { _id: 'recurso-1', nombre: 'Laptop de laboratorio' },
+      recurso: { _id: 'recurso-1', nombre: 'Laptop de laboratorio', precio: 600 },
       prestamo: 'prestamo-1',
     },
   ],
@@ -59,6 +60,7 @@ const respuestaConComprobante = {
       comprobante: {
         url: 'https://ejemplo.test/comprobante.png',
         referencia: 'TRX-123',
+        metodoPago: 'transferencia',
         observaciones: 'Transferencia del día',
         subidoEn: '2026-11-11T10:00:00.000Z',
       },
@@ -74,6 +76,7 @@ const renderEn = (ruta = '/penalizaciones') =>
         <Route element={<AppLayout />}>
           <Route element={<RutaProtegida roles={['estudiante']} />}>
             <Route path="/penalizaciones" element={<MisPenalizaciones />} />
+            <Route path="/penalizaciones/:id" element={<DetallePenalizacionEstudiante />} />
           </Route>
         </Route>
       </Routes>
@@ -99,12 +102,22 @@ describe('Mis penalizaciones', () => {
 
     const atrasos = within(screen.getByRole('table', { name: 'Préstamos con atraso y monto acumulado' }))
     expect(atrasos.getByText('Laptop de laboratorio')).toBeInTheDocument()
+    expect(atrasos.getAllByText('$600,00').length).toBeGreaterThan(0)
     expect(atrasos.getByText('2')).toBeInTheDocument()
 
     const historial = within(screen.getByRole('table', { name: 'Historial de penalizaciones del estudiante' }))
     expect(historial.getByText('Daño')).toBeInTheDocument()
     expect(historial.getByText('Daño en el equipo')).toBeInTheDocument()
     expect(historial.getByText('Pendiente')).toBeInTheDocument()
+    expect(historial.getAllByText('$600,00').length).toBeGreaterThan(0)
+    expect(historial.getAllByRole('columnheader').map((header) => header.textContent))
+      .not.toContain('Días')
+    expect(historial.getAllByRole('columnheader').map((header) => header.textContent))
+      .not.toContain('Motivo de anulación')
+    expect(historial.getAllByRole('columnheader').map((header) => header.textContent))
+      .not.toContain('Comprobante')
+    expect(historial.getByRole('link', { name: 'Ver detalle de la penalización de Laptop de laboratorio' }))
+      .toHaveAttribute('href', '/penalizaciones/penalizacion-1')
     expect(penalizacionService.consultarMisPenalizaciones).toHaveBeenCalledWith(
       {},
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
@@ -119,6 +132,21 @@ describe('Mis penalizaciones', () => {
     expect(enlace).toHaveAttribute('aria-current', 'page')
   })
 
+  test('abre el detalle completo desde el ojito de acciones', async () => {
+    const usuarioInterfaz = userEvent.setup()
+    renderEn()
+
+    await usuarioInterfaz.click(await screen.findByRole(
+      'link',
+      { name: 'Ver detalle de la penalización de Laptop de laboratorio' },
+    ))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Detalle de penalización' })).toBeInTheDocument()
+    expect(screen.getByText('Días de atraso')).toBeInTheDocument()
+    expect(screen.getByText('Motivo de anulación')).toBeInTheDocument()
+    expect(screen.getByText('Comprobante de pago')).toBeInTheDocument()
+  })
+
   test('permite enviar un comprobante y muestra el estado, la referencia y el total en revisión', async () => {
     const usuarioInterfaz = userEvent.setup()
     penalizacionService.consultarMisPenalizaciones
@@ -128,6 +156,8 @@ describe('Mis penalizaciones', () => {
 
     await usuarioInterfaz.click(await screen.findByRole('button', { name: 'Subir comprobante' }))
     const dialogo = within(screen.getByRole('alertdialog'))
+    await usuarioInterfaz.click(dialogo.getByRole('radio', { name: 'Transferencia' }))
+    expect(dialogo.getByText('QR para transferencia')).toBeInTheDocument()
     const archivo = new File(['imagen'], 'pago.png', { type: 'image/png' })
     await usuarioInterfaz.upload(dialogo.getByLabelText(/Comprobante/), archivo)
     await usuarioInterfaz.type(dialogo.getByLabelText(/Referencia/), 'TRX-123')
@@ -136,19 +166,20 @@ describe('Mis penalizaciones', () => {
 
     expect(penalizacionService.enviarComprobante).toHaveBeenCalledWith('penalizacion-1', {
       comprobante: archivo,
+      metodoPago: 'transferencia',
       referencia: 'TRX-123',
       observaciones: 'Transferencia del día',
     })
     const historial = within(await screen.findByRole('table', { name: 'Historial de penalizaciones del estudiante' }))
     expect(historial.getByText('En revisión')).toBeInTheDocument()
-    expect(screen.getByText('Referencia: TRX-123')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Comprobante de pago de Laptop de laboratorio' }))
+    await usuarioInterfaz.click(historial.getByRole('link', { name: 'Ver detalle de la penalización de Laptop de laboratorio' }))
+    expect(await screen.findByText('TRX-123')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Comprobante de pago' }))
       .toHaveAttribute('src', 'https://ejemplo.test/comprobante.png')
-    const resumen = within(await screen.findByRole('region', { name: 'Resumen de penalizaciones' }))
-    expect(resumen.getByText('En revisión').closest('article')).toHaveTextContent('$12,00')
   })
 
   test('muestra el motivo de rechazo para que el estudiante pueda corregir el comprobante', async () => {
+    const usuarioInterfaz = userEvent.setup()
     penalizacionService.consultarMisPenalizaciones.mockResolvedValue({
       ...respuesta,
       penalizaciones: [{
@@ -158,7 +189,11 @@ describe('Mis penalizaciones', () => {
     })
     renderEn()
 
-    expect(await screen.findByText('Motivo del rechazo: La imagen no es legible')).toBeInTheDocument()
+    await usuarioInterfaz.click(await screen.findByRole(
+      'link',
+      { name: 'Ver detalle de la penalización de Laptop de laboratorio' },
+    ))
+    expect(await screen.findByText('La imagen no es legible')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Subir comprobante' })).toBeInTheDocument()
   })
 

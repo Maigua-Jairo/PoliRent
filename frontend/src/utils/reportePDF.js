@@ -43,27 +43,13 @@ const ESQUEMAS = {
     columnas: [
       ['N.º', (_fila, indice) => String(indice + 1)],
       ['Estudiante', (fila) => fila.estudiante],
-      ['Cédula', (fila) => fila.cedula],
-      ['Correo', (fila) => fila.correo],
-      ['Facultad', (fila) => fila.facultad],
       ['Recurso', (fila) => fila.recurso],
-      ['Categoría', (fila) => categoria(fila.categoria)],
       ['Estado', (fila) => estadoPrestamo(fila.estado)],
-      ['Motivo', (fila) => fila.motivoPrestamo],
-      ['Solicitado el', (fila) => fecha(fila.solicitadoEl)],
       ['Cantidad', (fila) => numero(fila.cantidad)],
-      ['Retiro programado', (fila) => fecha(fila.fechaRetiroProgramada)],
-      ['Entrega real', (fila) => fecha(fila.fechaEntregaReal)],
+      ['Solicitada', (fila) => fecha(fila.solicitadoEl)],
+      ['Retiro', (fila) => fecha(fila.fechaRetiroProgramada)],
+      ['Entregado', (fila) => fecha(fila.fechaEntregaReal)],
       ['Devolución prevista', (fila) => fecha(fila.fechaDevolucionProgramada)],
-      ['Devolución real', (fila) => fecha(fila.fechaDevolucionReal)],
-      ['Docente', (fila) => fila.docente],
-      ['Correo docente', (fila) => fila.correoDocente],
-      ['Teléfono docente', (fila) => fila.telefonoDocente],
-      ['Entregado por', (fila) => fila.entregadoPor],
-      ['Recibido por', (fila) => fila.recibidoPor],
-      ['Condición', (fila) => fila.condicion],
-      ['Evidencia entrega', (fila) => fila.evidenciaEntrega],
-      ['Evidencia devolución', (fila) => fila.evidenciaDevolucion],
       ['Penalización total', (fila) => moneda(fila.penalizacionTotal)],
     ],
     filas: (datos) => datos.prestamos ?? [],
@@ -77,7 +63,7 @@ const ESQUEMAS = {
       ['Solicitudes', (fila) => numero(fila.solicitudes)],
       ['Veces prestado', (fila) => numero(fila.vecesPrestado)],
       ['Última entrega', (fila) => fecha(fila.ultimaEntrega)],
-      ['Devoluciones con incidente', (fila) => numero(fila.incidentes)],
+      ['Incidentes', (fila) => numero(fila.incidentes)],
       ['Penalizado', (fila) => moneda(fila.penalizado)],
     ],
     filas: (datos) => datos.recursos ?? [],
@@ -95,14 +81,14 @@ const ESQUEMAS = {
       ['Estado', (fila) => ESTADOS_PENALIZACION[fila.estado] ?? fila.estado],
       ['Registrada el', (fila) => fecha(fila.fechaRegistro ?? fila.registradaEl)],
       ['Pagada el', (fila) => fecha(fila.fechaPago)],
-      ['Motivo de anulación', (fila) => fila.motivoAnulacion],
-      ['Comprobante (URL)', (fila) => fila.comprobante],
-      ['Referencia', (fila) => fila.referencia],
-      ['Revisada el', (fila) => fecha(fila.fechaRevision)],
     ],
     filas: (datos) => datos.penalizaciones ?? [],
   },
 }
+
+export const columnasReportePrestamos = ESQUEMAS.prestamos.columnas.map(([etiqueta]) => etiqueta)
+export const columnasReporteRecursos = ESQUEMAS.recursos.columnas.map(([etiqueta]) => etiqueta)
+export const columnasReportePenalizaciones = ESQUEMAS.penalizaciones.columnas.map(([etiqueta]) => etiqueta)
 
 export const generarReportePDF = (tipo, datos, rango) => {
   const esquema = ESQUEMAS[tipo]
@@ -115,29 +101,112 @@ export const generarReportePDF = (tipo, datos, rango) => {
     ? filas.map((fila, indice) => esquema.columnas.map(([, obtenerValor]) => String(obtenerValor(fila, indice) ?? '')))
     : [esquema.columnas.map((_, indice) => indice === 0 ? 'Sin registros en el período.' : '')]
   const rangoTexto = `Período: ${rango.desde} al ${rango.hasta}`
+  const fechaGeneracion = new Intl.DateTimeFormat('es-EC', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'America/Guayaquil',
+  }).format(new Date())
+
+  const resumen = (() => {
+    if (tipo === 'prestamos') {
+      return [
+        ['Registros', String(filas.length)],
+        ['Unidades', String(filas.reduce((total, fila) => total + (Number(fila.cantidad) || 0), 0))],
+        ['Penalización', moneda(filas.reduce((total, fila) => total + (Number(fila.penalizacionTotal) || 0), 0))],
+      ]
+    }
+    if (tipo === 'recursos') {
+      return [
+        ['Recursos', String(filas.length)],
+        ['Solicitudes', String(filas.reduce((total, fila) => total + (Number(fila.solicitudes) || 0), 0))],
+        ['Veces prestado', String(filas.reduce((total, fila) => total + (Number(fila.vecesPrestado) || 0), 0))],
+      ]
+    }
+    return [
+      ['Registros', String(filas.length)],
+      ['Monto total', moneda(filas.reduce((total, fila) => total + (Number(fila.monto) || 0), 0))],
+      ['No anuladas', String(filas.filter((fila) => fila.estado !== 'anulada').length)],
+    ]
+  })()
 
   doc.setProperties({ title: titulo, subject: rangoTexto, creator: 'PoliRent' })
+  doc.setFillColor(19, 53, 92)
+  doc.rect(0, 0, 297, 34, 'F')
+  doc.setTextColor(255, 255, 255)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(20)
+  doc.text('POLIRENT', 14, 16)
+  doc.setFontSize(9)
+  doc.setFont('helvetica', 'normal')
+  doc.text('Escuela Politécnica Nacional', 14, 23)
+  doc.text('Sistema de préstamo de recursos', 14, 28)
+
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(16)
+  doc.text(titulo.toUpperCase(), 283, 16, { align: 'right' })
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8)
+  doc.text(`Generado: ${fechaGeneracion}`, 283, 23, { align: 'right' })
+  doc.text(rangoTexto, 283, 28, { align: 'right' })
+
+  doc.setTextColor(19, 53, 92)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(9)
+  doc.text('INFORMACIÓN DEL REPORTE', 14, 43)
+  doc.setDrawColor(210, 220, 232)
+  doc.line(14, 46, 283, 46)
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8)
+  doc.setTextColor(71, 85, 105)
+  doc.text(`Tipo de reporte: ${TITULOS[tipo]}`, 14, 52)
+  doc.text(`Período: ${rango.desde} al ${rango.hasta}`, 14, 57)
+  doc.text(`Registros encontrados: ${filas.length}`, 14, 62)
+
+  const inicioResumen = 68
+  doc.setFillColor(236, 246, 255)
+  doc.roundedRect(205, inicioResumen - 5, 78, 27, 2, 2, 'F')
+  doc.setTextColor(19, 53, 92)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(9)
+  doc.text('RESUMEN', 211, inicioResumen + 1)
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8)
+  resumen.forEach(([etiqueta, valor], indice) => {
+    const y = inicioResumen + 7 + indice * 5
+    doc.setTextColor(71, 85, 105)
+    doc.text(etiqueta, 211, y)
+    doc.setTextColor(15, 23, 42)
+    doc.setFont('helvetica', 'bold')
+    doc.text(valor, 277, y, { align: 'right' })
+    doc.setFont('helvetica', 'normal')
+  })
+
   autoTable(doc, {
     head: [esquema.columnas.map(([etiqueta]) => etiqueta)],
     body: cuerpo,
-    startY: 27,
-    margin: { top: 27, right: 9, bottom: 12, left: 9 },
+    startY: 98,
+    margin: { top: 18, right: 14, bottom: 28, left: 14 },
     theme: 'grid',
-    styles: { fontSize: 6, cellPadding: 1.4, overflow: 'linebreak' },
-    headStyles: { fillColor: [19, 53, 92], textColor: 255, fontStyle: 'bold' },
-    alternateRowStyles: { fillColor: [243, 247, 251] },
-    horizontalPageBreak: true,
-    horizontalPageBreakRepeat: [0],
+    tableWidth: 'wrap',
+    styles: { fontSize: 6.5, cellPadding: 1.8, overflow: 'linebreak', valign: 'middle' },
+    headStyles: { fillColor: [236, 246, 255], textColor: [19, 53, 92], fontStyle: 'bold', lineColor: [210, 220, 232] },
+    bodyStyles: { textColor: [51, 65, 85], lineColor: [226, 232, 240] },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
     didDrawPage: ({ pageNumber }) => {
       const ancho = doc.internal.pageSize.getWidth()
       const alto = doc.internal.pageSize.getHeight()
-      doc.setFontSize(13)
+      doc.setDrawColor(210, 220, 232)
+      doc.line(14, alto - 24, ancho - 14, alto - 24)
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(7)
       doc.setTextColor(19, 53, 92)
-      doc.text(titulo, 9, 12)
-      doc.setFontSize(8)
-      doc.setTextColor(90)
-      doc.text(rangoTexto, 9, 19)
-      doc.text(`Página ${pageNumber}`, ancho - 9, alto - 5, { align: 'right' })
+      doc.text('Términos y condiciones', 14, alto - 18)
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(7)
+      doc.setTextColor(100, 116, 139)
+      doc.text('Documento generado por PoliRent para fines administrativos.', 14, alto - 13)
+      doc.text('Gracias por utilizar PoliRent.', ancho - 14, alto - 18, { align: 'right' })
+      doc.text(`Página ${pageNumber}`, ancho - 14, alto - 13, { align: 'right' })
     },
   })
 

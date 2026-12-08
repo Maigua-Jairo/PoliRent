@@ -29,7 +29,11 @@ const atrasosEnCurso = async (usuarioId, ahora = new Date()) => {
         })
         return {
             prestamo: p._id,
-            recurso: {_id: p.recurso?._id ?? null, nombre: p.recurso?.nombre ?? 'Recurso eliminado'},
+            recurso: {
+                _id: p.recurso?._id ?? null,
+                nombre: p.recurso?.nombre ?? 'Recurso eliminado',
+                precio: p.recurso?.precio ?? 0
+            },
             cantidad: cantidadDe(p),
             diasAtraso: dias,
             horasAtraso: tipoCalculo === 'hora' ? horas : null,

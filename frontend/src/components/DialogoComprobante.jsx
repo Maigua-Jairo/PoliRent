@@ -9,6 +9,7 @@ const TAMANO_MAXIMO = 2 * 1024 * 1024
 
 export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) {
   const [archivo, setArchivo] = useState(null)
+  const [metodoPago, setMetodoPago] = useState('deposito')
   const [referencia, setReferencia] = useState('')
   const [observaciones, setObservaciones] = useState('')
   const [error, setError] = useState('')
@@ -17,6 +18,7 @@ export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) 
 
   const cerrar = useCallback(() => {
     setArchivo(null)
+    setMetodoPago('deposito')
     setReferencia('')
     setObservaciones('')
     setError('')
@@ -39,7 +41,7 @@ export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) 
       return
     }
     const referenciaNormalizada = referencia.trim()
-    if (referenciaNormalizada && (referenciaNormalizada.length < 3 || referenciaNormalizada.length > 50)) {
+    if (referenciaNormalizada.length < 3 || referenciaNormalizada.length > 50) {
       setError('La referencia debe tener entre 3 y 50 caracteres')
       return
     }
@@ -48,6 +50,7 @@ export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) 
     try {
       const respuesta = await enviarComprobante(penalizacion._id, {
         comprobante: archivo,
+        metodoPago,
         referencia: referenciaNormalizada,
         observaciones: observaciones.trim(),
       })
@@ -77,6 +80,62 @@ export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) 
       </p>
       {error && <Alerta className="mt-3">{error}</Alerta>}
       <div className="mt-4 space-y-4">
+        <fieldset className="space-y-3">
+          <legend className="mb-2 font-semibold text-epn-900 dark:text-slate-200">
+            Método de pago <span className="text-red-600">*</span>
+          </legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {[
+              { valor: 'deposito', etiqueta: 'Depósito' },
+              { valor: 'transferencia', etiqueta: 'Transferencia' },
+            ].map((opcion) => (
+              <label
+                key={opcion.valor}
+                className={`cursor-pointer rounded-xl border p-3 text-sm font-semibold transition ${
+                  metodoPago === opcion.valor
+                    ? 'border-brand-500 bg-brand-50 text-brand-700 ring-2 ring-brand-500/15 dark:border-brand-400 dark:bg-brand-500/10 dark:text-brand-300'
+                    : 'border-slate-200 text-slate-700 hover:border-brand-300 dark:border-slate-700 dark:text-slate-200'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="metodo-pago"
+                  value={opcion.valor}
+                  checked={metodoPago === opcion.valor}
+                  onChange={() => setMetodoPago(opcion.valor)}
+                  className="mr-2 accent-brand-600"
+                />
+                {opcion.etiqueta}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        {metodoPago === 'deposito' ? (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-slate-700 dark:bg-slate-800/60">
+            <p className="font-bold text-epn-900 dark:text-white">Datos para depósito</p>
+            <dl className="mt-2 grid gap-1 text-slate-600 dark:text-slate-300 sm:grid-cols-2">
+              <dt className="font-semibold">Banco</dt>
+              <dd>Banco Pichincha</dd>
+              <dt className="font-semibold">Tipo de cuenta</dt>
+              <dd>Ahorros</dd>
+              <dt className="font-semibold">Número de cuenta</dt>
+              <dd>2201234567</dd>
+              <dt className="font-semibold">Titular</dt>
+              <dd>PoliRent EPN</dd>
+            </dl>
+          </div>
+        ) : (
+          <div className="grid min-h-36 place-items-center rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center dark:border-slate-700 dark:bg-slate-800/60">
+            <div>
+              <p className="font-bold text-epn-900 dark:text-white">QR para transferencia</p>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                El código QR estará disponible próximamente.
+              </p>
+            </div>
+          </div>
+        )}
+
         <div>
           <label htmlFor="comprobante-pago" className="mb-1.5 block font-semibold text-epn-900 dark:text-slate-200">
             Comprobante <span className="text-red-600">*</span>
@@ -98,7 +157,8 @@ export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) 
         </div>
         <div>
           <label htmlFor="referencia-comprobante" className="mb-1.5 block font-semibold text-epn-900 dark:text-slate-200">
-            Referencia <span className="font-normal text-slate-400">(opcional, 3–50 caracteres)</span>
+            Referencia <span className="text-red-600">*</span>
+            <span className="ml-1 font-normal text-slate-400">(3–50 caracteres)</span>
           </label>
           <input
             id="referencia-comprobante"

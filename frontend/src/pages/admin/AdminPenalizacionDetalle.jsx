@@ -204,6 +204,12 @@ export default function AdminPenalizacionDetalle() {
                 </a>
                 <dl className="grid content-start gap-4 sm:grid-cols-2">
                   <DatoDetalle etiqueta="Referencia" valor={penalizacion.comprobante.referencia || 'No indicada'} />
+                  <DatoDetalle
+                    etiqueta="Método de pago"
+                    valor={penalizacion.comprobante.metodoPago === 'transferencia'
+                      ? 'Transferencia'
+                      : 'Depósito'}
+                  />
                   <DatoDetalle etiqueta="Enviado el" valor={formatearFechaHora(penalizacion.comprobante.subidoEn)} />
                   <div className="sm:col-span-2">
                     <DatoDetalle etiqueta="Observaciones" valor={penalizacion.comprobante.observaciones || 'Sin observaciones'} />

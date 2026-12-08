@@ -48,14 +48,14 @@ const r503Cloudinary = error('Se envio una evidencia y Cloudinary no esta config
 const camposMovimiento = (conCondicion, conCodigo = false) => {
     const propiedades = {
         ...(conCodigo ? {codigo: {type: 'string', pattern: '^[0-9a-fA-F]{32}$', description: 'Texto de 32 caracteres leido del QR', example: '9f86d081884c7d659a2feaa0c55ad015'}} : {}),
-        responsable: {type: 'string', minLength: 3, maxLength: 100, description: 'Nombre de la persona de la asociacion que atiende. En la entrega: quien entrega el recurso al estudiante. En la devolucion: quien RECIBE el recurso de vuelta (no el estudiante que lo trae). Por defecto, nombres y apellidos del administrador autenticado. Se responde como `entrega.entregadoPor` o `devolucion.recibidoPor`', example: 'Maria Lopez'},
-        observaciones: {type: 'string', maxLength: 300, description: 'Notas sobre el estado del recurso o lo que se entrega con el (opcional, maximo 300 caracteres)', example: 'Se entrega con cable HDMI y control remoto'},
-        ...(conCondicion ? {condicion: {type: 'string', enum: CONDICIONES, default: 'bueno', description: 'Condicion al entregar o recibir el recurso. En devoluciones, `danado` e `incompleto` exigen la foto de evidencia'}} : {})
+        responsable: {type: 'string', minLength: 3, maxLength: 100, description: 'Nombre obligatorio de la persona de la asociacion que atiende. En la entrega: quien entrega el recurso al estudiante. En la devolucion: quien RECIBE el recurso de vuelta.', example: 'Maria Lopez'},
+        observaciones: {type: 'string', minLength: 1, maxLength: 300, description: 'Notas obligatorias sobre el estado del recurso o lo que se entrega', example: 'Se entrega con cable HDMI y control remoto'},
+        ...(conCondicion ? {condicion: {type: 'string', enum: CONDICIONES, default: 'bueno', description: 'Condicion al entregar o recibir el recurso'}} : {})
     }
-    const requeridos = conCodigo ? ['codigo'] : []
-    return {required: conCodigo, content: {
+    const requeridos = conCodigo ? ['codigo', 'responsable', 'observaciones'] : ['responsable', 'observaciones']
+    return {required: requeridos.length > 0, content: {
         'application/json': {schema: {type: 'object', required: requeridos, properties: propiedades}},
-        'multipart/form-data': {schema: {type: 'object', required: requeridos, properties: {
+        'multipart/form-data': {schema: {type: 'object', required: [...requeridos, 'evidencia'], properties: {
             ...propiedades,
             evidencia: {type: 'string', format: 'binary', description: 'Foto de evidencia (JPG, PNG o WEBP, maximo 2 MB)'}
         }}}
@@ -76,7 +76,7 @@ const respuestaMovimiento = {type: 'object', properties: {
 
 const reglasMovimiento = [
     '- Solo de **lunes a viernes** entre las **07:00 y las 18:00 (hora de Ecuador)** (`HORARIO_INICIO`, `HORARIO_FIN`; `VALIDAR_HORARIO=false` y `VALIDAR_FINES_DE_SEMANA=false` lo desactivan). En sabado o domingo: 400 `No se atiende los fines de semana`. Declarar una perdida (`condicion: perdido`) no valida el horario ni el dia.',
-    '- Se guarda quien entrega o recibe (`responsable`, por defecto el administrador), la condicion, `observaciones` y la foto opcional `evidencia` (obligatoria al devolver `danado` o `incompleto`). La condicion de entrega por defecto es `bueno`.',
+    '- Se guarda quien entrega o recibe (`responsable`, obligatorio), la condicion (entrega por defecto `bueno`), `observaciones` obligatorias y la foto obligatoria `evidencia`.',
     '- **Entrega** (el acto fisico del administrador): solo desde `aprobado` (no dos veces); pasa a `entregado` y el recurso a `prestado` (aprobar no cambia el estado del recurso). Un recurso en `mantenimiento` o sin unidades libres no se entrega. No se entrega antes de la hora de retiro programada (`fechaRetiroProgramada`, o `fechaEntregaProgramada` en solicitudes antiguas) menos `ENTREGA_TOLERANCIA_MIN` (30 min por defecto): 400 `Esta solicitud esta programada para retirarse el dd/MM/yyyy HH:mm, no se puede entregar antes`. Las solicitudes sin retiro programado no se validan.',
     '- **Devolucion**: `entregado` pasa a `devuelto` y el codigo QR se elimina. `devolucion.recibidoPor` es quien recibe el recurso. Con condicion `bueno` el recurso vuelve a `disponible` (o sigue `prestado` si quedan otras unidades entregadas; un recurso en `mantenimiento` se queda asi); cualquier otra condicion lo deja en `mantenimiento`.',
     '  Se crean las penalizaciones segun el precio POR UNIDAD x la `cantidad` del prestamo (valores por defecto, ver GET /api/terminos): atraso 5 % por dia o fraccion; si el retiro y la devolucion estaban programados el mismo dia, 2 % por hora o fraccion (`PENALIZACION_ATRASO_HORA`) hasta 5 % mientras el atraso sea menor a 24 h; dano/incompleto 20 %, perdida 100 % (sin sumar atraso), con un tope del 100 % de precio x cantidad por prestamo. El estudiante recibe `Devolucion registrada de <recurso>` con el monto y tipo de la penalizacion (tambien por correo).'
@@ -204,6 +204,7 @@ export default {
                         url: {type: 'string', example: 'https://res.cloudinary.com/.../comprobante.jpg'},
                         subidoEn: {type: 'string', format: 'date-time'},
                         referencia: {type: 'string', maxLength: 50, example: 'TRX-004512'},
+                        metodoPago: {type: 'string', enum: ['deposito', 'transferencia'], example: 'deposito'},
                         observaciones: {type: 'string', maxLength: 200, example: 'Deposito en Banco Pichincha'}
                     }},
                     motivoRechazoComprobante: {type: 'string', description: 'Motivo del ultimo comprobante rechazado (vacio si no hay)', example: 'La foto no se lee'},
@@ -982,10 +983,11 @@ export default {
                 ].join('\n'),
                 parameters: [idRuta('IdPenalizacion')],
                 requestBody: {required: true, content: {'multipart/form-data': {schema: {
-                    type: 'object', required: ['comprobante'],
+                    type: 'object', required: ['comprobante', 'metodoPago', 'referencia'],
                     properties: {
                         comprobante: {type: 'string', format: 'binary', description: 'Foto del comprobante (JPG, PNG o WEBP, maximo 2 MB)'},
-                        referencia: {type: 'string', minLength: 3, maxLength: 50, description: 'Opcional: numero de la transferencia o del deposito', example: 'TRX-004512'},
+                        metodoPago: {type: 'string', enum: ['deposito', 'transferencia'], description: 'Metodo usado para pagar', example: 'deposito'},
+                        referencia: {type: 'string', minLength: 3, maxLength: 50, description: 'Numero de la transferencia o del deposito', example: 'TRX-004512'},
                         observaciones: {type: 'string', maxLength: 200, description: 'Opcional', example: 'Deposito en Banco Pichincha'}
                     }
                 }}}},
