@@ -6,11 +6,12 @@ import { enviarComprobante } from '../services/penalizacionService.js'
 
 const TIPOS_IMAGEN = ['image/jpeg', 'image/png', 'image/webp']
 const TAMANO_MAXIMO = 2 * 1024 * 1024
+const formatearMoneda = (monto) =>
+  new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(Number(monto) || 0)
 
 export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) {
   const [archivo, setArchivo] = useState(null)
   const [metodoPago, setMetodoPago] = useState('deposito')
-  const [referencia, setReferencia] = useState('')
   const [observaciones, setObservaciones] = useState('')
   const [error, setError] = useState('')
   const [procesando, setProcesando] = useState(false)
@@ -19,7 +20,6 @@ export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) 
   const cerrar = useCallback(() => {
     setArchivo(null)
     setMetodoPago('deposito')
-    setReferencia('')
     setObservaciones('')
     setError('')
     if (inputArchivo.current) inputArchivo.current.value = ''
@@ -40,18 +40,11 @@ export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) 
       setError('El comprobante no puede superar 2 MB')
       return
     }
-    const referenciaNormalizada = referencia.trim()
-    if (referenciaNormalizada.length < 3 || referenciaNormalizada.length > 50) {
-      setError('La referencia debe tener entre 3 y 50 caracteres')
-      return
-    }
-
     setProcesando(true)
     try {
       const respuesta = await enviarComprobante(penalizacion._id, {
         comprobante: archivo,
         metodoPago,
-        referencia: referenciaNormalizada,
         observaciones: observaciones.trim(),
       })
       onExito(respuesta.msg)
@@ -78,6 +71,14 @@ export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) 
         Adjunta una foto legible del pago de <strong>{penalizacion?.recurso?.nombre ?? 'la penalización'}</strong>.
         El comprobante quedará en revisión hasta que la asociación confirme el pago.
       </p>
+      <div className="mt-4 flex items-center justify-between gap-4 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 dark:border-brand-500/30 dark:bg-brand-500/10">
+        <span className="text-sm font-semibold text-epn-900 dark:text-slate-200">
+          Monto a depositar o transferir
+        </span>
+        <strong className="whitespace-nowrap text-lg text-brand-700 dark:text-brand-300">
+          {formatearMoneda(penalizacion?.montoPendiente ?? penalizacion?.monto)}
+        </strong>
+      </div>
       {error && <Alerta className="mt-3">{error}</Alerta>}
       <div className="mt-4 space-y-4">
         <fieldset className="space-y-3">
@@ -154,20 +155,6 @@ export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) 
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             JPG, PNG o WEBP; máximo 2 MB.
           </p>
-        </div>
-        <div>
-          <label htmlFor="referencia-comprobante" className="mb-1.5 block font-semibold text-epn-900 dark:text-slate-200">
-            Referencia <span className="text-red-600">*</span>
-            <span className="ml-1 font-normal text-slate-400">(3–50 caracteres)</span>
-          </label>
-          <input
-            id="referencia-comprobante"
-            type="text"
-            value={referencia}
-            maxLength={50}
-            onChange={(event) => setReferencia(event.target.value)}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-          />
         </div>
         <div>
           <label htmlFor="observaciones-comprobante" className="mb-1.5 block font-semibold text-epn-900 dark:text-slate-200">

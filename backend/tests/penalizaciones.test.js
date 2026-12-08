@@ -65,7 +65,7 @@ describe('GET /api/penalizaciones/mis', () => {
             {_id: 'p2', tipo: 'atraso', monto: 5.5, dias: 1, estado: 'pendiente', recurso: {nombre: 'Proyector'}},
             {_id: 'p3', tipo: 'atraso', monto: 3, estado: 'pagada', recurso: {nombre: 'Naipes'}}
         ]
-        // la deuda se consulta con {estado: {$in: ['pendiente', 'en_revision']}}
+        // la deuda incluye penalizaciones pendientes, en revision y compuestas con saldo abierto
         jest.spyOn(Penalizacion, 'find').mockImplementation((filtro) => consulta(filtro.estado?.$in ? lista.filter(p => filtro.estado.$in.includes(p.estado)) : lista))
         jest.spyOn(Prestamo, 'find').mockReturnValue(consulta([
             {_id: 'v1', fechaDevolucion: new Date(Date.now() - 2 * DIA + 60000), recurso: {_id: 'r1', nombre: 'Laptop', precio: 400}}
@@ -92,12 +92,13 @@ describe('Administrador: listar, pagar y anular', () => {
         jest.spyOn(Penalizacion, 'findById').mockImplementation(() => consulta(penalizacion))
     })
 
-    test('lista con el total pendiente', async () => {
+    test('lista grupos por estado de componente y suma los pendientes', async () => {
         jest.spyOn(Penalizacion, 'find').mockReturnValue(consulta([{monto: 20, estado: 'pendiente'}, {monto: 7.25, estado: 'pendiente'}, {monto: 3, estado: 'pagada'}]))
         const res = await request(app).get(`/api/penalizaciones?estado=pendiente&usuario=${ESTUDIANTE._id}&desde=2026-01-01`).set('Authorization', token(ADMIN))
         expect(res.status).toBe(200)
-        expect(res.body).toMatchObject({total: 3, totalPendiente: 27.25})
-        expect(Penalizacion.find).toHaveBeenCalledWith(expect.objectContaining({estado: 'pendiente', usuario: ESTUDIANTE._id}))
+        expect(res.body).toMatchObject({total: 2, totalPendiente: 27.25})
+        expect(Penalizacion.find).toHaveBeenCalledWith(expect.objectContaining({usuario: ESTUDIANTE._id}))
+        expect(Penalizacion.find).not.toHaveBeenCalledWith(expect.objectContaining({estado: 'pendiente'}))
     })
 
     test.each([['usuario=abc'], ['desde=2026-13-01'], ['estado=perdonada']])('valida los filtros (%s)', async (query) => {
@@ -119,8 +120,40 @@ describe('Administrador: listar, pagar y anular', () => {
         expect(res.body.msg).toBe('Solo se pueden pagar penalizaciones pendientes o en revision')
     })
 
+    test('pagar una penalizacion compuesta conserva los componentes ya pagados', async () => {
+        penalizacion = documento({
+            _id: ID,
+            usuario: ESTUDIANTE._id,
+            prestamo: 'pr1',
+            recurso: {nombre: 'Proyector'},
+            tipo: 'compuesta',
+            monto: 9,
+            estado: 'parcial',
+            descripcion: 'Recurso danado; atraso',
+            componentes: [
+                {tipo: 'danio', monto: 7, descripcion: 'Danio', estado: 'pendiente'},
+                {tipo: 'atraso', monto: 2, descripcion: 'Atraso', estado: 'pagada', fechaPago: new Date('2026-01-01')}
+            ]
+        })
+
+        const res = await request(app).put(`/api/penalizaciones/${ID}/pagar`).set('Authorization', token(ADMIN))
+
+        expect(res.status).toBe(200)
+        expect(res.body.penalizacion).toMatchObject({
+            estado: 'pagada',
+            monto: 9,
+            montoPendiente: 0,
+            montoPagado: 9,
+            componentes: [
+                {tipo: 'danio', monto: 7, estado: 'pagada'},
+                {tipo: 'atraso', monto: 2, estado: 'pagada'}
+            ]
+        })
+    })
+
     test('una penalizacion inexistente responde 404', async () => {
         penalizacion = null
+        jest.spyOn(Penalizacion, 'findOne').mockReturnValue(consulta(null))
         const res = await request(app).put(`/api/penalizaciones/${ID}/pagar`).set('Authorization', token(ADMIN))
         expect(res.status).toBe(404)
     })

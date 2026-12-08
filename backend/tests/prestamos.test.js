@@ -102,11 +102,14 @@ describe('POST /api/prestamos (solicitud)', () => {
     })
 
     test('bloquea al estudiante con penalizaciones pendientes y muestra el monto', async () => {
-        Penalizacion.find.mockReturnValue(consulta([{monto: 10}, {monto: 2.5}]))
+        Penalizacion.find.mockReturnValue(consulta([
+            {monto: 10, estado: 'pendiente'},
+            {monto: 2.5, estado: 'en_revision'}
+        ]))
         const res = await solicitar(valida())
         expect(res.status).toBe(400)
-        expect(res.body.msg).toBe('Tienes penalizaciones pendientes por $12.50. Regularizalas con la asociacion antes de solicitar otro recurso')
-        expect(Penalizacion.find).toHaveBeenCalledWith({usuario: ESTUDIANTE._id, estado: {$in: ['pendiente', 'en_revision']}})
+        expect(res.body.msg).toBe('Tienes penalizaciones pendientes por $12.50, de las cuales $2.50 estan en revision. Podras solicitar otro recurso cuando el administrador confirme el pago')
+        expect(Penalizacion.find).toHaveBeenCalledWith({usuario: ESTUDIANTE._id, estado: {$in: ['pendiente', 'en_revision', 'parcial']}})
         expect(Prestamo.create).not.toHaveBeenCalled()
     })
 
@@ -217,13 +220,21 @@ describe('Entrega y devolucion', () => {
         expect(res.body.msg).toBe('La condicion debe ser: bueno, danado, incompleto, perdido')
     })
 
-    test('perdido: penalizacion del 100 % y recurso en mantenimiento', async () => {
-        prestamo = nuevoPrestamo({fechaDevolucion: new Date(Date.now() - 5 * DIA)})
+    test('perdido y con atraso: suma ambas penalizaciones y deja el recurso en mantenimiento', async () => {
+        prestamo = nuevoPrestamo({fechaDevolucion: new Date(Date.now() - DIA)})
         const res = await devolver({condicion: 'perdido'})
         expect(res.status).toBe(200)
         expect(res.body.recurso.estado).toBe('mantenimiento')
-        expect(res.body.penalizaciones).toEqual([expect.objectContaining({tipo: 'perdida', monto: 100})])
-        expect(res.body.totalPenalizado).toBe(100)
+        expect(res.body.penalizaciones).toHaveLength(1)
+        expect(res.body.penalizaciones[0]).toMatchObject({tipo: 'compuesta', estado: 'pendiente'})
+        expect(res.body.penalizaciones[0].componentes).toEqual(expect.arrayContaining([
+            expect.objectContaining({tipo: 'perdida', monto: 100}),
+            expect.objectContaining({tipo: 'atraso', monto: expect.any(Number)})
+        ]))
+        expect(Penalizacion.insertMany.mock.calls[0][0]).toHaveLength(1)
+        const montoAtraso = res.body.penalizaciones[0].componentes.find(p => p.tipo === 'atraso').monto
+        expect(montoAtraso).toBeGreaterThan(0)
+        expect(res.body.totalPenalizado).toBe(100 + montoAtraso)
     })
 
     test('fuera del horario no se registra la devolucion', async () => {

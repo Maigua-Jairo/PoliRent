@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import Alerta from '../../components/Alerta.jsx'
 import Icon from '../../components/Icon.jsx'
@@ -9,18 +9,14 @@ import { obtenerMensajeError } from '../../services/authService.js'
 import { listarPenalizaciones } from '../../services/penalizacionService.js'
 import { obtenerRecurso } from '../../services/recursoService.js'
 import { buscarCategoria, buscarEstado } from '../../utils/recursos.jsx'
-
-const ETIQUETAS_TIPO = {
-  atraso: 'Atraso',
-  danio: 'Daño',
-  perdida: 'Pérdida',
-}
+import { etiquetaTipoPenalizacion } from '../../utils/penalizaciones.js'
 
 const ETIQUETAS_ESTADO = {
   pendiente: 'Pendiente',
   en_revision: 'En revisión',
   pagada: 'Pagada',
   anulada: 'Anulada',
+  parcial: 'Parcial',
 }
 
 const TONOS_ESTADO = {
@@ -28,6 +24,7 @@ const TONOS_ESTADO = {
   en_revision: 'bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300',
   pagada: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',
   anulada: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300',
+  parcial: 'bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300',
 }
 
 const formatearMoneda = (monto) =>
@@ -60,7 +57,11 @@ function DatoDetalle({ etiqueta, valor }) {
 export default function AdminPenalizacionDetalle() {
   const { id } = useParams()
   const { state } = useLocation()
-  const penalizacionInicial = state?.penalizacion?._id === id ? state.penalizacion : null
+  const coincideId = useCallback(
+    (item) => item?._id === id || item?.componentes?.some((componente) => componente.idOriginal === id),
+    [id],
+  )
+  const penalizacionInicial = coincideId(state?.penalizacion) ? state.penalizacion : null
   const [datos, setDatos] = useState({ cargando: true, error: '', penalizacion: null, recurso: null, errorRecurso: '' })
 
   useEffect(() => {
@@ -73,7 +74,7 @@ export default function AdminPenalizacionDetalle() {
         let penalizacion = penalizacionInicial
         if (!penalizacion) {
           const respuesta = await listarPenalizaciones({}, { signal })
-          penalizacion = respuesta.penalizaciones?.find((item) => item._id === id) ?? null
+          penalizacion = respuesta.penalizaciones?.find(coincideId) ?? null
         }
 
         if (!penalizacion) {
@@ -118,7 +119,7 @@ export default function AdminPenalizacionDetalle() {
 
     cargar()
     return () => controlador.abort()
-  }, [id, penalizacionInicial])
+  }, [id, penalizacionInicial, coincideId])
 
   const penalizacion = datos.penalizacion
   const recursoBasico = penalizacion?.recurso && typeof penalizacion.recurso === 'object' ? penalizacion.recurso : null
@@ -160,10 +161,13 @@ export default function AdminPenalizacionDetalle() {
               <DatoDetalle etiqueta="Estudiante" valor={nombreUsuario(usuario)} />
               <DatoDetalle etiqueta="Correo" valor={usuario?.correo ?? 'No disponible'} />
               <DatoDetalle etiqueta="Cédula" valor={usuario?.cedula ?? 'No disponible'} />
-              <DatoDetalle etiqueta="Tipo" valor={ETIQUETAS_TIPO[penalizacion.tipo] ?? penalizacion.tipo} />
+              <DatoDetalle etiqueta="Tipo" valor={etiquetaTipoPenalizacion(penalizacion)} />
               <DatoDetalle etiqueta="Días de atraso" valor={penalizacion.diasAtraso ?? 'No aplica'} />
               <DatoDetalle etiqueta="Horas de atraso" valor={penalizacion.horasAtraso ?? 'No aplica'} />
               <DatoDetalle etiqueta="Monto" valor={formatearMoneda(penalizacion.monto)} />
+              {penalizacion.componentes?.length > 0 && (
+                <DatoDetalle etiqueta="Saldo pendiente o en revisión" valor={formatearMoneda(penalizacion.montoPendiente)} />
+              )}
               <div>
                 <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Estado</dt>
                 <dd className="mt-1">
@@ -185,7 +189,57 @@ export default function AdminPenalizacionDetalle() {
             </dl>
           </section>
 
-          {penalizacion.comprobante && (
+          {penalizacion.componentes?.length > 0 && (
+            <section aria-labelledby="titulo-desglose-penalizacion-admin" className={`${tarjeta} overflow-hidden`}>
+              <div className="p-5 sm:p-7">
+                <h2 id="titulo-desglose-penalizacion-admin" className="text-lg font-bold text-epn-900 dark:text-white">Desglose por concepto</h2>
+                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  El estado general es parcial cuando los conceptos tienen estados diferentes.
+                </p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px] text-left text-sm">
+                  <thead className="bg-slate-50 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                    <tr>
+                      {['Concepto', 'Descripción', 'Monto', 'Estado', 'Pagada el', 'Comprobante'].map((columna) => (
+                        <th key={columna} scope="col" className="px-5 py-3">{columna}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {penalizacion.componentes.map((componente, indice) => (
+                      <tr key={componente.idOriginal ?? `${componente.tipo}-${indice}`} className="text-slate-700 dark:text-slate-300">
+                        <td className="px-5 py-3 font-semibold">{etiquetaTipoPenalizacion(componente)}</td>
+                        <td className="px-5 py-3">{componente.descripcion || '—'}</td>
+                        <td className="whitespace-nowrap px-5 py-3">{formatearMoneda(componente.monto)}</td>
+                        <td className="px-5 py-3">{ETIQUETAS_ESTADO[componente.estado] ?? componente.estado}</td>
+                        <td className="whitespace-nowrap px-5 py-3">{formatearFechaHora(componente.fechaPago)}</td>
+                        <td className="max-w-64 px-5 py-3">
+                          {componente.comprobante?.url ? (
+                            <div className="space-y-1">
+                              <a className="font-semibold text-brand-700 underline dark:text-brand-300" href={componente.comprobante.url} target="_blank" rel="noopener noreferrer">
+                                Ver comprobante
+                              </a>
+                              <p className="text-xs">Método: {componente.comprobante.metodoPago === 'transferencia' ? 'Transferencia' : 'Depósito'}</p>
+                              <p className="break-words text-xs">Referencia: {componente.comprobante.referencia || 'No indicada'}</p>
+                              <p className="break-words text-xs">Observaciones: {componente.comprobante.observaciones || 'No indicadas'}</p>
+                            </div>
+                          ) : '—'}
+                          {componente.motivoRechazoComprobante && (
+                            <p className="mt-1 break-words text-xs text-amber-700 dark:text-amber-300">
+                              Rechazado: {componente.motivoRechazoComprobante}
+                            </p>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {!penalizacion.componentes?.length && penalizacion.comprobante && (
             <section aria-labelledby="titulo-detalle-comprobante" className={`${tarjeta} p-5 sm:p-7`}>
               <h2 id="titulo-detalle-comprobante" className="text-lg font-bold text-epn-900 dark:text-white">Comprobante de pago</h2>
               <div className="mt-5 grid gap-5 sm:grid-cols-[12rem_minmax(0,1fr)]">

@@ -56,10 +56,10 @@ const reglasNegocio = () => {
         `- Cada recurso tiene una cantidad de unidades; se pueden pedir hasta ${maxCantidadPorSolicitud()} por solicitud y nunca mas de las que tiene. No se puede pedir un recurso ocupado en ese horario: las solicitudes pendientes, aprobadas y entregadas del mismo horario ocupan unidades; una cancelacion o un rechazo las liberan. Un recurso en mantenimiento no se puede pedir.`,
         `- El estudiante solo puede cancelar una solicitud pendiente (en revision) y debe escribir el motivo (${cancelacion.min} a ${cancelacion.max} caracteres); la asociacion recibe un aviso. Una aprobada ya no se cancela desde el sistema.`,
         `- PoliRent envia recordatorios automaticos ${horasRecordatorio().join(' y ')} hora(s) antes de la devolucion de cada recurso entregado y un aviso unico cuando el prestamo vence; las notificaciones importantes tambien llegan por correo si la asociacion lo configuro.`,
-        `- Penalizaciones (porcentaje del precio POR UNIDAD, multiplicado por la cantidad): ${reglaPenalizaciones()} En total, como maximo el ${t.tope} % del precio por prestamo. `
+        `- Penalizaciones (porcentaje del precio POR UNIDAD, multiplicado por la cantidad): ${reglaPenalizaciones()} No hay un tope conjunto entre atraso y condicion: cuando coinciden se suman. `
             + `Ejemplo: debia devolver a las 11:00 un prestamo del mismo dia y lo devolvio a las 13:00: 2 horas x ${t.atrasoPorHora} % = ${Math.min(2 * t.atrasoPorHora, t.atrasoPorDia)} % del precio.`,
         `- Estudiantes y administrador eligen su facultad de una lista cerrada: ${listaFacultadesTexto()}.`,
-        '- Con penalizaciones pendientes o en revision no se puede solicitar otro recurso.',
+        '- Cualquier saldo pendiente, en revision o parcialmente pagado bloquea nuevas solicitudes hasta quedar saldado.',
         '- Pago de penalizaciones: el estudiante paga a la asociacion y sube la foto del comprobante en "Mis penalizaciones"; la penalizacion pasa de pendiente a en revision '
             + 'y, cuando el administrador verifica el comprobante, a pagada. Si el administrador lo rechaza, vuelve a pendiente con el motivo y puede subir otro.',
         '- Se exige aceptar los terminos y condiciones e indicar un docente de referencia (solo lo contacta la asociacion si no se devuelve el recurso).'

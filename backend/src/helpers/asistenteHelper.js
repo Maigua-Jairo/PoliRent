@@ -130,7 +130,7 @@ const PREGUNTAS_FRECUENTES = [
             return `Puedes tener como máximo ${maximo} solicitudes activas al mismo tiempo (en revisión, aprobadas o en préstamo), `
                 + 'para que los recursos de la asociación alcancen para todos. No importa para qué día sea cada una: puedes pedir varias para hoy y otras para otro día, '
                 + `siempre que en total no pases de ${maximo}. Al llegar al máximo, cancela una solicitud pendiente, espera la respuesta o devuelve un recurso. `
-                + 'Tampoco puedes solicitar recursos mientras tengas penalizaciones pendientes o en revisión.'
+                + 'Tampoco puedes solicitar recursos mientras tengas saldos pendientes, en revisión o parcialmente pagados.'
         },
         enlaces: [{texto: 'Mis solicitudes', ruta: '/solicitudes'}]
     },
@@ -217,7 +217,7 @@ const PREGUNTAS_FRECUENTES = [
             return `Las penalizaciones son un porcentaje del precio del recurso (por unidad: se multiplican por la cantidad que pediste): ${t.atrasoPorDia} % por cada día o fracción de atraso `
                 + `(si retiras y devuelves el mismo día, ${t.atrasoPorHora} % por cada hora o fracción, hasta ${t.atrasoPorDia} % el primer día), `
                 + `${t.danio} % si lo devuelves dañado o incompleto y ${t.perdida} % si lo pierdes (o puedes reponerlo completo y la asociación anula la penalización). `
-                + `Se acumulan hasta un máximo del ${t.tope} % del precio por préstamo. Mientras tengas penalizaciones pendientes no podrás solicitar otro recurso; `
+                + `Si coinciden el atraso y el daño, incompleto o pérdida, sus montos se suman; el tope del ${t.tope} % aplica solo al atraso. Mientras tengas saldos pendientes, en revisión o parcialmente pagados no podrás solicitar otro recurso; `
                 + 'las aceptas en los términos y condiciones al reservar.'
         },
         enlaces: [{texto: 'Mis solicitudes', ruta: '/solicitudes'}]
@@ -263,7 +263,7 @@ const PREGUNTAS_FRECUENTES = [
             const t = tarifas()
             return 'Avisa cuanto antes a la asociación. Al recibirlo, el responsable registra la condición (dañado, incompleto o perdido) con una foto de evidencia '
                 + `y el recurso queda en mantenimiento. Se genera una penalización del ${t.danio} % del precio si está dañado o incompleto, o del ${t.perdida} % si lo pierdes `
-                + '(sin sumar atraso). Si repones el artículo completo, la asociación puede anular la penalización; si no, págala y sube el comprobante en "Mis penalizaciones".'
+                + 'y se suma la penalización por atraso si también se devuelve fuera de plazo. Si repones el artículo completo, la asociación puede anular la penalización; si no, págala y sube el comprobante en "Mis penalizaciones".'
         },
         enlaces: [{texto: 'Mis penalizaciones', ruta: '/penalizaciones'}]
     },
@@ -437,7 +437,7 @@ const responderDeuda = (mensaje, resumen) => {
     if (pendiente > 0) {
         return respuesta(`Tienes ${dolares(pendiente)} en penalizaciones pendientes${notaAtraso}. `
             + (enRevision > 0 ? `${notaRevision}. ` : '')
-            + 'Regularízalas con la asociación o sube el comprobante de pago en "Mis penalizaciones": mientras tengas penalizaciones pendientes no podrás solicitar otro recurso.', enlaces)
+            + 'Regularízalas con la asociación o sube el comprobante de pago en "Mis penalizaciones": mientras tengas saldos pendientes, en revisión o parcialmente pagados no podrás solicitar otro recurso.', enlaces)
     }
     if (enRevision > 0) {
         return respuesta(`${notaRevision}${notaAtraso}. Podrás solicitar otro recurso cuando confirme el pago.`, enlaces)
@@ -512,7 +512,7 @@ const reglaPenalizaciones = () => {
     const t = tarifas()
     return `Por atraso: ${t.atrasoPorDia} % del precio x días de atraso (cada día o fracción, tope ${t.tope} %). `
         + `Si el préstamo es del mismo día (retiro y devolución el mismo día): ${t.atrasoPorHora} % del precio x horas de atraso (cada hora o fracción, tope ${t.atrasoPorDia} % el primer día; desde 24 horas se cobra por día). `
-        + `Daño o incompleto: ${t.danio} % del precio. Pérdida: ${t.perdida} % (sin sumar atraso). El precio es por unidad: se multiplica por la cantidad que pediste.`
+        + `Daño o incompleto: ${t.danio} % del precio. Pérdida: ${t.perdida} %. Si coinciden con atraso, sus penalizaciones se suman y no tienen un tope conjunto. El precio es por unidad: se multiplica por la cantidad que pediste.`
 }
 
 /**
@@ -595,7 +595,7 @@ const responderSolicitudesActivas = (mensaje, activas) => {
     const quedan = Math.max(0, maximo - usadas)
     const detalle = quedan > 0
         ? ' Cada solicitud puede ser para hoy o para otro día: lo que cuenta es cuántas tienes activas al mismo tiempo (en revisión, aprobadas o en préstamo). '
-            + 'Recuerda que con penalizaciones pendientes o en revisión no puedes solicitar.'
+            + 'Recuerda que con saldos pendientes, en revisión o parcialmente pagados no puedes solicitar.'
         : ' Llegaste al máximo: cancela una solicitud pendiente, espera la respuesta de la asociación o devuelve un recurso antes de pedir otro.'
     return respuesta(`Tienes ${usadas} de ${maximo} solicitudes activas; puedes pedir ${quedan} recurso(s) mas.${detalle}`,
         [{texto: 'Mis solicitudes', ruta: '/solicitudes'}, {texto: 'Ver recursos', ruta: '/#recursos'}])

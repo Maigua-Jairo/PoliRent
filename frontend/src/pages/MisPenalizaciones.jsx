@@ -8,18 +8,14 @@ import { iconos } from '../components/layout/iconos.jsx'
 import DialogoComprobante from '../components/DialogoComprobante.jsx'
 import { obtenerMensajeError } from '../services/authService.js'
 import { consultarMisPenalizaciones } from '../services/penalizacionService.js'
-
-const ETIQUETAS_TIPO = {
-  atraso: 'Atraso',
-  danio: 'Daño',
-  perdida: 'Pérdida',
-}
+import { etiquetaTipoPenalizacion, tieneEstadoPenalizacion } from '../utils/penalizaciones.js'
 
 const ETIQUETAS_ESTADO = {
   pendiente: 'Pendiente',
   en_revision: 'En revisión',
   pagada: 'Pagada',
   anulada: 'Anulada',
+  parcial: 'Parcial',
 }
 
 const formatearMoneda = (monto) =>
@@ -231,7 +227,7 @@ export default function MisPenalizaciones() {
                             ? formatearMoneda(penalizacion.recurso.precio)
                             : 'Sin precio registrado'}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">{ETIQUETAS_TIPO[penalizacion.tipo] ?? penalizacion.tipo}</td>
+                        <td className="whitespace-nowrap px-4 py-3">{etiquetaTipoPenalizacion(penalizacion)}</td>
                         <td className="max-w-64 whitespace-normal px-4 py-3">{penalizacion.descripcion || '—'}</td>
                         <td className="whitespace-nowrap px-4 py-3 font-semibold">{formatearMoneda(penalizacion.monto)}</td>
                         <td className="px-4 py-3">
@@ -249,7 +245,7 @@ export default function MisPenalizaciones() {
                             >
                               <Icon size={17}>{iconos.ojo}</Icon>
                             </Link>
-                          {['pendiente', 'en_revision'].includes(penalizacion.estado) && (
+                          {tieneEstadoPenalizacion(penalizacion, ['pendiente', 'en_revision']) && (
                             <button
                               type="button"
                               onClick={() => {

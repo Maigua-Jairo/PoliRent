@@ -8,7 +8,6 @@ import * as penalizacionService from '../../services/penalizacionService.js'
 vi.mock('../../services/penalizacionService.js', () => ({
   listarPenalizaciones: vi.fn(),
   pagarPenalizacion: vi.fn(),
-  anularPenalizacion: vi.fn(),
   rechazarComprobante: vi.fn(),
 }))
 

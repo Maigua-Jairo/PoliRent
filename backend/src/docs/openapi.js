@@ -4,7 +4,7 @@ import {FACULTADES_EPN, listaFacultadesTexto} from '../config/facultades.js'
 import {CATEGORIAS, ESTADOS} from '../models/Recurso.js'
 import {ESTADOS_PRESTAMO, CONDICIONES} from '../models/Prestamo.js'
 import {TIPOS_NOTIFICACION} from '../models/Notificacion.js'
-import {TIPOS_PENALIZACION, ESTADOS_PENALIZACION} from '../models/Penalizacion.js'
+import {TIPOS_PENALIZACION, TIPOS_PENALIZACION_AGRUPADA, ESTADOS_PENALIZACION, ESTADOS_COMPONENTE} from '../models/Penalizacion.js'
 
 const ID_EJEMPLO = '64b7f0f2a1b2c3d4e5f60718'
 const PATRON_ID = '^[a-fA-F0-9]{24}$'
@@ -79,7 +79,7 @@ const reglasMovimiento = [
     '- Se guarda quien entrega o recibe (`responsable`, obligatorio), la condicion (entrega por defecto `bueno`), `observaciones` obligatorias y la foto obligatoria `evidencia`.',
     '- **Entrega** (el acto fisico del administrador): solo desde `aprobado` (no dos veces); pasa a `entregado` y el recurso a `prestado` (aprobar no cambia el estado del recurso). Un recurso en `mantenimiento` o sin unidades libres no se entrega. No se entrega antes de la hora de retiro programada (`fechaRetiroProgramada`, o `fechaEntregaProgramada` en solicitudes antiguas) menos `ENTREGA_TOLERANCIA_MIN` (30 min por defecto): 400 `Esta solicitud esta programada para retirarse el dd/MM/yyyy HH:mm, no se puede entregar antes`. Las solicitudes sin retiro programado no se validan.',
     '- **Devolucion**: `entregado` pasa a `devuelto` y el codigo QR se elimina. `devolucion.recibidoPor` es quien recibe el recurso. Con condicion `bueno` el recurso vuelve a `disponible` (o sigue `prestado` si quedan otras unidades entregadas; un recurso en `mantenimiento` se queda asi); cualquier otra condicion lo deja en `mantenimiento`.',
-    '  Se crean las penalizaciones segun el precio POR UNIDAD x la `cantidad` del prestamo (valores por defecto, ver GET /api/terminos): atraso 5 % por dia o fraccion; si el retiro y la devolucion estaban programados el mismo dia, 2 % por hora o fraccion (`PENALIZACION_ATRASO_HORA`) hasta 5 % mientras el atraso sea menor a 24 h; dano/incompleto 20 %, perdida 100 % (sin sumar atraso), con un tope del 100 % de precio x cantidad por prestamo. El estudiante recibe `Devolucion registrada de <recurso>` con el monto y tipo de la penalizacion (tambien por correo).'
+    '  Se crean las penalizaciones segun el precio POR UNIDAD x la `cantidad` del prestamo (valores por defecto, ver GET /api/terminos): atraso 5 % por dia o fraccion; si el retiro y la devolucion estaban programados el mismo dia, 2 % por hora o fraccion (`PENALIZACION_ATRASO_HORA`) hasta 5 % mientras el atraso sea menor a 24 h; dano/incompleto 20 %, perdida 100 %. Si coinciden el atraso y una condicion, ambos montos se suman; el tope del 100 % aplica solo al componente de atraso. El estudiante recibe `Devolucion registrada de <recurso>` con el monto y tipo de la penalizacion (tambien por correo).'
 ].join('\n')
 
 const filtrosFechas = [
@@ -191,8 +191,25 @@ export default {
                 type: 'object',
                 properties: {
                     _id: ID_SCHEMA,
-                    tipo: {type: 'string', enum: TIPOS_PENALIZACION},
+                    tipo: {type: 'string', enum: TIPOS_PENALIZACION_AGRUPADA},
                     monto: {type: 'number', description: 'En dolares, con 2 decimales', example: 9},
+                    montoPendiente: {type: 'number', description: 'Monto de componentes pendientes o en revision'},
+                    montoEnRevision: {type: 'number', description: 'Monto de componentes con comprobante en revision'},
+                    montoPagado: {type: 'number', description: 'Monto de componentes pagados'},
+                    componentes: {type: 'array', description: 'Desglose de una penalizacion compuesta; cada componente conserva su estado y comprobante', items: {
+                        type: 'object',
+                        properties: {
+                            idOriginal: {type: 'string', nullable: true, description: 'Id historico conservado para compatibilidad'},
+                            tipo: {type: 'string', enum: TIPOS_PENALIZACION_AGRUPADA.filter(tipo => tipo !== 'compuesta')},
+                            monto: {type: 'number'},
+                            diasAtraso: {type: 'integer', nullable: true},
+                            horasAtraso: {type: 'integer', nullable: true},
+                            descripcion: {type: 'string'},
+                            estado: {type: 'string', enum: ESTADOS_COMPONENTE},
+                            fechaPago: {type: 'string', format: 'date-time', nullable: true},
+                            comprobante: {type: 'object', nullable: true}
+                        }
+                    }},
                     diasAtraso: {type: 'integer', nullable: true, description: 'Solo en el tipo atraso: dias (o fraccion de dia) de atraso en la devolucion; null en los demas', example: 2},
                     horasAtraso: {type: 'integer', nullable: true, description: 'Solo en el atraso de un prestamo del mismo dia (cobro por hora o fraccion); null en los demas', example: 2},
                     descripcion: {type: 'string', example: 'Atraso de 2 dia(s) en la devolucion'},
@@ -936,7 +953,7 @@ export default {
                         }}},
                         'text/csv': {schema: {type: 'string'}}
                     }},
-                    400: error('Filtro invalido', 'El estado debe ser: pendiente, en_revision, pagada, anulada'), 401: r401, 403: r403
+                    400: error('Filtro invalido', 'El estado debe ser: pendiente, en_revision, pagada, anulada, parcial'), 401: r401, 403: r403
                 }
             }
         },
@@ -952,7 +969,7 @@ export default {
         '/api/penalizaciones/mis': {
             get: {
                 tags: ['Penalizaciones'], summary: 'Ver mis penalizaciones (estudiante)', operationId: 'misPenalizaciones', security: conToken,
-                description: '`totalAdeudado` suma las `pendiente` y las `en_revision` (siguen siendo deuda y bloquean nuevas solicitudes hasta que el administrador confirme el pago); `totalEnRevision` es la parte con comprobante enviado. `atrasoEnCurso` lista los prestamos entregados con la fecha vencida y lo que acumulan hasta ahora; se calcula al vuelo y se cobra al registrar la devolucion. Cada penalizacion trae su `comprobante` y `motivoRechazoComprobante`.',
+                description: '`totalAdeudado` suma los componentes `pendiente` y `en_revision` (incluidos los grupos `parcial`; siguen siendo deuda y bloquean nuevas solicitudes hasta que el administrador confirme el pago); `totalEnRevision` es la parte con comprobante enviado. `atrasoEnCurso` lista los prestamos entregados con la fecha vencida y lo que acumulan hasta ahora; se calcula al vuelo y se cobra al registrar la devolucion. Una penalizacion compuesta trae `componentes` con estado y comprobante por concepto, y `montoPendiente` con el saldo abierto.',
                 parameters: [query('estado', 'Filtra por estado', {type: 'string', enum: ESTADOS_PENALIZACION})],
                 responses: {
                     200: ok('Mis penalizaciones', {type: 'object', properties: {
@@ -966,7 +983,7 @@ export default {
                         }}},
                         penalizaciones: {type: 'array', items: ref('Penalizacion')}
                     }}),
-                    400: error('Filtro invalido', 'El estado debe ser: pendiente, en_revision, pagada, anulada'), 401: r401, 403: r403
+                    400: error('Filtro invalido', 'El estado debe ser: pendiente, en_revision, pagada, anulada, parcial'), 401: r401, 403: r403
                 }
             }
         },
@@ -983,11 +1000,11 @@ export default {
                 ].join('\n'),
                 parameters: [idRuta('IdPenalizacion')],
                 requestBody: {required: true, content: {'multipart/form-data': {schema: {
-                    type: 'object', required: ['comprobante', 'metodoPago', 'referencia'],
+                    type: 'object', required: ['comprobante', 'metodoPago'],
                     properties: {
                         comprobante: {type: 'string', format: 'binary', description: 'Foto del comprobante (JPG, PNG o WEBP, maximo 2 MB)'},
                         metodoPago: {type: 'string', enum: ['deposito', 'transferencia'], description: 'Metodo usado para pagar', example: 'deposito'},
-                        referencia: {type: 'string', minLength: 3, maxLength: 50, description: 'Numero de la transferencia o del deposito', example: 'TRX-004512'},
+                        referencia: {type: 'string', minLength: 3, maxLength: 50, description: 'Opcional: numero de la transferencia o del deposito', example: 'TRX-004512'},
                         observaciones: {type: 'string', maxLength: 200, description: 'Opcional', example: 'Deposito en Banco Pichincha'}
                     }
                 }}}},

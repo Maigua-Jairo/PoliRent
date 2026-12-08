@@ -438,15 +438,28 @@ const registrarMovimiento = async (req, res, prestamo, esperada = null) => {
             fechaDevolucionReal: prestamo.fechaDevolucionReal,
             condicion
         })
-        const penalizaciones = calculo.penalizaciones.length
-            ? await Penalizacion.insertMany(calculo.penalizaciones.map(p => ({
-                ...p,
+        const documentosPenalizacion = calculo.penalizaciones.map(p => ({
+            ...p,
+            estado: 'pendiente',
+            usuario: prestamo.usuario,
+            prestamo: prestamo._id,
+            recurso: recurso._id,
+            registradaPor: admin._id
+        }))
+        const aCrear = documentosPenalizacion.length > 1
+            ? [{
                 usuario: prestamo.usuario,
                 prestamo: prestamo._id,
                 recurso: recurso._id,
-                registradaPor: admin._id
-            })))
-            : []
+                tipo: 'compuesta',
+                monto: calculo.total,
+                descripcion: documentosPenalizacion.map(p => p.descripcion).join('; '),
+                estado: 'pendiente',
+                registradaPor: admin._id,
+                componentes: documentosPenalizacion
+            }]
+            : documentosPenalizacion
+        const penalizaciones = aCrear.length ? await Penalizacion.insertMany(aCrear) : []
         const advertencias = calculo.sinPrecio ? ['El recurso no tiene precio registrado: no se generaron penalizaciones'] : []
 
         // responsableNombre de la devolucion es quien recibe el recurso de vuelta

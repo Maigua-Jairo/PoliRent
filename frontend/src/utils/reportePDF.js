@@ -14,6 +14,7 @@ const ESTADOS_PENALIZACION = {
   en_revision: 'En revisión',
   pagada: 'Pagada',
   anulada: 'Anulada',
+  parcial: 'Parcial',
 }
 
 const fecha = (valor) => {

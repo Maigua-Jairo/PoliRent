@@ -8,7 +8,6 @@ import * as penalizacionService from '../../services/penalizacionService.js'
 vi.mock('../../services/penalizacionService.js', () => ({
   listarPenalizaciones: vi.fn(),
   pagarPenalizacion: vi.fn(),
-  anularPenalizacion: vi.fn(),
   rechazarComprobante: vi.fn(),
 }))
 
@@ -54,6 +53,20 @@ const PENALIZACION_EN_REVISION = {
     observaciones: 'Transferencia de reposición',
   },
 }
+const PENALIZACION_PARCIAL = {
+  _id: 'p4',
+  tipo: 'compuesta',
+  monto: 10,
+  montoPendiente: 4,
+  estado: 'parcial',
+  createdAt: '2026-09-15T10:24:00.000Z',
+  usuario: { nombres: 'Elena', apellidos: 'Paz', correo: 'elena@epn.edu.ec' },
+  recurso: { nombre: 'Proyector' },
+  componentes: [
+    { tipo: 'danio', monto: 6, estado: 'pagada' },
+    { tipo: 'atraso', monto: 4, estado: 'en_revision' },
+  ],
+}
 
 const renderSeccion = (props = {}) =>
   render(
@@ -74,11 +87,26 @@ const renderSeccion = (props = {}) =>
 beforeEach(() => {
   vi.clearAllMocks()
   penalizacionService.pagarPenalizacion.mockResolvedValue({ msg: 'Pago registrado correctamente' })
-  penalizacionService.anularPenalizacion.mockResolvedValue({ msg: 'Penalización anulada correctamente' })
   penalizacionService.rechazarComprobante.mockResolvedValue({ msg: 'Comprobante rechazado correctamente' })
 })
 
 describe('Penalizaciones del administrador', () => {
+  test('mantiene acciones disponibles para componentes de grupos parciales y confirma el saldo abierto', async () => {
+    const user = userEvent.setup()
+    renderSeccion({ total: 1, totalPendiente: 0, totalEnRevision: 4, penalizaciones: [PENALIZACION_PARCIAL] })
+
+    const tabla = within(screen.getByRole('table', { name: 'Listado de penalizaciones registradas' }))
+    expect(tabla.getByText('Daño + Atraso')).toBeInTheDocument()
+    expect(tabla.getByText('Parcial')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Registrar pago de Elena Paz por Proyector' }))
+    const dialogoPago = within(screen.getByRole('alertdialog'))
+    expect(dialogoPago.getByText(/\$.*4,00/)).toBeInTheDocument()
+    await user.click(dialogoPago.getByRole('button', { name: 'Volver' }))
+
+    await user.click(screen.getByRole('button', { name: 'Rechazar comprobante de Elena Paz por Proyector' }))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('El estudiante podrá enviar uno nuevo.')
+  })
+
   test('muestra solo las columnas solicitadas y permite abrir el detalle de cada registro', () => {
     renderSeccion()
 
@@ -152,26 +180,6 @@ describe('Penalizaciones del administrador', () => {
     expect(onActualizar).toHaveBeenCalledOnce()
   })
 
-  test('exige un motivo válido para anular y lo envía al backend', async () => {
-    const user = userEvent.setup()
-    const onActualizar = vi.fn()
-    renderSeccion({ onActualizar })
-
-    await user.click(screen.getByRole('button', { name: 'Anular penalización de Carlos Méndez por Multímetro digital' }))
-    const dialogo = within(screen.getByRole('alertdialog'))
-    const motivo = dialogo.getByLabelText('Motivo de anulación')
-    const confirmar = dialogo.getByRole('button', { name: 'Sí, anular' })
-    expect(confirmar).toBeDisabled()
-
-    await user.type(motivo, ' Reposición ')
-    expect(confirmar).toBeEnabled()
-    await user.click(confirmar)
-
-    expect(penalizacionService.anularPenalizacion).toHaveBeenCalledWith('p1', 'Reposición')
-    expect(await screen.findByText('Penalización anulada correctamente')).toBeInTheDocument()
-    expect(onActualizar).toHaveBeenCalledOnce()
-  })
-
   test('filtra la cola en revisión y muestra el comprobante y sus datos', async () => {
     const user = userEvent.setup()
     renderSeccion({
@@ -209,21 +217,15 @@ describe('Penalizaciones del administrador', () => {
     expect(onActualizar).toHaveBeenCalledOnce()
   })
 
-  test('permite anular una penalización en revisión', async () => {
-    const user = userEvent.setup()
+  test('no ofrece la acción de anular en penalizaciones pendientes ni en revisión', () => {
     renderSeccion({
-      total: 1,
-      totalPendiente: 0,
-      totalEnRevision: 7.25,
-      penalizaciones: [PENALIZACION_EN_REVISION],
+      total: 2,
+      penalizaciones: [PENALIZACIONES[0], PENALIZACION_EN_REVISION],
     })
+    const filas = within(screen.getByRole('table', { name: 'Listado de penalizaciones registradas' })).getAllByRole('row')
 
-    await user.click(screen.getByRole('button', { name: 'Anular penalización de Ana Paz por Proyector' }))
-    const dialogo = within(screen.getByRole('alertdialog'))
-    await user.type(dialogo.getByLabelText('Motivo de anulación'), 'Pago duplicado')
-    await user.click(dialogo.getByRole('button', { name: 'Sí, anular' }))
-
-    expect(penalizacionService.anularPenalizacion).toHaveBeenCalledWith('p3', 'Pago duplicado')
+    expect(within(filas[1]).queryByRole('button', { name: /Anular/ })).not.toBeInTheDocument()
+    expect(within(filas[2]).queryByRole('button', { name: /Anular/ })).not.toBeInTheDocument()
   })
 
   test('rechaza un comprobante con motivo obligatorio de 3 a 200 caracteres', async () => {

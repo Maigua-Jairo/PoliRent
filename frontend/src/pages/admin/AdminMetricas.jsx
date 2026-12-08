@@ -357,9 +357,10 @@ export default function AdminMetricas() {
               </div>
               {metricas?.penalizaciones ? (
                 <>
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     {[
                       { etiqueta: 'Pendientes', cantidad: metricas.penalizaciones.pendientes?.cantidad, monto: metricas.penalizaciones.pendientes?.monto },
+                      { etiqueta: 'Parciales', cantidad: metricas.penalizaciones.parciales?.cantidad, monto: null },
                       { etiqueta: 'Pagadas', cantidad: metricas.penalizaciones.pagadas?.cantidad, monto: metricas.penalizaciones.pagadas?.monto },
                       { etiqueta: 'Anuladas', cantidad: metricas.penalizaciones.anuladas?.cantidad, monto: null },
                     ].map((item) => (

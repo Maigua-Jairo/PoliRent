@@ -109,6 +109,14 @@ describe('PUT /api/penalizaciones/:id/comprobante (estudiante)', () => {
         }))
     })
 
+    test('acepta el comprobante sin referencia', async () => {
+        const res = await enviar().attach('comprobante', IMAGEN, {filename: 'pago.png', contentType: 'image/png'})
+            .field('metodoPago', 'deposito')
+
+        expect(res.status).toBe(200)
+        expect(res.body.penalizacion.comprobante.referencia).toBe('')
+    })
+
     test('no puede subir el comprobante de la penalizacion de otro estudiante (404)', async () => {
         sesion(OTRO)
         const res = await conArchivo(enviar(OTRO))
@@ -302,7 +310,7 @@ describe('Revision del administrador', () => {
         expect(res.body).toMatchObject({total: 2, totalEnRevision: 25, totalPendiente: 0})
         expect(res.body.penalizaciones[0].comprobante).toMatchObject({url: 'https://res.cloudinary.com/c.png', referencia: 'TRX-1'})
         expect(JSON.stringify(res.body)).not.toContain('secreto/')
-        expect(Penalizacion.find).toHaveBeenCalledWith({estado: 'en_revision'})
+        expect(Penalizacion.find).toHaveBeenCalledWith({})
     })
 })
 

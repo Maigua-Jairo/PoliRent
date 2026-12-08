@@ -1,5 +1,6 @@
 // Metricas de reposicion e inventario (funciones puras, sin base de datos)
 import {MS_DIA} from './politicasHelper.js'
+import {componentesDe, montoEnEstados} from './penalizacionCompuestaHelper.js'
 
 const USADOS = ['entregado', 'devuelto']
 const DIAS_OCUPACION = 30
@@ -77,19 +78,24 @@ const recursosParaReponer = (recursos, prestamos, ahora = new Date(), limite = 1
 
 // resumen de penalizaciones por estado y monto por tipo (las anuladas no suman monto por tipo)
 const resumenPenalizaciones = (penalizaciones) => {
-    const deEstado = (estado) => penalizaciones.filter(p => p.estado === estado)
-    const monto = (lista) => redondear2(lista.reduce((s, p) => s + (Number(p.monto) || 0), 0))
-    const vigentes = penalizaciones.filter(p => p.estado !== 'anulada')
+    const deEstado = (estado) => penalizaciones.filter(p => componentesDe(p).some(c => c.estado === estado))
+    const monto = (lista, estados = null) => redondear2(lista.reduce((total, p) => total + componentesDe(p)
+        .filter(c => estados ? estados.includes(c.estado) : c.estado !== 'anulada')
+        .reduce((s, c) => s + (Number(c.monto) || 0), 0), 0))
+    const montoPorTipo = (tipo) => redondear2(penalizaciones.reduce((total, p) => total + componentesDe(p)
+        .filter(c => c.tipo === tipo && c.estado !== 'anulada')
+        .reduce((s, c) => s + (Number(c.monto) || 0), 0), 0))
     return {
-        pendientes: {cantidad: deEstado('pendiente').length, monto: monto(deEstado('pendiente'))},
+        pendientes: {cantidad: deEstado('pendiente').length, monto: monto(penalizaciones, ['pendiente'])},
         // comprobante subido, a la espera de que el administrador lo revise
-        enRevision: {cantidad: deEstado('en_revision').length, monto: monto(deEstado('en_revision'))},
-        pagadas: {cantidad: deEstado('pagada').length, monto: monto(deEstado('pagada'))},
+        enRevision: {cantidad: deEstado('en_revision').length, monto: monto(penalizaciones, ['en_revision'])},
+        pagadas: {cantidad: deEstado('pagada').length, monto: monto(penalizaciones, ['pagada'])},
         anuladas: {cantidad: deEstado('anulada').length},
+        parciales: {cantidad: penalizaciones.filter(p => p.estado === 'parcial').length},
         montoPorTipo: {
-            atraso: monto(vigentes.filter(p => p.tipo === 'atraso')),
-            danio: monto(vigentes.filter(p => p.tipo === 'danio')),
-            perdida: monto(vigentes.filter(p => p.tipo === 'perdida'))
+            atraso: montoPorTipo('atraso'),
+            danio: montoPorTipo('danio'),
+            perdida: montoPorTipo('perdida')
         }
     }
 }
@@ -130,14 +136,19 @@ const agruparRecaudo = (pagadas, clave, describir) => {
 // dinero recaudado (solo penalizaciones pagadas) en total, por recurso y por tipo.
 // `recursos`: Map id -> {nombre}. Ej.: de $100 recaudados, $25 (25 %) fueron por el balon de voley
 const recaudado = (penalizaciones, recursos = new Map()) => {
-    const pagadas = penalizaciones.filter(p => p.estado === 'pagada')
+    const gruposPagados = penalizaciones
+        .map(p => ({...p, monto: montoEnEstados(p, ['pagada'])}))
+        .filter(p => p.monto > 0)
+    const pagadasPorTipo = penalizaciones.flatMap(p => componentesDe(p)
+        .filter(componente => componente.estado === 'pagada')
+        .map(componente => ({...componente, recurso: p.recurso})))
     return {
-        total: redondear2(pagadas.reduce((s, p) => s + (Number(p.monto) || 0), 0)),
-        porRecurso: agruparRecaudo(pagadas, p => String(p.recurso?._id ?? p.recurso ?? ''), (id) => ({
+        total: redondear2(gruposPagados.reduce((s, p) => s + p.monto, 0)),
+        porRecurso: agruparRecaudo(gruposPagados, p => String(p.recurso?._id ?? p.recurso ?? ''), (id) => ({
             recurso: id || null,
             nombre: recursos.get(id)?.nombre ?? 'Recurso eliminado'
         })),
-        porTipo: agruparRecaudo(pagadas, p => p.tipo, (tipo) => ({tipo}))
+        porTipo: agruparRecaudo(pagadasPorTipo, p => p.tipo, (tipo) => ({tipo}))
     }
 }
 

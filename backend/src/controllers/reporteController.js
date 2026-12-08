@@ -4,6 +4,7 @@ import Usuario from '../models/Usuario.js'
 import Penalizacion from '../models/Penalizacion.js'
 import {aCSV, rangoFechas} from '../helpers/reporteHelper.js'
 import {recursosParaReponer, resumenPenalizaciones, recaudado} from '../helpers/metricasHelper.js'
+import {componentesDe, montoEnEstados, coincideEstado} from '../helpers/penalizacionCompuestaHelper.js'
 
 const redondear = (x) => Math.round(x * 100) / 100
 // suma de las penalizaciones agrupadas por la clave indicada (prestamo o recurso)
@@ -40,7 +41,7 @@ const metricas = async (req, res) => {
             Recurso.find().select('nombre categoria estado').lean(),
             Prestamo.find().select('recurso estado createdAt fechaEntrega fechaDevolucion fechaDevolucionReal devolucion.condicion').lean(),
             Usuario.countDocuments({rol: 'estudiante'}),
-            Penalizacion.find().select('tipo estado monto recurso').lean()
+            Penalizacion.find().select('tipo estado monto recurso componentes').lean()
         ])
         const nombres = new Map(recursos.map(r => [String(r._id), r]))
         const usados = prestamos.filter(p => USADOS.includes(p.estado))
@@ -104,9 +105,12 @@ const reportePrestamos = async (req, res) => {
             .sort({createdAt: -1})
         // una sola consulta para las penalizaciones de todos los prestamos del reporte
         const penalizaciones = prestamos.length
-            ? await Penalizacion.find({prestamo: {$in: prestamos.map(p => p._id)}}).select('prestamo monto estado').lean()
+            ? await Penalizacion.find({prestamo: {$in: prestamos.map(p => p._id)}}).select('prestamo monto estado componentes').lean()
             : []
-        const penalizadoPorPrestamo = sumarPor(penalizaciones.filter(p => p.estado !== 'anulada'), 'prestamo')
+        const componentesVigentes = penalizaciones.flatMap(p => componentesDe(p)
+            .filter(componente => componente.estado !== 'anulada')
+            .map(componente => ({prestamo: p.prestamo, monto: componente.monto})))
+        const penalizadoPorPrestamo = sumarPor(componentesVigentes, 'prestamo')
         const filas = prestamos.map(p => ({
             estudiante: p.usuario ? `${p.usuario.nombres} ${p.usuario.apellidos}` : 'Usuario eliminado',
             cedula: p.usuario?.cedula ?? '',
@@ -167,9 +171,12 @@ const reporteRecursos = async (req, res) => {
             Prestamo.find(filtro).select('recurso estado fechaEntrega devolucion.condicion').lean()
         ])
         const penalizaciones = prestamos.length
-            ? await Penalizacion.find({prestamo: {$in: prestamos.map(p => p._id)}, estado: {$ne: 'anulada'}}).select('recurso monto').lean()
+            ? await Penalizacion.find({prestamo: {$in: prestamos.map(p => p._id)}}).select('recurso monto estado componentes').lean()
             : []
-        const penalizadoPorRecurso = sumarPor(penalizaciones, 'recurso')
+        const componentesVigentes = penalizaciones.flatMap(p => componentesDe(p)
+            .filter(componente => componente.estado !== 'anulada')
+            .map(componente => ({recurso: p.recurso, monto: componente.monto})))
+        const penalizadoPorRecurso = sumarPor(componentesVigentes, 'recurso')
         const filas = recursos.map(r => {
             const suyos = prestamos.filter(p => String(p.recurso) === String(r._id))
             const entregas = suyos.filter(p => USADOS.includes(p.estado))
@@ -204,19 +211,30 @@ const reportePenalizaciones = async (req, res) => {
         const filtro = {}
         const rango = rangoFechas(desde, hasta)
         if(rango) filtro.createdAt = rango
-        if(estado) filtro.estado = estado
         const penalizaciones = await Penalizacion.find(filtro)
             .populate('usuario', 'nombres apellidos cedula correo')
             .populate('recurso', 'nombre')
             .sort({createdAt: -1})
             .lean()
-        const filas = penalizaciones.map(p => ({
+        const filtradas = estado ? penalizaciones.filter(p => coincideEstado(p, estado)) : penalizaciones
+        const textoTipo = (p) => {
+            const tipos = [...new Set(componentesDe(p).map(componente => TIPOS_TEXTO[componente.tipo] ?? componente.tipo))]
+            return tipos.join(' + ')
+        }
+        const filas = filtradas.map(p => ({
             estudiante: p.usuario ? `${p.usuario.nombres} ${p.usuario.apellidos}` : 'Usuario eliminado',
             cedula: p.usuario?.cedula ?? '',
             correo: p.usuario?.correo ?? '',
             recurso: p.recurso?.nombre ?? 'Recurso eliminado',
-            tipo: TIPOS_TEXTO[p.tipo] ?? p.tipo,
+            tipo: textoTipo(p),
             monto: p.monto,
+            montoPendiente: montoEnEstados(p, ['pendiente', 'en_revision']),
+            desglose: componentesDe(p).map(componente => ({
+                tipo: TIPOS_TEXTO[componente.tipo] ?? componente.tipo,
+                monto: componente.monto,
+                estado: componente.estado,
+                descripcion: componente.descripcion ?? ''
+            })),
             diasAtraso: p.dias ?? '',
             estado: p.estado,
             registradaEl: p.createdAt,
@@ -236,7 +254,7 @@ const reportePenalizaciones = async (req, res) => {
         ]
         responderReporte(res, formato, 'reporte-penalizaciones', columnas, filas, {
             desde: desde ?? null, hasta: hasta ?? null, estado: estado ?? null, total: filas.length,
-            totalMonto: redondear(penalizaciones.filter(p => p.estado !== 'anulada').reduce((s, p) => s + (Number(p.monto) || 0), 0)),
+            totalMonto: redondear(filtradas.reduce((total, p) => total + montoEnEstados(p, ['pendiente', 'en_revision', 'pagada']), 0)),
             penalizaciones: filas
         })
     }catch(error){

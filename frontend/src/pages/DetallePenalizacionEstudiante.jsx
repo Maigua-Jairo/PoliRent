@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import Alerta from '../components/Alerta.jsx'
 import Icon from '../components/Icon.jsx'
@@ -8,18 +8,14 @@ import { tarjeta } from '../components/dashboard/comunes.jsx'
 import { iconos } from '../components/layout/iconos.jsx'
 import { obtenerMensajeError } from '../services/authService.js'
 import { consultarMisPenalizaciones } from '../services/penalizacionService.js'
-
-const ETIQUETAS_TIPO = {
-  atraso: 'Atraso',
-  danio: 'Daño',
-  perdida: 'Pérdida',
-}
+import { etiquetaTipoPenalizacion, tieneEstadoPenalizacion } from '../utils/penalizaciones.js'
 
 const ETIQUETAS_ESTADO = {
   pendiente: 'Pendiente',
   en_revision: 'En revisión',
   pagada: 'Pagada',
   anulada: 'Anulada',
+  parcial: 'Parcial',
 }
 
 const formatearMoneda = (monto) =>
@@ -49,7 +45,11 @@ function DatoDetalle({ etiqueta, valor }) {
 export default function DetallePenalizacionEstudiante() {
   const { id } = useParams()
   const { state } = useLocation()
-  const penalizacionInicial = state?.penalizacion?._id === id ? state.penalizacion : null
+  const coincideId = useCallback(
+    (item) => item?._id === id || item?.componentes?.some((componente) => componente.idOriginal === id),
+    [id],
+  )
+  const penalizacionInicial = coincideId(state?.penalizacion) ? state.penalizacion : null
   const [datos, setDatos] = useState({
     cargando: !penalizacionInicial,
     error: '',
@@ -67,7 +67,7 @@ export default function DetallePenalizacionEstudiante() {
     consultarMisPenalizaciones({}, { signal: controlador.signal })
       .then((respuesta) => {
         if (!controlador.signal.aborted) {
-          const encontrada = respuesta.penalizaciones?.find((item) => item._id === id) ?? null
+          const encontrada = respuesta.penalizaciones?.find(coincideId) ?? null
           setDatos({
             cargando: false,
             error: encontrada ? '' : 'No se encontró la penalización solicitada.',
@@ -82,7 +82,7 @@ export default function DetallePenalizacionEstudiante() {
       })
 
     return () => controlador.abort()
-  }, [id, penalizacionInicial])
+  }, [id, penalizacionInicial, coincideId])
 
   const penalizacion = datos.penalizacion
   const recurso = penalizacion?.recurso
@@ -111,10 +111,13 @@ export default function DetallePenalizacionEstudiante() {
             <dl className="mt-5 grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
               <DatoDetalle etiqueta="ID" valor={penalizacion._id} />
               <DatoDetalle etiqueta="Fecha de registro" valor={formatearFechaHora(penalizacion.fechaRegistro ?? penalizacion.createdAt)} />
-              <DatoDetalle etiqueta="Tipo" valor={ETIQUETAS_TIPO[penalizacion.tipo] ?? penalizacion.tipo} />
+              <DatoDetalle etiqueta="Tipo" valor={etiquetaTipoPenalizacion(penalizacion)} />
               <DatoDetalle etiqueta="Días de atraso" valor={penalizacion.diasAtraso ?? 'No aplica'} />
               <DatoDetalle etiqueta="Horas de atraso" valor={penalizacion.horasAtraso ?? 'No aplica'} />
               <DatoDetalle etiqueta="Monto" valor={formatearMoneda(penalizacion.monto)} />
+              {penalizacion.componentes?.length > 0 && (
+                <DatoDetalle etiqueta="Saldo pendiente o en revisión" valor={formatearMoneda(penalizacion.montoPendiente)} />
+              )}
               <DatoDetalle etiqueta="Estado" valor={ETIQUETAS_ESTADO[penalizacion.estado] ?? penalizacion.estado} />
               <DatoDetalle etiqueta="Fecha de pago" valor={penalizacion.fechaPago ? formatearFechaHora(penalizacion.fechaPago) : 'No registrada'} />
               <DatoDetalle etiqueta="Motivo de anulación" valor={penalizacion.motivoAnulacion || 'No aplica'} />
@@ -124,6 +127,69 @@ export default function DetallePenalizacionEstudiante() {
               </div>
             </dl>
           </section>
+
+          {penalizacion.componentes?.length > 0 && (
+            <section aria-labelledby="titulo-desglose-penalizacion" className={`${tarjeta} overflow-hidden`}>
+              <div className="p-5 sm:p-7">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 id="titulo-desglose-penalizacion" className="text-lg font-bold text-epn-900 dark:text-white">Desglose por concepto</h2>
+                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                      Cada concepto conserva su estado y comprobante de forma independiente.
+                    </p>
+                  </div>
+                  {tieneEstadoPenalizacion(penalizacion, ['pendiente', 'en_revision']) && (
+                    <button
+                      type="button"
+                      onClick={() => setPenalizacionComprobante(penalizacion)}
+                      className="rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+                    >
+                      Subir comprobante
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[640px] text-left text-sm">
+                  <thead className="bg-slate-50 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                    <tr>
+                      {['Concepto', 'Descripción', 'Monto', 'Estado', 'Comprobante'].map((columna) => (
+                        <th key={columna} scope="col" className="px-5 py-3">{columna}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {penalizacion.componentes.map((componente, indice) => (
+                      <tr key={componente.idOriginal ?? `${componente.tipo}-${indice}`} className="text-slate-700 dark:text-slate-300">
+                        <td className="px-5 py-3 font-semibold">{etiquetaTipoPenalizacion(componente)}</td>
+                        <td className="px-5 py-3">{componente.descripcion || '—'}</td>
+                        <td className="whitespace-nowrap px-5 py-3">{formatearMoneda(componente.monto)}</td>
+                        <td className="px-5 py-3">{ETIQUETAS_ESTADO[componente.estado] ?? componente.estado}</td>
+                        <td className="max-w-64 px-5 py-3">
+                          {componente.comprobante?.url ? (
+                            <div className="space-y-1">
+                              <a className="font-semibold text-brand-700 underline dark:text-brand-300" href={componente.comprobante.url} target="_blank" rel="noopener noreferrer">
+                                Ver comprobante
+                              </a>
+                              <p className="text-xs">Método: {componente.comprobante.metodoPago === 'transferencia' ? 'Transferencia' : 'Depósito'}</p>
+                              <p className="break-words text-xs">Referencia: {componente.comprobante.referencia || 'No indicada'}</p>
+                              <p className="text-xs">Enviado: {formatearFechaHora(componente.comprobante.subidoEn)}</p>
+                              <p className="break-words text-xs">Observaciones: {componente.comprobante.observaciones || 'No indicadas'}</p>
+                            </div>
+                          ) : '—'}
+                          {componente.motivoRechazoComprobante && (
+                            <p className="mt-1 break-words text-xs text-amber-700 dark:text-amber-300">
+                              Rechazado: {componente.motivoRechazoComprobante}
+                            </p>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
 
           <section aria-labelledby="titulo-recurso-penalizacion" className={`${tarjeta} p-5 sm:p-7`}>
             <h2 id="titulo-recurso-penalizacion" className="text-lg font-bold text-epn-900 dark:text-white">Recurso asociado</h2>
@@ -136,10 +202,10 @@ export default function DetallePenalizacionEstudiante() {
             </div>
           </section>
 
-          <section aria-labelledby="titulo-comprobante-penalizacion" className={`${tarjeta} p-5 sm:p-7`}>
+          {!penalizacion.componentes?.length && <section aria-labelledby="titulo-comprobante-penalizacion" className={`${tarjeta} p-5 sm:p-7`}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 id="titulo-comprobante-penalizacion" className="text-lg font-bold text-epn-900 dark:text-white">Comprobante de pago</h2>
-              {['pendiente', 'en_revision'].includes(penalizacion.estado) && (
+              {tieneEstadoPenalizacion(penalizacion, ['pendiente', 'en_revision']) && (
                 <button
                   type="button"
                   onClick={() => setPenalizacionComprobante(penalizacion)}
@@ -176,7 +242,7 @@ export default function DetallePenalizacionEstudiante() {
             ) : (
               <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">No hay un comprobante registrado.</p>
             )}
-          </section>
+          </section>}
         </>
       )}
 
@@ -189,7 +255,7 @@ export default function DetallePenalizacionEstudiante() {
           setDatos((actuales) => ({ ...actuales, cargando: true }))
           consultarMisPenalizaciones()
             .then((respuesta) => {
-              const encontrada = respuesta.penalizaciones?.find((item) => item._id === id) ?? null
+              const encontrada = respuesta.penalizaciones?.find(coincideId) ?? null
               setDatos({ cargando: false, error: '', penalizacion: encontrada })
             })
             .catch((error) => setDatos({ cargando: false, error: obtenerMensajeError(error), penalizacion }))

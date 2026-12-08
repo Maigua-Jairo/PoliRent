@@ -668,13 +668,13 @@ const validarAnulacion = (req, res, next) => {
     next()
 }
 
-// datos del comprobante de pago (multipart): metodo, referencia y observaciones
+// datos del comprobante de pago (multipart): metodo, referencia opcional y observaciones
 const validarComprobante = (req, res, next) => {
     const {metodoPago, referencia, observaciones} = req.body ?? {}
     if(metodoPago !== undefined && !['deposito', 'transferencia'].includes(metodoPago)){
         return res.status(400).json({msg: 'Selecciona un metodo de pago valido'})
     }
-    if(typeof referencia !== 'string' || referencia.trim().length < 3 || referencia.trim().length > 50){
+    if(referencia !== undefined && (typeof referencia !== 'string' || referencia.trim().length < 3 || referencia.trim().length > 50)){
         return res.status(400).json({msg: 'La referencia debe tener entre 3 y 50 caracteres'})
     }
     if(observaciones !== undefined && (typeof observaciones !== 'string' || observaciones.length > 200)){

@@ -222,8 +222,8 @@ const DESCRIPCIONES = {
     incompleto: 'Recurso devuelto incompleto'
 }
 
-// penalizaciones de una devolucion. El precio es por unidad y se multiplica por la cantidad prestada;
-// el total de un mismo prestamo nunca supera precio x cantidad
+// penalizaciones de una devolucion. Cada concepto se calcula sobre precio x cantidad y, cuando coinciden,
+// se suman; el tope aplica al calculo del atraso, no al total conjunto.
 const calcularPenalizaciones = ({precio, cantidad = 1, fechaRetiro = null, fechaDevolucion, fechaDevolucionReal, condicion = 'bueno'}) => {
     const unidades = cantidadValida(cantidad)
     const base = (Number(precio) || 0) * unidades
@@ -234,23 +234,20 @@ const calcularPenalizaciones = ({precio, cantidad = 1, fechaRetiro = null, fecha
 
     if(condicion === 'perdido'){
         penalizaciones.push({tipo: 'perdida', monto: redondear(Math.min(base * t.perdida / 100, tope)), descripcion: 'Recurso perdido'})
-    }else{
-        if(['danado', 'incompleto'].includes(condicion)){
-            penalizaciones.push({tipo: 'danio', monto: redondear(Math.min(base * t.danio / 100, tope)), descripcion: DESCRIPCIONES[condicion]})
-        }
-        const atraso = calcularPenalizacionAtraso({fechaRetiro, fechaDevolucion, fechaReal: fechaDevolucionReal, precio, cantidad: unidades})
-        if(atraso.unidades > 0){
-            const acumulado = penalizaciones.reduce((s, p) => s + p.monto, 0)
-            const monto = redondear(Math.max(0, Math.min(atraso.monto, tope - acumulado)))
-            const porHora = atraso.tipoCalculo === 'hora'
-            penalizaciones.push({
-                tipo: 'atraso', monto, dias: atraso.dias,
-                ...(porHora ? {horas: atraso.horas} : {}),
-                descripcion: porHora
-                    ? `Atraso de ${atraso.horas} hora(s) en la devolucion (prestamo del mismo dia)`
-                    : `Atraso de ${atraso.dias} dia(s) en la devolucion`
-            })
-        }
+    }else if(['danado', 'incompleto'].includes(condicion)){
+        penalizaciones.push({tipo: 'danio', monto: redondear(Math.min(base * t.danio / 100, tope)), descripcion: DESCRIPCIONES[condicion]})
+    }
+
+    const atraso = calcularPenalizacionAtraso({fechaRetiro, fechaDevolucion, fechaReal: fechaDevolucionReal, precio, cantidad: unidades})
+    if(atraso.unidades > 0){
+        const porHora = atraso.tipoCalculo === 'hora'
+        penalizaciones.push({
+            tipo: 'atraso', monto: atraso.monto, dias: atraso.dias,
+            ...(porHora ? {horas: atraso.horas} : {}),
+            descripcion: porHora
+                ? `Atraso de ${atraso.horas} hora(s) en la devolucion (prestamo del mismo dia)`
+                : `Atraso de ${atraso.dias} dia(s) en la devolucion`
+        })
     }
     const validas = penalizaciones.filter(p => p.monto > 0)
     return {penalizaciones: validas, total: redondear(validas.reduce((s, p) => s + p.monto, 0)), sinPrecio: false}
@@ -272,6 +269,7 @@ const textoTerminos = () => {
             `Por cada dia o fraccion de atraso en la devolucion pagaras el ${t.atrasoPorDia} % del precio del recurso, hasta un maximo del ${t.tope} %.`,
             `Si el retiro y la devolucion son el mismo dia, el atraso se cobra por hora o fraccion: ${t.atrasoPorHora} % del precio por hora, hasta el ${t.atrasoPorDia} % el primer dia.`,
             'El precio es por unidad: si pides varias unidades, las penalizaciones se multiplican por la cantidad.',
+            'Si coinciden el atraso y una devolucion danada, incompleta o perdida, sus penalizaciones se suman; el tope del atraso no limita el monto por la condicion.',
             `La entrega y la devolucion solo se realizan entre las ${h.inicio} y las ${h.fin} (hora de Ecuador), de lunes a viernes: no se atiende los fines de semana.`,
             'Si no devuelves el recurso, la asociacion contactara a tu docente de referencia.',
             'Mientras tengas penalizaciones pendientes no podras solicitar nuevos recursos.',

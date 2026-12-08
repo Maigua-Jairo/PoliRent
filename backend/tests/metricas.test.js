@@ -96,6 +96,7 @@ describe('Resumen de penalizaciones', () => {
             enRevision: {cantidad: 1, monto: 8},
             pagadas: {cantidad: 2, monto: 22.5},
             anuladas: {cantidad: 1},
+            parciales: {cantidad: 0},
             montoPorTipo: {atraso: 7.5, danio: 28, perdida: 0}
         })
     })

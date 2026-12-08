@@ -2,6 +2,7 @@ import Penalizacion, {ESTADOS_DEUDA} from '../models/Penalizacion.js'
 import Prestamo from '../models/Prestamo.js'
 import {calcularPenalizacionAtraso} from './politicasHelper.js'
 import {cantidadDe, retiroProgramado} from './disponibilidadHelper.js'
+import {montoEnEstados} from './penalizacionCompuestaHelper.js'
 
 const redondear = (x) => Math.round(x * 100) / 100
 const sumar = (lista, campo) => redondear(lista.reduce((s, item) => s + (Number(item[campo]) || 0), 0))
@@ -10,8 +11,12 @@ const formatoDolares = (monto) => `$${(Number(monto) || 0).toFixed(2)}`
 // deuda del estudiante: penalizaciones pendientes y en revision (el comprobante aun no se confirma).
 // total = las dos juntas (bloquean nuevas solicitudes); enRevision = la parte que el administrador esta verificando
 const deudaPenalizaciones = async (usuarioId) => {
-    const deudas = await Penalizacion.find({usuario: usuarioId, estado: {$in: ESTADOS_DEUDA}}).select('monto estado').lean()
-    return {total: sumar(deudas, 'monto'), enRevision: sumar(deudas.filter(p => p.estado === 'en_revision'), 'monto')}
+    const deudas = await Penalizacion.find({usuario: usuarioId, estado: {$in: ESTADOS_DEUDA}})
+        .select('monto estado componentes').lean()
+    return {
+        total: redondear(deudas.reduce((total, penalizacion) => total + montoEnEstados(penalizacion, ESTADOS_DEUDA), 0)),
+        enRevision: redondear(deudas.reduce((total, penalizacion) => total + montoEnEstados(penalizacion, ['en_revision']), 0))
+    }
 }
 
 // suma de lo que el estudiante adeuda (pendientes + en revision)

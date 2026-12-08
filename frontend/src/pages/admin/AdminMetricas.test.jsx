@@ -46,6 +46,7 @@ beforeEach(() => {
       penalizaciones: {
         pendientes: { cantidad: 2, monto: 35.5 },
         enRevision: { cantidad: 1, monto: 8 },
+        parciales: { cantidad: 1 },
         pagadas: { cantidad: 1, monto: 10 },
         anuladas: { cantidad: 1 },
         montoPorTipo: { atraso: 5.5, danio: 30, perdida: 10 },
@@ -91,6 +92,7 @@ describe('Métricas y reportes', () => {
     expect(screen.getByText('Usuarios Activos').nextElementSibling).toHaveTextContent('2')
     expect(screen.getByText('2 préstamos')).toBeInTheDocument()
     expect(screen.getByText('Pendientes').nextElementSibling).toHaveTextContent('2')
+    expect(screen.getByText('Parciales').nextElementSibling).toHaveTextContent('1')
     expect(screen.getByText('Daños frecuentes')).toBeInTheDocument()
     expect(screen.getByText('65 % de ocupación')).toBeInTheDocument()
     const recaudacion = within(screen.getByRole('region', { name: 'Recaudación de penalizaciones' }))

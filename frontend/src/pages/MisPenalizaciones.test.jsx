@@ -67,6 +67,26 @@ const respuestaConComprobante = {
     },
   ],
 }
+const respuestaCompuesta = {
+  total: 1,
+  totalAdeudado: 4,
+  totalEnRevision: 0,
+  penalizaciones: [{
+    _id: 'pen-compuesta',
+    tipo: 'compuesta',
+    monto: 10,
+    montoPendiente: 4,
+    montoPagado: 6,
+    descripcion: 'Recurso dañado; atraso',
+    estado: 'parcial',
+    createdAt: '2026-11-10T10:00:00.000Z',
+    recurso: { _id: 'recurso-1', nombre: 'Laptop de laboratorio', precio: 600 },
+    componentes: [
+      { idOriginal: 'pen-antigua', tipo: 'danio', monto: 6, estado: 'pagada', descripcion: 'Daño reportado' },
+      { idOriginal: 'pen-atraso', tipo: 'atraso', monto: 4, estado: 'pendiente', descripcion: 'Atraso de 1 hora' },
+    ],
+  }],
+}
 
 const renderEn = (ruta = '/penalizaciones') =>
   render(
@@ -92,6 +112,32 @@ beforeEach(() => {
 })
 
 describe('Mis penalizaciones', () => {
+  test('muestra el estado parcial y el saldo pendiente al subir un comprobante', async () => {
+    const user = userEvent.setup()
+    penalizacionService.consultarMisPenalizaciones.mockResolvedValue(respuestaCompuesta)
+    renderEn()
+
+    const historial = within(await screen.findByRole('table', { name: 'Historial de penalizaciones del estudiante' }))
+    expect(historial.getByText('Daño + Atraso')).toBeInTheDocument()
+    expect(historial.getByText('Parcial')).toBeInTheDocument()
+    await user.click(historial.getByRole('button', { name: 'Subir comprobante' }))
+    const dialogo = within(screen.getByRole('alertdialog'))
+    expect(dialogo.getByText(/\$.*4,00/)).toBeInTheDocument()
+  })
+
+  test('muestra en el detalle los componentes y sus estados propios', async () => {
+    const user = userEvent.setup()
+    penalizacionService.consultarMisPenalizaciones.mockResolvedValue(respuestaCompuesta)
+    renderEn()
+
+    await user.click(await screen.findByRole('link', { name: 'Ver detalle de la penalización de Laptop de laboratorio' }))
+    expect(await screen.findByRole('heading', { name: 'Desglose por concepto' })).toBeInTheDocument()
+    expect(screen.getByText('Daño reportado')).toBeInTheDocument()
+    expect(screen.getByText('Atraso de 1 hora')).toBeInTheDocument()
+    expect(screen.getByText('Pagada')).toBeInTheDocument()
+    expect(screen.getByText('Pendiente')).toBeInTheDocument()
+  })
+
   test('muestra la deuda, el atraso en curso y el historial personal', async () => {
     renderEn()
 
@@ -147,7 +193,7 @@ describe('Mis penalizaciones', () => {
     expect(screen.getByText('Comprobante de pago')).toBeInTheDocument()
   })
 
-  test('permite enviar un comprobante y muestra el estado, la referencia y el total en revisión', async () => {
+  test('permite enviar un comprobante sin referencia y muestra el estado y el total en revisión', async () => {
     const usuarioInterfaz = userEvent.setup()
     penalizacionService.consultarMisPenalizaciones
       .mockResolvedValueOnce(respuesta)
@@ -156,18 +202,19 @@ describe('Mis penalizaciones', () => {
 
     await usuarioInterfaz.click(await screen.findByRole('button', { name: 'Subir comprobante' }))
     const dialogo = within(screen.getByRole('alertdialog'))
+    expect(dialogo.getByText('Monto a depositar o transferir')).toBeInTheDocument()
+    expect(dialogo.getByText(/\$.*12,00/)).toBeInTheDocument()
     await usuarioInterfaz.click(dialogo.getByRole('radio', { name: 'Transferencia' }))
     expect(dialogo.getByText('QR para transferencia')).toBeInTheDocument()
     const archivo = new File(['imagen'], 'pago.png', { type: 'image/png' })
     await usuarioInterfaz.upload(dialogo.getByLabelText(/Comprobante/), archivo)
-    await usuarioInterfaz.type(dialogo.getByLabelText(/Referencia/), 'TRX-123')
+    expect(dialogo.queryByLabelText(/Referencia/)).not.toBeInTheDocument()
     await usuarioInterfaz.type(dialogo.getByLabelText(/Observaciones/), 'Transferencia del día')
     await usuarioInterfaz.click(dialogo.getByRole('button', { name: 'Enviar comprobante' }))
 
     expect(penalizacionService.enviarComprobante).toHaveBeenCalledWith('penalizacion-1', {
       comprobante: archivo,
       metodoPago: 'transferencia',
-      referencia: 'TRX-123',
       observaciones: 'Transferencia del día',
     })
     const historial = within(await screen.findByRole('table', { name: 'Historial de penalizaciones del estudiante' }))
@@ -195,23 +242,6 @@ describe('Mis penalizaciones', () => {
     ))
     expect(await screen.findByText('La imagen no es legible')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Subir comprobante' })).toBeInTheDocument()
-  })
-
-  test('rechaza una referencia fuera del rango antes de enviar el formulario', async () => {
-    const usuarioInterfaz = userEvent.setup()
-    renderEn()
-
-    await usuarioInterfaz.click(await screen.findByRole('button', { name: 'Subir comprobante' }))
-    const dialogo = within(screen.getByRole('alertdialog'))
-    await usuarioInterfaz.upload(
-      dialogo.getByLabelText(/Comprobante/),
-      new File(['imagen'], 'pago.png', { type: 'image/png' }),
-    )
-    await usuarioInterfaz.type(dialogo.getByLabelText(/Referencia/), 'AB')
-    await usuarioInterfaz.click(dialogo.getByRole('button', { name: 'Enviar comprobante' }))
-
-    expect(await dialogo.findByRole('alert')).toHaveTextContent('La referencia debe tener entre 3 y 50 caracteres')
-    expect(penalizacionService.enviarComprobante).not.toHaveBeenCalled()
   })
 
   test('requiere sesión de estudiante para entrar', () => {
