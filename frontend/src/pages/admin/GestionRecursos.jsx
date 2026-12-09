@@ -6,9 +6,15 @@ import Icon from '../../components/Icon.jsx'
 import EtiquetaEstado from '../../components/recursos/EtiquetaEstado.jsx'
 import ImagenRecurso from '../../components/recursos/ImagenRecurso.jsx'
 import { ErrorRecursos, SinRecursos } from '../../components/recursos/EstadosLista.jsx'
-import { Esqueleto, tarjeta } from '../../components/dashboard/comunes.jsx'
+import {
+  botonAdmin,
+  cabeceraTablaAdmin,
+  Esqueleto,
+  tarjetaAdmin,
+  subtituloPaginaAdmin,
+  tituloPaginaAdmin,
+} from '../../components/dashboard/comunes.jsx'
 import { iconos } from '../../components/layout/iconos.jsx'
-import { btnPrimary } from '../../components/auth/authStyles.jsx'
 import FiltrosTablaAdmin from '../../components/admin/FiltrosTablaAdmin.jsx'
 import useFiltrosRecursos from '../../hooks/useFiltrosRecursos.js'
 import useRecursos from '../../hooks/useRecursos.js'
@@ -16,9 +22,9 @@ import { eliminarRecurso } from '../../services/recursoService.js'
 import { obtenerMensajeError } from '../../services/authService.js'
 import { buscarCategoria, ESTADOS } from '../../utils/recursos.jsx'
 
-const btnNuevo = btnPrimary.replace('w-full', 'w-full sm:w-auto').replace('px-6 py-3', 'px-5 py-2.5 text-sm')
+const btnNuevo = `${botonAdmin} w-full sm:w-auto`
 const btnIcono =
-  'grid h-9 w-9 place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-brand-600 focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-brand-400'
+  'grid h-9 w-9 place-items-center rounded-lg text-polirent-deep/75 transition-colors hover:bg-polirent-cyan/15 hover:text-polirent-deep focus-visible:outline-2 focus-visible:outline-polirent-cyan dark:text-polirent-cyan dark:hover:bg-polirent-cyan/10 dark:hover:text-white'
 const columnas = 'md:grid md:grid-cols-[6rem_minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,1fr)_8rem] md:items-center md:gap-4'
 
 /* ---------- Gestión de recursos del administrador (HU-003) ---------- */
@@ -94,14 +100,14 @@ export default function GestionRecursos() {
                 <span className="min-w-0">
                   <Link
                     to={`/recursos/${r._id}`}
-                    className="block truncate text-sm font-semibold text-epn-900 hover:text-brand-600 hover:underline dark:text-white dark:hover:text-brand-400"
+                    className="block truncate text-sm font-semibold text-polirent-deep hover:text-[#01384f] hover:underline dark:text-white dark:hover:text-polirent-cyan"
                   >
                     {r.nombre}
                   </Link>
-                  <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{r.descripcion || 'Sin descripción'}</span>
+                  <span className="block truncate text-xs text-slate-600 dark:text-slate-300">{r.descripcion || 'Sin descripción'}</span>
                 </span>
               </div>
-              <span className="min-w-0 truncate text-center text-sm text-slate-500 dark:text-slate-400">{buscarCategoria(r.categoria).etiqueta}</span>
+              <span className="min-w-0 truncate text-center text-sm text-slate-600 dark:text-slate-300">{buscarCategoria(r.categoria).etiqueta}</span>
               <span className="flex justify-center">
                 <EtiquetaEstado estado={r.estado} />
               </span>
@@ -133,8 +139,8 @@ export default function GestionRecursos() {
   return (
     <div className="space-y-6 motion-safe:animate-aparecer">
       <div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-epn-900 dark:text-white">Gestión de Recursos</h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Administra las herramientas, categorías y disponibilidad.</p>
+        <h1 className={tituloPaginaAdmin}>Gestión de Recursos</h1>
+        <p className={subtituloPaginaAdmin}>Administra las herramientas, categorías y disponibilidad.</p>
       </div>
 
       <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta>
@@ -151,16 +157,16 @@ export default function GestionRecursos() {
         {nuevo}
       </div>
 
-      <section aria-label="Recursos" className={`${tarjeta} overflow-hidden`}>
+      <section aria-label="Recursos" className={`${tarjetaAdmin} overflow-hidden`}>
         <div
           className="scroll-tabla max-h-[70vh] overflow-y-auto overflow-x-hidden"
           role="region"
           aria-label="Lista de herramientas"
           tabIndex={0}
         >
-          <div className="scroll-progreso sticky top-0 z-20 -mb-[3px] h-[3px] bg-brand-500" aria-hidden="true" />
+          <div className="scroll-progreso sticky top-0 z-20 -mb-[3px] h-[3px] bg-polirent-cyan" aria-hidden="true" />
           <div
-            className={`sticky top-[3px] z-10 hidden border-b border-slate-200 bg-slate-50 px-6 py-3 text-xs font-bold tracking-wide text-slate-600 uppercase md:grid dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 ${columnas}`}
+            className={`sticky top-[3px] z-10 hidden border-b border-polirent-cyan/20 px-6 py-3 text-xs font-bold tracking-wide uppercase md:grid dark:border-polirent-cyan/15 ${cabeceraTablaAdmin} ${columnas}`}
             aria-hidden="true"
           >
             <span>ID</span>

@@ -10,10 +10,10 @@ const lupa = (
 )
 
 const chip = (activo) =>
-  `inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${
+  `inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-polirent-cyan ${
     activo
-      ? 'bg-epn-900 text-white shadow-md dark:bg-brand-500'
-      : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-800 dark:hover:bg-slate-800'
+      ? 'bg-polirent-deep text-white shadow-md dark:bg-polirent-cyan dark:text-[#012434]'
+      : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-polirent-cyan/10 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-800 dark:hover:bg-slate-800'
   }`
 
 /* ---------- Búsqueda + filtros por categoría y estado ---------- */

@@ -4,7 +4,13 @@ import Alerta from '../Alerta.jsx'
 import DialogoConfirmacion from '../DialogoConfirmacion.jsx'
 import Icon from '../Icon.jsx'
 import { iconos } from '../layout/iconos.jsx'
-import { CabeceraSeccion, Esqueleto, tarjeta } from '../dashboard/comunes.jsx'
+import {
+  CabeceraSeccion,
+  Esqueleto,
+  tarjetaAdmin,
+  cabeceraTablaAdmin,
+  tituloSeccionAdmin,
+} from '../dashboard/comunes.jsx'
 import { CATEGORIAS } from '../../utils/recursos.jsx'
 import { obtenerMensajeError } from '../../services/authService.js'
 import {
@@ -46,6 +52,8 @@ const textoBusqueda = (valor) =>
 
 const nombreUsuario = (usuario) =>
   [usuario?.nombres, usuario?.apellidos].filter(Boolean).join(' ') || 'Estudiante no disponible'
+const controlFiltroAdmin =
+  'mt-1.5 w-full rounded-lg border border-polirent-cyan/35 bg-white px-3 py-2 text-sm font-normal text-polirent-deep placeholder:text-slate-400 focus:border-polirent-cyan focus:ring-4 focus:ring-polirent-cyan/20 focus:outline-none dark:border-polirent-cyan/25 dark:bg-slate-800 dark:text-slate-100'
 
 export default function PenalizacionesAdmin({
   penalizaciones,
@@ -129,18 +137,18 @@ export default function PenalizacionesAdmin({
   const recursoAccion = accion?.penalizacion?.recurso?.nombre ?? 'el recurso'
 
   return (
-    <section aria-labelledby="titulo-penalizaciones-admin" className={`${tarjeta} overflow-hidden`}>
+    <section aria-labelledby="titulo-penalizaciones-admin" className={`${tarjetaAdmin} overflow-hidden`}>
       <div className="p-5 pb-4">
-        <CabeceraSeccion id="titulo-penalizaciones-admin" titulo="Penalizaciones" />
+        <CabeceraSeccion id="titulo-penalizaciones-admin" titulo="Penalizaciones" tema="admin" />
         <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-500 dark:text-slate-400">
           <span>{total} {total === 1 ? 'registro' : 'registros'}</span>
           <span>
             Pendiente de pago:{' '}
-            <strong className="font-semibold text-epn-900 dark:text-white">{formatearMoneda(totalPendiente)}</strong>
+            <strong className="font-semibold text-polirent-deep dark:text-polirent-lime">{formatearMoneda(totalPendiente)}</strong>
           </span>
           <span>
             En revisión:{' '}
-            <strong className="font-semibold text-epn-900 dark:text-white">{formatearMoneda(totalEnRevision)}</strong>
+            <strong className="font-semibold text-polirent-deep dark:text-polirent-lime">{formatearMoneda(totalEnRevision)}</strong>
           </span>
         </div>
         <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
@@ -149,7 +157,7 @@ export default function PenalizacionesAdmin({
       </div>
 
       <div className="grid gap-3 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-5">
-        <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+        <label className="text-xs font-semibold text-polirent-deep dark:text-slate-200">
           Buscar estudiante
           <input
             type="search"
@@ -157,10 +165,10 @@ export default function PenalizacionesAdmin({
             onChange={actualizarFiltro('estudiante')}
             placeholder="Nombre, correo o cédula"
             aria-label="Buscar por estudiante"
-            className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-800 placeholder:text-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className={controlFiltroAdmin}
           />
         </label>
-        <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+        <label className="text-xs font-semibold text-polirent-deep dark:text-slate-200">
           Estado
           <select
             value={filtros.estado}
@@ -170,53 +178,53 @@ export default function PenalizacionesAdmin({
               onCambiarEstado?.(value)
             }}
             aria-label="Filtrar por estado"
-            className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-800 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className={controlFiltroAdmin}
           >
             <option value="">Todos los estados</option>
             {ESTADOS.map((estado) => <option key={estado.valor} value={estado.valor}>{estado.etiqueta}</option>)}
           </select>
         </label>
-        <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+        <label className="text-xs font-semibold text-polirent-deep dark:text-slate-200">
           Tipo de recurso
           <select
             value={filtros.categoria}
             onChange={actualizarFiltro('categoria')}
             aria-label="Filtrar por tipo de recurso"
-            className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-800 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className={controlFiltroAdmin}
           >
             <option value="">Todos los tipos</option>
             {CATEGORIAS.map((categoria) => <option key={categoria.valor} value={categoria.valor}>{categoria.etiqueta}</option>)}
           </select>
         </label>
-        <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+        <label className="text-xs font-semibold text-polirent-deep dark:text-slate-200">
           Fecha desde
           <input
             type="date"
             value={filtros.desde}
             onChange={actualizarFiltro('desde')}
             aria-label="Fecha desde"
-            className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-800 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className={controlFiltroAdmin}
           />
         </label>
-        <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+        <label className="text-xs font-semibold text-polirent-deep dark:text-slate-200">
           Fecha hasta
           <input
             type="date"
             value={filtros.hasta}
             onChange={actualizarFiltro('hasta')}
             aria-label="Fecha hasta"
-            className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-800 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className={controlFiltroAdmin}
           />
         </label>
         <div className="flex items-center justify-between gap-3 sm:col-span-2 xl:col-span-5">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-600 dark:text-slate-300">
             Mostrando {visibles.length} de {total} penalizaciones
           </p>
           <button
             type="button"
             onClick={limpiarFiltros}
             disabled={!filtros.estudiante && !filtros.estado && !filtros.categoria && !filtros.desde && !filtros.hasta}
-            className="text-xs font-semibold text-brand-700 hover:underline disabled:cursor-not-allowed disabled:opacity-50 dark:text-brand-300"
+            className="text-xs font-semibold text-polirent-deep hover:underline disabled:cursor-not-allowed disabled:opacity-50 dark:text-polirent-cyan"
           >
             Limpiar filtros
           </button>
@@ -241,14 +249,14 @@ export default function PenalizacionesAdmin({
         <div className="max-h-[36rem] overflow-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
             <caption className="sr-only">Listado de penalizaciones registradas</caption>
-            <thead className="sticky top-0 bg-slate-50 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            <thead className={`sticky top-0 text-xs font-bold ${cabeceraTablaAdmin}`}>
               <tr>
                 {['ID', 'Estudiante', 'Tipo', 'Monto', 'Precio del recurso', 'Estado', 'Acciones'].map((columna) => (
                   <th key={columna} scope="col" className="px-4 py-3">{columna}</th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-polirent-cyan/10 dark:divide-polirent-cyan/10">
               {visibles.map((penalizacion, indice) => {
                 const usuario = penalizacion.usuario
                 const recurso = penalizacion.recurso
@@ -258,16 +266,16 @@ export default function PenalizacionesAdmin({
                     state={{ penalizacion }}
                     aria-label={`Ver detalle de penalización de ${nombreUsuario(usuario)}`}
                     title="Ver detalle"
-                    className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:border-slate-700 dark:text-slate-300 dark:hover:border-brand-500/50 dark:hover:bg-brand-500/10 dark:hover:text-brand-300"
+                    className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-polirent-cyan/35 text-polirent-deep transition-colors hover:border-polirent-cyan hover:bg-polirent-cyan/10 hover:text-polirent-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-polirent-cyan dark:border-polirent-cyan/25 dark:text-polirent-cyan dark:hover:bg-polirent-cyan/10 dark:hover:text-white"
                   >
                     <Icon size={17}>{iconos.ojo}</Icon>
                   </Link>
                 )
                 return (
-                  <tr key={penalizacion._id} className="align-top text-slate-700 dark:text-slate-300">
+                  <tr key={penalizacion._id} className="align-top text-slate-700 dark:text-slate-200">
                     <td className="px-4 py-3">{indice + 1}</td>
                     <td className="px-4 py-3">
-                      <p className="font-semibold text-epn-900 dark:text-white">{nombreUsuario(usuario)}</p>
+                      <p className="font-semibold text-polirent-deep dark:text-white">{nombreUsuario(usuario)}</p>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">{etiquetaTipoPenalizacion(penalizacion)}</td>
                     <td className="whitespace-nowrap px-4 py-3 font-semibold">{formatearMoneda(penalizacion.monto)}</td>
@@ -290,7 +298,7 @@ export default function PenalizacionesAdmin({
                             onClick={() => setAccion({ tipo: 'pagar', penalizacion })}
                             disabled={procesando || cargando}
                             aria-label={`Registrar pago de ${nombreUsuario(usuario)} por ${recurso?.nombre ?? 'el recurso'}`}
-                            className="rounded-lg bg-brand-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-50"
+                            className="rounded-lg bg-polirent-deep px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#01384f] focus-visible:outline-2 focus-visible:outline-polirent-cyan disabled:opacity-50 dark:bg-polirent-cyan dark:text-[#012434] dark:hover:bg-[#68d2e3]"
                           >
                             Registrar pago
                           </button>
@@ -347,7 +355,7 @@ export default function PenalizacionesAdmin({
               Se rechazará el comprobante de <strong className="text-slate-800 dark:text-slate-100">{estudianteAccion}</strong> por {recursoAccion}.
               El estudiante podrá enviar uno nuevo.
             </p>
-            <label htmlFor="motivo-rechazo-comprobante" className="mt-4 mb-1.5 block font-semibold text-epn-900 dark:text-slate-200">
+            <label htmlFor="motivo-rechazo-comprobante" className={`mt-4 mb-1.5 block font-semibold ${tituloSeccionAdmin}`}>
               Motivo del rechazo <span className="font-normal text-slate-400">(obligatorio, 3–200 caracteres)</span>
             </label>
             <textarea
@@ -356,7 +364,7 @@ export default function PenalizacionesAdmin({
               value={motivo}
               maxLength={200}
               onChange={(evento) => setMotivo(evento.target.value)}
-              className="w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="w-full resize-y rounded-lg border border-polirent-cyan/35 bg-white px-3 py-2 text-sm text-polirent-deep focus:border-polirent-cyan focus:ring-4 focus:ring-polirent-cyan/20 focus:outline-none dark:border-polirent-cyan/25 dark:bg-slate-800 dark:text-slate-100"
             />
             <p className="mt-1 text-right text-xs text-slate-400">{motivo.length}/200 (mínimo 3 caracteres)</p>
           </>

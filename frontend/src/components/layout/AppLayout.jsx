@@ -10,9 +10,9 @@ import { obtenerMensajeError } from '../../services/authService.js'
 import AsistenteFlotante from '../recomendaciones/AsistenteFlotante.jsx'
 
 const enlace = ({ isActive }) =>
-  `flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-brand-400 ${
+  `flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-polirent-cyan ${
     isActive
-      ? 'bg-brand-500 text-white shadow-lg shadow-brand-500/30'
+      ? 'bg-polirent-lime text-polirent-deep shadow-lg shadow-black/15'
       : 'text-slate-300 hover:bg-white/10 hover:text-white'
   }`
 
@@ -102,7 +102,7 @@ function ItemNavegacion({ item, onNavegar }) {
     )
   }
   return (
-    <NavLink to={to} end={end} onClick={onNavegar} className={enlace}>
+    <NavLink to={to} end={end} onClick={onNavegar} className={({ isActive }) => enlace({ isActive })}>
       <Icon size={20}>{icono}</Icon>
       {etiqueta}
     </NavLink>
@@ -114,7 +114,7 @@ function BarraLateral({ usuario, onNavegar }) {
   const items = navegacionPorRol(usuario).flatMap((grupo) => grupo.items)
 
   return (
-    <div className="flex h-full flex-col bg-epn-950 px-4 py-6 text-white dark:bg-slate-900">
+    <div className="flex h-full flex-col bg-polirent-deep px-4 py-6 text-white dark:bg-[#012434]">
       <Link to={rutaInicio(usuario)} onClick={onNavegar} className="px-2">
         <span className="block text-3xl font-extrabold tracking-tight">PoliRent</span>
         <span className="mt-1 block text-sm leading-snug text-slate-300">
@@ -228,7 +228,7 @@ function Notificaciones() {
         onClick={alternarAbierto}
         aria-expanded={abierto}
         aria-label="Notificaciones"
-        className="relative grid h-10 w-10 place-items-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+        className="relative grid h-10 w-10 place-items-center rounded-xl text-polirent-deep transition-colors hover:bg-polirent-cyan/10 dark:text-polirent-cyan dark:hover:bg-slate-800"
       >
         <Icon size={20}>{iconos.campana}</Icon>
         {noLeidas > 0 && (
@@ -238,11 +238,11 @@ function Notificaciones() {
         )}
       </button>
       {abierto && (
-        <div className="absolute right-0 z-50 mt-2 w-80 rounded-xl bg-white p-3 text-sm text-slate-600 shadow-xl ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700">
+        <div className="absolute right-0 z-50 mt-2 w-80 rounded-xl bg-polirent-surface p-3 text-sm text-slate-600 shadow-xl ring-1 ring-polirent-cyan/25 dark:bg-slate-900 dark:text-slate-300 dark:ring-polirent-cyan/20">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <p className="font-semibold text-slate-800 dark:text-white">Notificaciones</p>
+            <p className="font-semibold text-polirent-cyan">Notificaciones</p>
             {noLeidas > 0 && (
-              <button type="button" onClick={marcarTodas} className="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400">
+              <button type="button" onClick={marcarTodas} className="text-xs font-semibold text-polirent-deep hover:underline dark:text-polirent-cyan">
                 Marcar todas
               </button>
             )}
@@ -253,21 +253,21 @@ function Notificaciones() {
           {!cargando && !error && notificaciones.length > 0 && (
             <ul className="max-h-80 space-y-2 overflow-y-auto">
               {notificaciones.slice(0, 8).map((n) => (
-                <li key={n._id} className={`rounded-lg border p-2 ${n.leida ? 'border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60' : 'border-brand-200 bg-brand-50 dark:border-brand-500/40 dark:bg-brand-500/10'}`}>
+                <li key={n._id} className={`rounded-lg border p-2 ${n.leida ? 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800/60' : 'border-polirent-cyan/40 bg-polirent-cyan/5 dark:border-polirent-cyan/40 dark:bg-polirent-cyan/10'}`}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-start gap-2">
-                      <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white text-brand-600 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-brand-300 dark:ring-slate-700">
+                      <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white text-polirent-deep ring-1 ring-polirent-cyan/30 dark:bg-slate-900 dark:text-polirent-cyan dark:ring-slate-700">
                         <Icon size={15}>{ICONOS_NOTIFICACION[n.tipo] ?? iconos.campana}</Icon>
                       </span>
                       <div className="min-w-0">
-                        <p className="text-[10px] font-bold uppercase tracking-wide text-brand-700 dark:text-brand-300">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-polirent-deep dark:text-polirent-cyan">
                           {ETIQUETAS_NOTIFICACION[n.tipo] ?? 'Notificación'}
                         </p>
                         <p className="text-xs leading-5 text-slate-700 dark:text-slate-200">{n.mensaje}</p>
                       </div>
                     </div>
                     {!n.leida && (
-                      <button type="button" onClick={() => marcarLeida(n._id)} className="shrink-0 text-[10px] font-semibold text-brand-600 hover:underline dark:text-brand-400">
+                      <button type="button" onClick={() => marcarLeida(n._id)} className="shrink-0 text-[10px] font-semibold text-polirent-deep hover:underline dark:text-polirent-cyan">
                         Marcar
                       </button>
                     )}
@@ -305,7 +305,7 @@ function Buscador() {
         onChange={(e) => setTexto(e.target.value)}
         placeholder="Buscar herramientas, categorías o palabras clave..."
         aria-label="Buscar recursos"
-        className="w-full rounded-xl border border-transparent bg-slate-100 py-2.5 pr-4 pl-10 text-sm text-slate-800 placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-900"
+        className="w-full rounded-xl border border-transparent bg-polirent-cyan/5 py-2.5 pr-4 pl-10 text-sm text-slate-800 placeholder:text-slate-400 focus:border-polirent-cyan focus:bg-white focus:ring-4 focus:ring-polirent-cyan/20 focus:outline-none dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-polirent-cyan dark:focus:bg-slate-900 dark:focus:ring-polirent-cyan/20"
       />
     </form>
   )
@@ -317,12 +317,11 @@ export default function AppLayout() {
   const usuario = useAuthStore((state) => state.usuario)
   const [menuMovil, setMenuMovil] = useState(false)
   const sesion = token ? usuario : null
-
   // Todas sus rutas están protegidas: sin sesión, RutaProtegida redirige al login
   if (!sesion) return <Outlet />
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+    <div className="min-h-screen bg-polirent-surface dark:bg-[#071720]">
       {/* Barra lateral fija en escritorio */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 lg:block">
         <BarraLateral usuario={sesion} />
@@ -352,13 +351,13 @@ export default function AppLayout() {
       )}
 
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+        <header className="sticky top-0 z-30 border-b border-polirent-cyan/20 bg-white/95 backdrop-blur dark:border-polirent-cyan/15 dark:bg-slate-900/95">
           <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
             <button
               type="button"
               aria-label="Abrir menú"
               onClick={() => setMenuMovil(true)}
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-slate-700 hover:bg-slate-100 lg:hidden dark:text-slate-200 dark:hover:bg-slate-800"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-polirent-deep hover:bg-polirent-cyan/10 lg:hidden dark:text-polirent-cyan dark:hover:bg-slate-800"
             >
               <Icon size={22}>{iconos.menu}</Icon>
             </button>

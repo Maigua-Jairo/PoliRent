@@ -30,6 +30,7 @@ export default function DialogoCancelarPrestamo({ prestamo, onCerrar, onResultad
       titulo="Cancelar solicitud"
       textoConfirmar="Sí, cancelar"
       textoCancelar="Volver"
+      tonoConfirmar="principal"
       procesando={cancelando}
       confirmarDeshabilitado={!motivoValido || cancelando}
       onConfirmar={confirmar}
@@ -40,7 +41,7 @@ export default function DialogoCancelarPrestamo({ prestamo, onCerrar, onResultad
         <strong className="text-slate-800 dark:text-slate-100">{prestamo?.recurso?.nombre ?? 'este recurso'}</strong>?
         Esta acción no se puede deshacer.
       </p>
-      <label htmlFor="motivo-cancelacion" className="mt-4 mb-1.5 block font-semibold text-epn-900 dark:text-slate-200">
+      <label htmlFor="motivo-cancelacion" className="mt-4 mb-1.5 block font-semibold text-polirent-cyan">
         Motivo de cancelación
       </label>
       <textarea
@@ -49,7 +50,7 @@ export default function DialogoCancelarPrestamo({ prestamo, onCerrar, onResultad
         maxLength={200}
         value={motivo}
         onChange={(evento) => setMotivo(evento.target.value)}
-        className="w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+        className="w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-polirent-cyan focus:ring-4 focus:ring-polirent-cyan/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
       />
       <p className="mt-1 text-right text-xs text-slate-400">{motivo.trim().length}/200 (mínimo 10 caracteres)</p>
     </DialogoConfirmacion>

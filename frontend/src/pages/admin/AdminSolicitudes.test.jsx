@@ -43,6 +43,7 @@ describe('Solicitudes de préstamo del administrador', () => {
   test('muestra el estado Pendiente en el filtro y omite Devuelto', () => {
     renderAdminSolicitudes()
 
+    expect(screen.getByRole('heading', { name: 'Solicitudes de préstamo' })).toHaveClass('text-polirent-cyan', 'dark:text-polirent-cyan')
     const region = screen.getByRole('region', { name: 'Tabla de solicitudes de préstamo' })
     expect(region).toHaveAttribute('tabindex', '0')
     expect(region).toHaveClass('max-h-[70vh]', 'overflow-y-auto', 'overflow-x-hidden', 'scroll-tabla')
@@ -77,7 +78,7 @@ describe('Solicitudes de préstamo del administrador', () => {
       tabla.getByRole('button', { name: 'Aprobar solicitud de Ana Pérez para Libro de cálculo' }),
       tabla.getByRole('button', { name: 'Rechazar solicitud de Ana Pérez para Libro de cálculo' }),
     ]) {
-      expect(accion).toHaveClass('h-9', 'w-9', 'text-brand-600/70', 'hover:bg-brand-500/10')
+      expect(accion).toHaveClass('h-9', 'w-9', 'text-polirent-deep/80', 'hover:bg-polirent-cyan/10')
       expect(accion.querySelector('svg')).toHaveAttribute('stroke-width', '2')
     }
   })

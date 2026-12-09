@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest'
-import { columnasReportePrestamos, columnasReporteRecursos, columnasReportePenalizaciones, generarReportePDF } from './reportePDF.js'
+import {
+  columnasReportePrestamos,
+  columnasReporteRecursos,
+  columnasReportePenalizaciones,
+  generarReportePDF,
+  obtenerMotivosIncidente,
+} from './reportePDF.js'
 
 const rango = { desde: '2026-10-01', hasta: '2026-10-31' }
 const reportes = [
@@ -33,6 +39,30 @@ describe('generarReportePDF', () => {
       'Retiro programado',
       'Entrega real',
     ]))
+  })
+
+  test('omite la penalización total del reporte de préstamos', () => {
+    expect(columnasReportePrestamos).not.toContain('Penalización total')
+  })
+
+  test('muestra la cantidad de préstamos y los motivos de incidentes en recursos', () => {
+    expect(columnasReporteRecursos).toContain('Cantidad de préstamos')
+    expect(columnasReporteRecursos).toContain('Motivo del incidente')
+    expect(columnasReporteRecursos).not.toContain('Veces prestado')
+    expect(columnasReporteRecursos).not.toContain('Penalizado')
+    expect(obtenerMotivosIncidente('Proyector', [
+      { recurso: 'Proyector', condicion: 'danado' },
+      { recurso: 'Proyector', condicion: 'perdido' },
+      { recurso: 'Libro', condicion: 'incompleto' },
+    ])).toBe('Dañado, Perdido')
+    expect(obtenerMotivosIncidente('Libro', [])).toBe('Sin incidentes')
+  })
+
+  test('renombra las fechas del reporte de penalizaciones', () => {
+    expect(columnasReportePenalizaciones).toContain('Registro')
+    expect(columnasReportePenalizaciones).toContain('Pago')
+    expect(columnasReportePenalizaciones).not.toContain('Registrada el')
+    expect(columnasReportePenalizaciones).not.toContain('Pagada el')
   })
 
   test('ninguno de los tres reportes incluye la columna Facultad', () => {

@@ -5,9 +5,15 @@ import Icon from '../components/Icon.jsx'
 import ImagenRecurso from '../components/recursos/ImagenRecurso.jsx'
 import EtiquetaPrestamo from '../components/prestamos/EtiquetaPrestamo.jsx'
 import DialogoCancelarPrestamo from '../components/prestamos/DialogoCancelarPrestamo.jsx'
-import { Esqueleto, tarjeta } from '../components/dashboard/comunes.jsx'
+import {
+  botonPanel,
+  Esqueleto,
+  subtituloPaginaPanel,
+  tarjetaPanel,
+  tituloPaginaPanel,
+  tituloSeccionPanel,
+} from '../components/dashboard/comunes.jsx'
 import { iconos } from '../components/layout/iconos.jsx'
-import { btnPrimary } from '../components/auth/authStyles.jsx'
 import useMisPrestamos from '../hooks/useMisPrestamos.js'
 import {
   codigoRecurso,
@@ -47,7 +53,7 @@ function Fila({ etiqueta, children }) {
 function DatoEntrega({ icono, etiqueta, valor }) {
   return (
     <li className="flex items-start gap-4">
-      <Icon size={22} className="mt-0.5 shrink-0 text-epn-800 dark:text-brand-400">{icono}</Icon>
+      <Icon size={22} className="mt-0.5 shrink-0 text-polirent-cyan">{icono}</Icon>
       <span className="text-sm">
         {etiqueta && <span className="block text-slate-500 dark:text-slate-400">{etiqueta}</span>}
         <span className="font-medium text-slate-800 dark:text-slate-100">{valor}</span>
@@ -67,8 +73,8 @@ const textoDias = (dias) => {
 function Instrucciones({ prestamo }) {
   const devolucion = prestamo.estado === 'entregado'
   return (
-    <section aria-labelledby="titulo-instrucciones" className="rounded-xl bg-brand-500/5 p-5 ring-1 ring-brand-500/20">
-      <h2 id="titulo-instrucciones" className="font-bold text-epn-900 dark:text-white">
+    <section aria-labelledby="titulo-instrucciones" className="rounded-xl bg-polirent-cyan/5 p-5 ring-1 ring-polirent-cyan/20">
+      <h2 id="titulo-instrucciones" className={tituloSeccionPanel}>
         Instrucciones de {devolucion ? 'devolución' : 'retiro'}
       </h2>
       <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-slate-700 dark:text-slate-300">
@@ -93,11 +99,11 @@ export default function DetallePrestamo() {
   const prestamo = prestamos.find((p) => p._id === id)
   const migas = (
     <nav aria-label="Ruta de navegación" className="flex items-center gap-2 text-sm">
-      <Link to="/solicitudes" className="font-semibold text-slate-500 hover:text-brand-600 hover:underline dark:text-slate-400">
+      <Link to="/solicitudes" className="font-semibold text-polirent-deep hover:text-polirent-cyan hover:underline dark:text-slate-400">
         Mis solicitudes
       </Link>
       <Icon size={14} className="text-slate-400">{iconos.derecha}</Icon>
-      <span className="font-semibold text-epn-900 dark:text-white" aria-current="page">
+      <span className="font-semibold text-polirent-cyan" aria-current="page">
         Detalle
       </span>
     </nav>
@@ -117,7 +123,7 @@ export default function DetallePrestamo() {
       <div className="mx-auto max-w-3xl space-y-4">
         {migas}
         <Alerta>{error || 'No encontramos esta solicitud.'}</Alerta>
-        <button type="button" onClick={() => navigate('/solicitudes')} className="text-sm font-semibold text-brand-600 hover:underline dark:text-brand-400">
+        <button type="button" onClick={() => navigate('/solicitudes')} className="text-sm font-semibold text-polirent-deep hover:underline dark:text-polirent-cyan">
           Volver a mis solicitudes
         </button>
       </div>
@@ -129,21 +135,24 @@ export default function DetallePrestamo() {
   return (
     <div className="mx-auto max-w-3xl space-y-4 motion-safe:animate-aparecer">
       {migas}
-      <h1 className="sr-only">Detalle del préstamo</h1>
+      <header>
+        <h1 className={tituloPaginaPanel}>Detalle del préstamo</h1>
+        <p className={subtituloPaginaPanel}>Consulta la programación, estado y movimientos de tu solicitud.</p>
+      </header>
       <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta>
 
-      <article className={`${tarjeta} space-y-6 p-5 sm:p-6`}>
+      <article className={`${tarjetaPanel} space-y-6 p-5 sm:p-6`}>
         <header className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <ImagenRecurso recurso={recurso} tamanoIcono={36} className="h-28 w-36 shrink-0 rounded-xl" />
           <div className="min-w-0">
-            <h2 className="text-2xl font-bold text-epn-900 dark:text-white">{recurso.nombre}</h2>
+            <h2 className="text-2xl font-bold text-polirent-cyan">{recurso.nombre}</h2>
             {recurso._id && <p className="text-sm text-slate-500 dark:text-slate-400">Código: {codigoRecurso(recurso)}</p>}
             <EtiquetaPrestamo estado={prestamo.estado} className="mt-2" />
           </div>
         </header>
 
         <section aria-labelledby="titulo-info-prestamo" className="border-t border-slate-100 pt-5 dark:border-slate-800">
-          <h3 id="titulo-info-prestamo" className="font-bold text-epn-900 dark:text-white">
+          <h3 id="titulo-info-prestamo" className={tituloSeccionPanel}>
             Información del préstamo
           </h3>
           <dl className="mt-2">
@@ -174,7 +183,7 @@ export default function DetallePrestamo() {
         </section>
 
         <section aria-labelledby="titulo-info-entrega" className="border-t border-slate-100 pt-5 dark:border-slate-800">
-          <h3 id="titulo-info-entrega" className="font-bold text-epn-900 dark:text-white">
+          <h3 id="titulo-info-entrega" className={tituloSeccionPanel}>
             Información de entrega y devolución
           </h3>
           <ul className="mt-4 space-y-4">
@@ -197,7 +206,7 @@ export default function DetallePrestamo() {
               <DatoEntrega
                 icono={iconos.ojo}
                 etiqueta="Evidencia de entrega"
-                valor={<a href={prestamo.entrega.evidencia.url} target="_blank" rel="noreferrer" className="text-brand-600 underline dark:text-brand-400">Ver foto</a>}
+                valor={<a href={prestamo.entrega.evidencia.url} target="_blank" rel="noreferrer" className="text-polirent-deep underline dark:text-polirent-cyan">Ver foto</a>}
               />
             )}
             {prestamo.devolucion && (
@@ -215,7 +224,7 @@ export default function DetallePrestamo() {
                   <DatoEntrega
                     icono={iconos.ojo}
                     etiqueta="Evidencia de devolución"
-                    valor={<a href={prestamo.devolucion.evidencia.url} target="_blank" rel="noreferrer" className="text-brand-600 underline dark:text-brand-400">Ver foto</a>}
+                    valor={<a href={prestamo.devolucion.evidencia.url} target="_blank" rel="noreferrer" className="text-polirent-deep underline dark:text-polirent-cyan">Ver foto</a>}
                   />
                 )}
               </>
@@ -228,7 +237,7 @@ export default function DetallePrestamo() {
         {(enCurso(prestamo) || puedeCancelar(prestamo)) && (
           <div className="grid gap-3 sm:grid-cols-2">
             {enCurso(prestamo) && (
-              <button type="button" onClick={() => setVerInstrucciones((v) => !v)} aria-expanded={verInstrucciones} className={btnPrimary}>
+              <button type="button" onClick={() => setVerInstrucciones((v) => !v)} aria-expanded={verInstrucciones} className={`${botonPanel} w-full`}>
                 {verInstrucciones ? 'Ocultar instrucciones' : 'Ver instrucciones'}
               </button>
             )}
@@ -241,7 +250,7 @@ export default function DetallePrestamo() {
         )}
 
         {recurso._id && (
-          <Link to={`/recursos/${recurso._id}`} className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:underline dark:text-brand-400">
+          <Link to={`/recursos/${recurso._id}`} className="inline-flex items-center gap-1 text-sm font-semibold text-polirent-deep hover:underline dark:text-polirent-cyan">
             Ver ficha del recurso <Icon size={14}>{iconos.flecha}</Icon>
           </Link>
         )}

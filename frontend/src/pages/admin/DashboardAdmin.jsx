@@ -83,7 +83,8 @@ export default function DashboardAdmin() {
           valor={recursos.length}
           detalle="en inventario"
           icono={iconos.recursos}
-          tono="bg-brand-500 shadow-brand-500/30"
+          tono="bg-polirent-deep text-white shadow-polirent-deep/30"
+          tema="admin"
           cargando={cargando}
         />
         <TarjetaResumen
@@ -91,7 +92,8 @@ export default function DashboardAdmin() {
           valor={activos}
           detalle="recursos en uso"
           icono={iconos.bolsa}
-          tono="bg-emerald-500 shadow-emerald-500/30"
+          tono="bg-polirent-cyan text-polirent-deep shadow-polirent-cyan/30"
+          tema="admin"
           cargando={cargando}
         />
         <TarjetaResumen
@@ -99,7 +101,8 @@ export default function DashboardAdmin() {
           valor={pendientes}
           detalle="requieren revisión"
           icono={iconos.solicitudes}
-          tono="bg-violet-500 shadow-violet-500/30"
+          tono="bg-polirent-pink text-polirent-deep shadow-polirent-pink/30"
+          tema="admin"
           cargando={cargando}
         />
       </section>

@@ -2,13 +2,13 @@ import { Link } from 'react-router-dom'
 import Icon from '../Icon.jsx'
 import EtiquetaPrestamo from '../prestamos/EtiquetaPrestamo.jsx'
 import { iconos } from '../layout/iconos.jsx'
-import { CabeceraSeccion, Esqueleto, tarjeta } from '../dashboard/comunes.jsx'
+import { CabeceraSeccion, Esqueleto, tarjetaAdmin } from '../dashboard/comunes.jsx'
 import { buscarCategoria } from '../../utils/recursos.jsx'
 import { formatearFechaHora } from '../../utils/prestamos.js'
 import { codigoSolicitud } from '../../utils/reporte.js'
 
 const accion =
-  'grid h-9 w-9 place-items-center rounded-lg text-brand-600/70 transition-colors hover:bg-brand-500/10 hover:text-brand-600 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-40 dark:text-brand-400/70 dark:hover:text-brand-400'
+  'grid h-9 w-9 place-items-center rounded-lg text-polirent-deep/80 transition-colors hover:bg-polirent-cyan/10 hover:text-polirent-deep focus-visible:outline-2 focus-visible:outline-polirent-cyan disabled:cursor-not-allowed disabled:opacity-40 dark:text-polirent-cyan/80 dark:hover:text-polirent-cyan'
 
 /* ---------- Últimas solicitudes con acciones de aprobar / rechazar (HU-003) ---------- */
 export default function SolicitudesRecientes({ prestamos, cargando, procesando, onAprobar, onRechazar, limite = 6 }) {
@@ -24,12 +24,12 @@ export default function SolicitudesRecientes({ prestamos, cargando, procesando, 
       </div>
     )
   } else if (!recientes.length) {
-    contenido = <p className="p-6 text-sm text-slate-500 dark:text-slate-400">Aún no hay solicitudes de préstamo.</p>
+    contenido = <p className="p-6 text-sm text-slate-600 dark:text-slate-300">Aún no hay solicitudes de préstamo.</p>
   } else {
     contenido = (
       <div className="relative overflow-x-auto">
         <table className="w-full min-w-[600px] text-left text-sm">
-          <thead className="bg-slate-50 text-xs font-bold text-slate-600 dark:bg-slate-800/50 dark:text-slate-300">
+          <thead className="bg-white text-xs font-bold text-polirent-deep dark:bg-slate-800/80 dark:text-slate-100">
             <tr>
               {['ID', 'Usuario', 'Recurso', 'Tipo', 'Fecha solicitud', 'Estado'].map((columna) => (
                 <th key={columna} scope="col" className={`px-3 py-3 whitespace-nowrap ${['Tipo', 'Estado'].includes(columna) ? 'text-center' : ''} ${['ID', 'Tipo'].includes(columna) ? 'hidden 2xl:table-cell' : ''}`}>
@@ -47,9 +47,9 @@ export default function SolicitudesRecientes({ prestamos, cargando, procesando, 
               const recurso = p.recurso?.nombre ?? 'Recurso eliminado'
               const pendiente = p.estado === 'pendiente'
               return (
-                <tr key={p._id} className="text-slate-700 dark:text-slate-300">
-                  <td className="hidden px-3 py-3 font-mono text-xs whitespace-nowrap text-slate-500 2xl:table-cell dark:text-slate-400">{codigoSolicitud(p)}</td>
-                  <td className="px-3 py-3 font-medium whitespace-nowrap text-epn-900 dark:text-white">{usuario}</td>
+                <tr key={p._id} className="text-slate-700 dark:text-slate-200">
+                  <td className="hidden px-3 py-3 font-mono text-xs whitespace-nowrap text-slate-600 2xl:table-cell dark:text-slate-300">{codigoSolicitud(p)}</td>
+                  <td className="px-3 py-3 font-semibold whitespace-nowrap text-polirent-deep dark:text-white">{usuario}</td>
                   <td className="max-w-44 truncate px-3 py-3" title={recurso}>
                     {recurso}
                   </td>
@@ -106,9 +106,9 @@ export default function SolicitudesRecientes({ prestamos, cargando, procesando, 
   }
 
   return (
-    <section id="solicitudes-recientes" aria-labelledby="titulo-solicitudes-recientes" className={`${tarjeta} scroll-mt-24 overflow-hidden`}>
+    <section id="solicitudes-recientes" aria-labelledby="titulo-solicitudes-recientes" className={`${tarjetaAdmin} scroll-mt-24 overflow-hidden`}>
       <div className="p-5 pb-4">
-        <CabeceraSeccion id="titulo-solicitudes-recientes" titulo="Solicitudes recientes" />
+        <CabeceraSeccion id="titulo-solicitudes-recientes" titulo="Solicitudes recientes" tema="admin" />
       </div>
       {contenido}
     </section>

@@ -8,7 +8,7 @@ import { EJEMPLOS_CONSULTA } from '../../utils/recomendaciones.js'
 
 function AvatarBot() {
   return (
-    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-epn-900 text-white overflow-hidden dark:bg-brand-500/20 dark:text-brand-300" aria-hidden="true">
+    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-polirent-deep text-polirent-cyan overflow-hidden dark:bg-polirent-cyan/10 dark:text-polirent-cyan" aria-hidden="true">
       <ThinkingOrb state="breathing" size={20} />
     </span>
   )
@@ -26,7 +26,7 @@ export function MensajeAsistente({ mensaje, nombre, onEjemplo }) {
       <AvatarBot />
       <div className="min-w-0 flex-1 space-y-2">
         {tipo === 'bienvenida' && (
-          <span className="inline-block rounded-md bg-brand-500/10 px-2 py-0.5 text-xs font-semibold text-brand-600 dark:text-brand-400">
+          <span className="inline-block rounded-md bg-polirent-cyan/10 px-2 py-0.5 text-xs font-semibold text-polirent-deep dark:text-polirent-cyan">
             Asistente de IA
           </span>
         )}
@@ -49,7 +49,7 @@ export function MensajeAsistente({ mensaje, nombre, onEjemplo }) {
                     <button
                       type="button"
                       onClick={() => onEjemplo(ejemplo)}
-                      className="text-left text-brand-700 underline-offset-2 hover:underline dark:text-brand-300"
+                      className="text-left text-polirent-deep underline-offset-2 hover:underline dark:text-polirent-cyan"
                     >
                       “{ejemplo}”
                     </button>
@@ -63,7 +63,7 @@ export function MensajeAsistente({ mensaje, nombre, onEjemplo }) {
           {terminos.length > 0 && (
             <p className="mt-2 flex flex-wrap gap-1.5" aria-label="Términos detectados">
               {terminos.map((t) => (
-                <span key={t} className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-brand-700 ring-1 ring-brand-500/20 dark:bg-slate-900 dark:text-brand-300">
+                <span key={t} className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-polirent-deep ring-1 ring-polirent-cyan/30 dark:bg-slate-900 dark:text-polirent-cyan">
                   {t}
                 </span>
               ))}
@@ -74,8 +74,8 @@ export function MensajeAsistente({ mensaje, nombre, onEjemplo }) {
 
         {recomendaciones.length > 0 && (
           <section className="rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200 dark:bg-slate-900/60 dark:ring-slate-800" aria-label="Recursos recomendados">
-            <h3 className="mb-3 flex items-center gap-2 px-1 text-sm font-bold text-epn-900 dark:text-white">
-              <Icon size={16} className="text-brand-500">{iconos.destello}</Icon>
+            <h3 className="mb-3 flex items-center gap-2 px-1 text-sm font-bold text-polirent-cyan">
+              <Icon size={16} className="text-polirent-cyan">{iconos.destello}</Icon>
               Recursos recomendados
             </h3>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-4">
@@ -95,7 +95,7 @@ export function MensajeUsuario({ mensaje, usuario }) {
   const categoria = mensaje.categoria ? buscarCategoria(mensaje.categoria) : null
   return (
     <li className="flex items-start justify-end gap-3">
-      <div className="max-w-xl rounded-2xl rounded-tr-sm bg-brand-500 px-4 py-3 text-sm leading-relaxed text-white shadow-md shadow-brand-500/25">
+      <div className="max-w-xl rounded-2xl rounded-tr-sm bg-polirent-deep px-4 py-3 text-sm leading-relaxed text-white shadow-md shadow-polirent-deep/25">
         <p className="whitespace-pre-line">{mensaje.texto}</p>
         {categoria && <p className="mt-2 text-xs font-semibold text-white/80">Filtro: {categoria.plural}</p>}
         <Hora clara>{mensaje.hora}</Hora>

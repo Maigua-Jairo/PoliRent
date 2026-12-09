@@ -59,7 +59,7 @@ export default function DialogoRechazo({ prestamo, onCerrar, onResultado }) {
       <p>
         Vas a rechazar la solicitud de <strong className="text-slate-800 dark:text-slate-100">{prestamo?.recurso?.nombre ?? 'este recurso'}</strong>.
       </p>
-      <label htmlFor="motivo-rechazo" className="mt-4 mb-1.5 block font-semibold text-epn-900 dark:text-slate-200">
+      <label htmlFor="motivo-rechazo" className="mt-4 mb-1.5 block font-semibold text-polirent-deep dark:text-slate-100">
         Motivo de rechazo <span className="font-normal text-slate-400">(obligatorio, lo verá el estudiante)</span>
       </label>
       <textarea
@@ -70,7 +70,7 @@ export default function DialogoRechazo({ prestamo, onCerrar, onResultado }) {
         onChange={(e) => setMotivo(e.target.value)}
         aria-invalid={Boolean(errorMotivo)}
         aria-describedby={errorMotivo ? 'motivo-rechazo-error' : 'motivo-rechazo-ayuda'}
-        className="w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+        className="w-full resize-y rounded-lg border border-polirent-cyan/35 bg-white px-3 py-2 text-sm text-polirent-deep focus:border-polirent-cyan focus:ring-4 focus:ring-polirent-cyan/20 focus:outline-none dark:border-polirent-cyan/25 dark:bg-slate-800 dark:text-slate-100"
       />
       {errorMotivo ? (
         <p id="motivo-rechazo-error" role="alert" className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">

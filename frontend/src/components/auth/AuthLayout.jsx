@@ -5,10 +5,15 @@ import ThemeToggle from '../ThemeToggle.jsx'
 import Icon from '../Icon.jsx'
 
 /* ---------- Campo de formulario con icono y mensaje de error ---------- */
-export function Field({ id, label, icon, error, hint, children }) {
+export function Field({ id, label, icon, error, hint, children, tema }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-epn-900 dark:text-slate-200">
+      <label
+        htmlFor={id}
+        className={`mb-1.5 block text-sm font-semibold ${
+          tema === 'panel' ? 'text-polirent-cyan' : 'text-epn-900 dark:text-slate-200'
+        }`}
+      >
         {label}
       </label>
       <div className="relative">

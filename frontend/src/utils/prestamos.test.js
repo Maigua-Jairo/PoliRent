@@ -5,12 +5,11 @@ import {
   mensajeMaximoSolicitudes,
   mensajeSolicitudesActivas,
   normalizarOrtografiaTerminos,
+  normalizarFechaRetiro,
   obtenerProgramacionEntrega,
   puedeCancelar,
   validarFechaDevolucion,
   validarFechaEntrega,
-  validarHoraDevolucion,
-  validarHoraEntrega,
 } from './prestamos.js'
 
 const AHORA = new Date('2026-11-25T10:00:00-05:00')
@@ -26,20 +25,12 @@ describe('presentación ortográfica de los términos', () => {
 })
 
 describe('validaciones de fecha y hora del préstamo', () => {
-  test('acepta entrega para hoy y hasta 30 días de anticipación', () => {
-    expect(validarFechaEntrega('2026-11-25', '10:00', AHORA)).toBe('')
-    expect(validarFechaEntrega('2026-12-25', '10:00', AHORA)).toBe('')
-    expect(validarFechaEntrega('2026-12-26', '10:00', AHORA)).toMatch(/30 días de anticipación/)
+  test('no restringe temporalmente el rango de fechas ni el horario en el frontend', () => {
+    expect(validarFechaEntrega('2026-11-24', '10:00', AHORA)).toBe('')
+    expect(validarFechaEntrega('2026-12-26', '10:00', AHORA)).toBe('')
   })
 
-  test('rechaza fechas pasadas y horas fuera del horario permitido', () => {
-    expect(validarFechaEntrega('2026-11-24', '10:00', AHORA)).toMatch(/no puede ser pasada/)
-    expect(validarHoraEntrega('06:59', '2026-11-26', AHORA)).toMatch(/07:00.*18:00/)
-    expect(validarHoraEntrega('18:01', '2026-11-26', AHORA)).toMatch(/07:00.*18:00/)
-    expect(validarHoraDevolucion('18:01')).toMatch(/07:00.*18:00/)
-  })
-
-  test('acepta devolución posterior el mismo día y rechaza una hora igual o anterior', () => {
+  test('conserva la validación para que la devolución sea posterior el mismo día', () => {
     expect(validarFechaDevolucion('2026-11-25', '2026-11-25', '10:00', '11:00', AHORA)).toBe('')
     expect(validarFechaDevolucion('2026-11-25', '2026-11-25', '11:00', '11:00', AHORA))
       .toMatch(/posterior a la hora de entrega/)
@@ -47,17 +38,17 @@ describe('validaciones de fecha y hora del préstamo', () => {
       .toMatch(/posterior a la hora de entrega/)
   })
 
-  test('limita la devolución a 30 días calendario desde la entrega', () => {
-    expect(validarFechaDevolucion('2026-12-31', '2026-12-01', '10:00', '18:00', AHORA)).toBe('')
-    expect(validarFechaDevolucion('2027-01-01', '2026-12-01', '10:00', '18:00', AHORA))
-      .toMatch(/30 días desde la fecha de entrega/)
+  test('no limita temporalmente la fecha de devolución por rango', () => {
+    expect(validarFechaDevolucion('2027-01-01', '2026-12-01', '10:00', '18:42', AHORA)).toBe('')
   })
 
   test('usa la próxima apertura como entrega predeterminada fuera del horario', () => {
     const tarde = new Date('2026-11-25T19:00:00-05:00')
 
     expect(obtenerProgramacionEntrega('', '', tarde)).toEqual({ fecha: '2026-11-26', hora: '07:00' })
-    expect(validarFechaEntrega('2026-11-25', '', tarde)).toMatch(/elige una fecha de entrega/)
+    expect(validarFechaEntrega('2026-11-25', '', tarde)).toBe('')
+    expect(normalizarFechaRetiro('2026-11-25', '', tarde)).toBeUndefined()
+    expect(normalizarFechaRetiro('2026-11-25', '17:00', tarde)).toBe('2026-11-25')
   })
 
   test('envía la devolución como fecha sin hora para usar el cierre predeterminado del backend', () => {

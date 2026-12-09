@@ -2,7 +2,14 @@ import { useEffect, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useSearchParams } from 'react-router-dom'
 import { Field } from '../components/auth/AuthLayout.jsx'
-import { btnPrimary, btnSecondary, icons, inputClass, pestana } from '../components/auth/authStyles.jsx'
+import { btnSecondary, icons, inputClass } from '../components/auth/authStyles.jsx'
+import {
+  botonPanel,
+  subtituloPaginaPanel,
+  tarjetaPanel,
+  tituloPaginaPanel,
+  tituloSeccionPanel,
+} from '../components/dashboard/comunes.jsx'
 import PasswordInput from '../components/auth/PasswordInput.jsx'
 import Alerta from '../components/Alerta.jsx'
 import Icon from '../components/Icon.jsx'
@@ -19,8 +26,14 @@ import {
 import { actualizarPerfil, obtenerMensajeError, obtenerPerfil } from '../services/authService.js'
 import { esAdministrador, useAuthStore } from '../store/authStore.js'
 
-const tarjeta = 'rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8 dark:bg-slate-900 dark:ring-slate-800'
-const btnGuardar = btnPrimary.replace('w-full', 'w-full sm:w-auto')
+const tarjetaPerfil = `${tarjetaPanel} p-6 sm:p-8`
+const btnGuardarPanel = `${botonPanel} w-full sm:w-auto`
+const pestanaPanel = (activa) =>
+  `shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+    activa
+      ? 'bg-polirent-deep text-white shadow-sm dark:bg-polirent-cyan dark:text-[#012434]'
+      : 'bg-polirent-cyan/10 text-polirent-deep hover:bg-polirent-cyan/20 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+  }`
 
 const datosEditables = (u, facultades) => ({
   nombres: u?.nombres ?? '',
@@ -53,8 +66,8 @@ export default function Perfil() {
   return (
     <div className="mx-auto max-w-4xl space-y-6 motion-safe:animate-aparecer">
       <div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-epn-900 dark:text-white">Configuración de cuenta</h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Gestiona tu información personal y preferencias.</p>
+        <h1 className={tituloPaginaPanel}>Configuración de cuenta</h1>
+        <p className={subtituloPaginaPanel}>Gestiona tu información personal y preferencias.</p>
       </div>
 
       <Alerta>{errorCarga}</Alerta>
@@ -69,7 +82,7 @@ export default function Perfil() {
             aria-selected={seccion === s.valor}
             aria-controls="panel-cuenta"
             onClick={() => setParams(s.valor === 'perfil' ? {} : { seccion: s.valor }, { replace: true })}
-            className={pestana(seccion === s.valor)}
+            className={pestanaPanel(seccion === s.valor)}
           >
             {s.etiqueta}
           </button>
@@ -134,8 +147,8 @@ function FormularioDatos({ usuario, onActualizado }) {
   const facultadActualOficial = facultades.some((facultad) => facultad.codigo === facultadActual)
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className={tarjeta} aria-labelledby="titulo-datos">
-      <h2 id="titulo-datos" className="text-lg font-bold text-epn-900 dark:text-white">
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className={tarjetaPerfil} aria-labelledby="titulo-datos">
+      <h2 id="titulo-datos" className={tituloSeccionPanel}>
         Información personal
       </h2>
       <div className="mt-5 grid gap-8 md:grid-cols-[minmax(0,1fr)_14rem]">
@@ -151,14 +164,14 @@ function FormularioDatos({ usuario, onActualizado }) {
             </div>
           )}
 
-          <Field id="nombres" label="Nombres" icon="user" error={errors.nombres?.message} hint={`${nombres.length}/30 caracteres`}>
+          <Field id="nombres" label="Nombres" icon="user" tema="panel" error={errors.nombres?.message} hint={`${nombres.length}/30 caracteres`}>
             <input {...campo('nombres', (v) => validarNombre(v, 'El nombre', 30))} type="text" maxLength={30} autoComplete="given-name" />
           </Field>
-          <Field id="apellidos" label="Apellidos" icon="user" error={errors.apellidos?.message} hint={`${apellidos.length}/30 caracteres`}>
+          <Field id="apellidos" label="Apellidos" icon="user" tema="panel" error={errors.apellidos?.message} hint={`${apellidos.length}/30 caracteres`}>
             <input {...campo('apellidos', (v) => validarNombre(v, 'El apellido', 30))} type="text" maxLength={30} autoComplete="family-name" />
           </Field>
           <div className="sm:col-span-2">
-            <Field id="correo" label="Correo electrónico" icon="mail" hint="El correo institucional no se puede modificar.">
+            <Field id="correo" label="Correo electrónico" icon="mail" tema="panel" hint="El correo institucional no se puede modificar.">
               <input
                 id="correo"
                 type="email"
@@ -168,13 +181,14 @@ function FormularioDatos({ usuario, onActualizado }) {
               />
             </Field>
           </div>
-          <Field id="telefono" label="Teléfono" icon="phone" error={errors.telefono?.message}>
+          <Field id="telefono" label="Teléfono" icon="phone" tema="panel" error={errors.telefono?.message}>
             <input {...campo('telefono', validarTelefono)} type="tel" inputMode="numeric" maxLength={10} autoComplete="tel" />
           </Field>
           <Field
             id="facultad"
             label="Facultad"
             icon="cap"
+            tema="panel"
             hint={cargandoFacultades
               ? 'Cargando la facultad…'
               : facultadActual
@@ -221,8 +235,8 @@ function FormularioDatos({ usuario, onActualizado }) {
               ['Rol', esAdministrador(usuario) ? 'Administrador' : 'Estudiante'],
             ].map(([titulo, valor]) => (
               <div key={titulo}>
-                <dt className="text-xs text-slate-500 dark:text-slate-400">{titulo}</dt>
-                <dd className="font-semibold break-all text-slate-800 dark:text-slate-100">{valor || '—'}</dd>
+                <dt className="text-xs font-semibold text-slate-500 dark:text-slate-400">{titulo}</dt>
+                <dd className="break-all font-semibold text-polirent-deep dark:text-white">{valor || '—'}</dd>
               </div>
             ))}
           </dl>
@@ -232,7 +246,7 @@ function FormularioDatos({ usuario, onActualizado }) {
         <button type="button" onClick={() => reset()} disabled={isSubmitting || !isDirty} className={`${btnSecondary} disabled:opacity-50`}>
           Cancelar
         </button>
-        <button type="submit" className={btnGuardar} disabled={isSubmitting || !isDirty}>
+        <button type="submit" className={btnGuardarPanel} disabled={isSubmitting || !isDirty}>
           {isSubmitting ? 'Guardando…' : 'Guardar cambios'}
         </button>
       </div>
@@ -274,8 +288,8 @@ function FormularioClave() {
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className={tarjeta} aria-labelledby="titulo-clave">
-      <h2 id="titulo-clave" className="text-lg font-bold text-epn-900 dark:text-white">
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className={tarjetaPerfil} aria-labelledby="titulo-clave">
+      <h2 id="titulo-clave" className={tituloSeccionPanel}>
         Cambiar contraseña
       </h2>
       <div className="mt-5 grid gap-5 sm:grid-cols-2">
@@ -283,7 +297,7 @@ function FormularioClave() {
         <Alerta tipo="exito" className="sm:col-span-2">{mensajeExito}</Alerta>
 
         <div className="sm:col-span-2">
-          <Field id="passwordActual" label="Contraseña actual" icon="lock" error={errors.passwordActual?.message}>
+          <Field id="passwordActual" label="Contraseña actual" icon="lock" tema="panel" error={errors.passwordActual?.message}>
             <PasswordInput
               id="passwordActual"
               autoComplete="current-password"
@@ -296,6 +310,7 @@ function FormularioClave() {
           id="password"
           label="Nueva contraseña"
           icon="lock"
+          tema="panel"
           error={errors.password?.message}
           hint="Mín. 8 y máx. 72 caracteres, con mayúscula, minúscula y número."
         >
@@ -308,7 +323,7 @@ function FormularioClave() {
             onChange={onChangePassword}
           />
         </Field>
-        <Field id="confirmarPassword" label="Confirmar contraseña" icon="lock" error={errors.confirmarPassword?.message}>
+        <Field id="confirmarPassword" label="Confirmar contraseña" icon="lock" tema="panel" error={errors.confirmarPassword?.message}>
           <PasswordInput
             id="confirmarPassword"
             autoComplete="new-password"
@@ -318,7 +333,7 @@ function FormularioClave() {
         </Field>
       </div>
       <div className="mt-6 flex justify-end">
-        <button type="submit" className={btnGuardar} disabled={isSubmitting}>
+        <button type="submit" className={btnGuardarPanel} disabled={isSubmitting}>
           {isSubmitting ? 'Actualizando…' : 'Actualizar contraseña'}
         </button>
       </div>
@@ -333,8 +348,8 @@ function PreferenciasNotificaciones() {
     'Recordarme un día antes de la fecha de devolución.',
   ]
   return (
-    <section className={tarjeta} aria-labelledby="titulo-notificaciones">
-      <h2 id="titulo-notificaciones" className="text-lg font-bold text-epn-900 dark:text-white">
+    <section className={tarjetaPerfil} aria-labelledby="titulo-notificaciones">
+      <h2 id="titulo-notificaciones" className={tituloSeccionPanel}>
         Notificaciones
       </h2>
       <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Estas preferencias estarán disponibles próximamente.</p>

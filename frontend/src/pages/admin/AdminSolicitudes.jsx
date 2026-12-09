@@ -1,6 +1,13 @@
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { tarjeta, Esqueleto } from '../../components/dashboard/comunes.jsx'
+import {
+  cabeceraTablaAdmin,
+  Esqueleto,
+  tarjetaAdmin,
+  subtituloPaginaAdmin,
+  tituloPaginaAdmin,
+  tituloSeccionAdmin,
+} from '../../components/dashboard/comunes.jsx'
 import DialogoRechazo from '../../components/admin/DialogoRechazo.jsx'
 import FiltrosTablaAdmin from '../../components/admin/FiltrosTablaAdmin.jsx'
 import Icon from '../../components/Icon.jsx'
@@ -17,7 +24,7 @@ const ESTADOS_FILTRO_SOLICITUDES = ESTADOS_PRESTAMO
   .map((estado) => estado.valor === 'pendiente' ? { ...estado, etiqueta: 'Pendiente' } : estado)
 
 const accion =
-  'grid h-9 w-9 place-items-center rounded-lg text-brand-600/70 transition-colors hover:bg-brand-500/10 hover:text-brand-600 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-40 dark:text-brand-400/70 dark:hover:text-brand-400'
+  'grid h-9 w-9 place-items-center rounded-lg text-polirent-deep/80 transition-colors hover:bg-polirent-cyan/10 hover:text-polirent-deep focus-visible:outline-2 focus-visible:outline-polirent-cyan disabled:cursor-not-allowed disabled:opacity-40 dark:text-polirent-cyan/80 dark:hover:text-white'
 
 export default function AdminSolicitudes() {
   const { cargando, error, prestamos, recargar } = useDashboardAdmin()
@@ -55,8 +62,8 @@ export default function AdminSolicitudes() {
   return (
     <div className="space-y-6 motion-safe:animate-aparecer">
       <div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-epn-900 dark:text-white">Solicitudes de préstamo</h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Revisa y gestiona las solicitudes registradas.</p>
+        <h1 className={tituloPaginaAdmin}>Solicitudes de préstamo</h1>
+        <p className={subtituloPaginaAdmin}>Revisa y gestiona las solicitudes registradas.</p>
       </div>
 
       {aviso.texto && (
@@ -82,11 +89,11 @@ export default function AdminSolicitudes() {
         etiquetaBusqueda="Buscar estudiante o recurso..."
       />
 
-      <section aria-labelledby="titulo-solicitudes-admin" className={`${tarjeta} overflow-hidden`}>
-        <div className="border-b border-slate-100 p-5 dark:border-slate-800">
+      <section aria-labelledby="titulo-solicitudes-admin" className={`${tarjetaAdmin} overflow-hidden`}>
+        <div className="border-b border-polirent-cyan/20 p-5 dark:border-polirent-cyan/15">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="titulo-solicitudes-admin" className="text-lg font-bold text-epn-900 dark:text-white">Solicitudes registradas</h2>
-            {!cargando && <span className="text-sm text-slate-500 dark:text-slate-400">{solicitudes.length} resultados</span>}
+            <h2 id="titulo-solicitudes-admin" className={tituloSeccionAdmin}>Solicitudes registradas</h2>
+            {!cargando && <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{solicitudes.length} resultados</span>}
           </div>
         </div>
 
@@ -96,9 +103,9 @@ export default function AdminSolicitudes() {
           aria-label="Tabla de solicitudes de préstamo"
           tabIndex={0}
         >
-          <div className="scroll-progreso sticky top-0 z-20 -mb-[3px] h-[3px] bg-brand-500" aria-hidden="true" />
+          <div className="scroll-progreso sticky top-0 z-20 -mb-[3px] h-[3px] bg-polirent-cyan" aria-hidden="true" />
           <table className="w-full table-fixed text-left text-sm">
-            <thead className="sticky top-[3px] z-10 bg-slate-50 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            <thead className={`sticky top-[3px] z-10 text-xs font-bold ${cabeceraTablaAdmin}`}>
               <tr>
                 {['ID', 'Usuario', 'Recurso', 'Tipo', 'Fecha solicitud', 'Estado'].map((columna) => (
                   <th key={columna} scope="col" className={`break-words px-2 py-3 sm:px-3 ${['Tipo', 'Estado'].includes(columna) ? 'text-center' : ''} ${columna === 'Tipo' ? 'hidden 2xl:table-cell' : ''}`}>
@@ -108,7 +115,7 @@ export default function AdminSolicitudes() {
                 <th scope="col" className="px-3 py-3 text-center">Acciones</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-polirent-cyan/10 dark:divide-polirent-cyan/10">
               {cargando && Array.from({ length: 4 }, (_, indice) => (
                 <tr key={indice}>
                   <td colSpan="7" className="px-3 py-2"><Esqueleto className="h-9" /></td>
@@ -126,9 +133,9 @@ export default function AdminSolicitudes() {
                 const recurso = prestamo.recurso?.nombre ?? 'Recurso eliminado'
                 const pendiente = prestamo.estado === 'pendiente'
                 return (
-                  <tr key={prestamo._id} className="text-slate-700 dark:text-slate-300">
+                  <tr key={prestamo._id} className="text-slate-700 dark:text-slate-200">
                     <td className="px-2 py-3 font-mono text-xs text-slate-500 sm:px-3 dark:text-slate-400">{indice + 1}</td>
-                    <td className="break-words px-2 py-3 font-medium text-epn-900 sm:px-3 dark:text-white">{usuario}</td>
+                    <td className="break-words px-2 py-3 font-semibold text-polirent-deep sm:px-3 dark:text-white">{usuario}</td>
                     <td className="break-words px-2 py-3 sm:px-3" title={recurso}>{recurso}</td>
                     <td className="hidden break-words px-3 py-3 text-center 2xl:table-cell">{prestamo.recurso ? buscarCategoria(prestamo.recurso.categoria).etiqueta : '—'}</td>
                     <td className="break-words px-2 py-3 sm:px-3">{formatearFechaHora(prestamo.createdAt)}</td>

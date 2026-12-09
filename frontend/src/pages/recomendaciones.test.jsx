@@ -68,6 +68,17 @@ describe('Recomendaciones inteligentes (HU-009)', () => {
     useAuthStore.getState().iniciarSesion({ token: 'jwt', usuario })
     renderPagina()
 
+    expect(screen.getByRole('heading', { level: 1, name: 'Recomendaciones inteligentes' })).toHaveClass(
+      'text-polirent-cyan',
+      'dark:text-polirent-cyan',
+    )
+    expect(screen.getByText('Describe tu proyecto y explora recursos sugeridos para tus necesidades.')).toHaveClass(
+      'text-slate-500',
+      'dark:text-slate-400',
+    )
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'Se debe tomar con cuidado la información proporcionada por la IA y verificarla antes de tomar una decisión.',
+    )
     expect(screen.getByText(/¡Hola, Jairo!/)).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Describe tu proyecto'), 'Proyecto de visión por computadora')
     await userEvent.click(screen.getByRole('button', { name: 'Enviar consulta' }))

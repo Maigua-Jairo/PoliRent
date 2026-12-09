@@ -7,7 +7,12 @@ import Alerta from '../../components/Alerta.jsx'
 import FiltrosTablaAdmin from '../../components/admin/FiltrosTablaAdmin.jsx'
 import Icon from '../../components/Icon.jsx'
 import { iconos } from '../../components/layout/iconos.jsx'
-import { tarjeta } from '../../components/dashboard/comunes.jsx'
+import {
+  cabeceraTablaAdmin,
+  subtituloPaginaAdmin,
+  tarjetaAdmin,
+  tituloPaginaAdmin,
+} from '../../components/dashboard/comunes.jsx'
 import { ESTADOS_PRESTAMO, filtrarPrestamosAdmin } from '../../utils/prestamos.js'
 
 const nombreUsuario = (usuario) => {
@@ -16,7 +21,7 @@ const nombreUsuario = (usuario) => {
 }
 
 const nombreRecurso = (recurso) => recurso?.nombre ?? 'Recurso eliminado'
-const controlAccion = 'rounded-lg border border-slate-200 bg-transparent text-slate-600 transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:border-slate-700 dark:text-slate-300 dark:hover:border-brand-500/50 dark:hover:bg-brand-500/10 dark:hover:text-brand-300'
+const controlAccion = 'rounded-lg border border-polirent-cyan/35 bg-transparent text-polirent-deep transition-colors hover:border-polirent-cyan hover:bg-polirent-cyan/10 hover:text-polirent-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-polirent-cyan dark:border-polirent-cyan/25 dark:text-polirent-cyan dark:hover:border-polirent-cyan dark:hover:bg-polirent-cyan/10 dark:hover:text-white'
 const enlaceDetalle = `inline-grid h-9 w-9 shrink-0 place-items-center ${controlAccion}`
 const botonRegistro = `inline-flex h-9 items-center justify-center whitespace-nowrap px-3 text-xs font-semibold ${controlAccion}`
 const fechaMovimiento = (prestamo, esEntrega) => {
@@ -54,10 +59,10 @@ export default function AdminEntrega() {
     <div className="space-y-6 motion-safe:animate-aparecer">
       <div className="space-y-4">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-epn-900 dark:text-white">Entrega y devolución</h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Registra la entrega de recursos aprobados y su devolución.</p>
+          <h1 className={tituloPaginaAdmin}>Entrega y devolución</h1>
+          <p className={subtituloPaginaAdmin}>Registra la entrega de recursos aprobados y su devolución.</p>
         </div>
-        <div role="tablist" aria-label="Tipo de movimiento" className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800">
+        <div role="tablist" aria-label="Tipo de movimiento" className="flex flex-wrap gap-2 border-b border-polirent-cyan/20 dark:border-polirent-cyan/15">
           {[
             { valor: 'entregas', etiqueta: 'Entregas', total: prestamos.filter((prestamo) => prestamo.estado === 'aprobado').length },
             { valor: 'devoluciones', etiqueta: 'Devoluciones', total: prestamos.filter((prestamo) => ['entregado', 'devuelto'].includes(prestamo.estado)).length },
@@ -75,12 +80,12 @@ export default function AdminEntrega() {
               }}
               className={`-mb-px inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${
                 seccion === opcion.valor
-                  ? 'border-brand-500 text-brand-700 dark:text-brand-300'
-                  : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                  ? 'border-polirent-cyan text-polirent-deep dark:text-polirent-cyan'
+                  : 'border-transparent text-slate-600 hover:text-polirent-deep dark:text-slate-400 dark:hover:text-white'
               }`}
             >
               {opcion.etiqueta}
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">{opcion.total}</span>
+              <span className="rounded-full bg-polirent-cyan/10 px-2 py-0.5 text-xs font-bold tabular-nums text-polirent-deep dark:bg-polirent-cyan/10 dark:text-polirent-lime">{opcion.total}</span>
             </button>
           ))}
         </div>
@@ -94,17 +99,17 @@ export default function AdminEntrega() {
         />
       </div>
 
-      <section className={`${tarjeta} overflow-hidden`}>
+      <section className={`${tarjetaAdmin} overflow-hidden`}>
         <div
           className="scroll-tabla max-h-[70vh] overflow-y-auto overflow-x-hidden"
           role="region"
           aria-label={etiquetaTabla}
           tabIndex={0}
         >
-          <div className="scroll-progreso sticky top-0 z-20 -mb-[3px] h-[3px] bg-brand-500" aria-hidden="true" />
+          <div className="scroll-progreso sticky top-0 z-20 -mb-[3px] h-[3px] bg-polirent-cyan" aria-hidden="true" />
           <div role="tabpanel" id="panel-movimientos" aria-labelledby={`pestana-${seccion}`}>
             <table className="w-full table-fixed text-left text-sm">
-              <thead className="sticky top-[3px] z-10 bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              <thead className={`sticky top-[3px] z-10 ${cabeceraTablaAdmin}`}>
                 <tr>
                   <th scope="col" className="break-words px-2 py-3 font-semibold sm:px-4">ID</th>
                   <th scope="col" className="break-words px-2 py-3 font-semibold sm:px-4">Estudiante</th>
@@ -137,10 +142,10 @@ export default function AdminEntrega() {
                   </tr>
                 )}
                 {!cargando && !error && filas.map((prestamo, indice) => (
-                  <tr key={prestamo._id} className="border-t border-slate-200 dark:border-slate-800">
+                  <tr key={prestamo._id} className="border-t border-polirent-cyan/10 dark:border-polirent-cyan/10">
                     <td className="px-2 py-3 font-mono text-xs text-slate-500 sm:px-4 dark:text-slate-400">{indice + 1}</td>
-                    <td className="break-words px-2 py-3 text-slate-700 sm:px-4 dark:text-slate-300">{nombreUsuario(prestamo.usuario)}</td>
-                    <td className="break-words px-2 py-3 text-slate-700 sm:px-4 dark:text-slate-300">{nombreRecurso(prestamo.recurso)}</td>
+                    <td className="break-words px-2 py-3 font-medium text-slate-700 sm:px-4 dark:text-slate-200">{nombreUsuario(prestamo.usuario)}</td>
+                    <td className="break-words px-2 py-3 font-semibold text-polirent-deep sm:px-4 dark:text-white">{nombreRecurso(prestamo.recurso)}</td>
                     <td className="break-words px-2 py-3 text-slate-600 sm:px-4 dark:text-slate-300">
                       {fechaMovimiento(prestamo, esEntrega)}
                     </td>

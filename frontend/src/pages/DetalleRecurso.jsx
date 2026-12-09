@@ -5,7 +5,7 @@ import Alerta from '../components/Alerta.jsx'
 import Icon from '../components/Icon.jsx'
 import EtiquetaEstado from '../components/recursos/EtiquetaEstado.jsx'
 import ImagenRecurso from '../components/recursos/ImagenRecurso.jsx'
-import { btnSecondary, icons } from '../components/auth/authStyles.jsx'
+import { icons } from '../components/auth/authStyles.jsx'
 import { obtenerRecurso } from '../services/recursoService.js'
 import { obtenerTerminosPrestamo } from '../services/prestamoService.js'
 import { obtenerMensajeError } from '../services/authService.js'
@@ -27,13 +27,20 @@ function Reserva({ recurso, conSesion }) {
   const location = useLocation()
   if (!conSesion) {
     return (
-      <div className="space-y-3 text-sm text-slate-600 dark:text-slate-300">
+      <div className="space-y-3 text-sm text-slate-500 dark:text-slate-300">
         <p>Para reservar este recurso inicia sesión con tu cuenta institucional o regístrate si aún no tienes una.</p>
         <div className="flex flex-wrap gap-3">
-          <Link to="/login" state={{ desde: `${location.pathname}#solicitar` }} className={btnSecondary}>
+          <Link
+            to="/login"
+            state={{ desde: `${location.pathname}#solicitar` }}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-polirent-cyan/50 px-4 py-2 text-sm font-semibold text-polirent-deep transition-colors hover:bg-polirent-cyan/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-polirent-cyan dark:text-polirent-cyan dark:hover:bg-slate-800"
+          >
             Iniciar sesión
           </Link>
-          <Link to="/registro" className={`${btnSecondary} border-brand-500 text-brand-600 dark:text-brand-400`}>
+          <Link
+            to="/registro"
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-polirent-cyan/50 px-4 py-2 text-sm font-semibold text-polirent-deep transition-colors hover:bg-polirent-cyan/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-polirent-cyan dark:text-polirent-cyan dark:hover:bg-slate-800"
+          >
             Registrarse
           </Link>
         </div>
@@ -42,7 +49,7 @@ function Reserva({ recurso, conSesion }) {
   }
   if (recurso.estado !== 'disponible') {
     return (
-      <p className="text-sm text-slate-600 dark:text-slate-300">
+      <p className="text-sm text-slate-500 dark:text-slate-300">
         Este recurso no está disponible en este momento
         {recurso.estado === 'mantenimiento' ? ' porque está en mantenimiento' : ' porque está prestado'}. Vuelve a consultarlo más tarde.
       </p>
@@ -50,7 +57,7 @@ function Reserva({ recurso, conSesion }) {
   }
   if (Number(recurso.cantidadDisponible ?? recurso.cantidad ?? 1) < 1) {
     return (
-      <p className="text-sm text-slate-600 dark:text-slate-300">
+      <p className="text-sm text-slate-500 dark:text-slate-300">
         No quedan unidades disponibles en este momento. Vuelve a consultarlo más tarde.
       </p>
     )
@@ -90,7 +97,7 @@ function ReservaEstudiante({ recurso }) {
             setTerminos(null)
             setReintentosTerminos((actual) => actual + 1)
           }}
-          className="text-sm font-semibold text-brand-600 hover:underline dark:text-brand-400"
+          className="text-sm font-semibold text-polirent-deep hover:underline dark:text-polirent-cyan"
         >
           Reintentar carga
         </button>
@@ -101,7 +108,7 @@ function ReservaEstudiante({ recurso }) {
     return (
       <div className="space-y-3">
         <Alerta>{`No pudimos verificar si tienes solicitudes activas. ${error || errorTerminos}`}</Alerta>
-        <button type="button" onClick={recargar} className="text-sm font-semibold text-brand-600 hover:underline dark:text-brand-400">
+        <button type="button" onClick={recargar} className="text-sm font-semibold text-polirent-deep hover:underline dark:text-polirent-cyan">
           Reintentar verificación
         </button>
       </div>
@@ -117,7 +124,7 @@ function ReservaEstudiante({ recurso }) {
         <Alerta>{mensajeMaximoSolicitudes(maximo)}</Alerta>
         <Link
           to={prestamoActivo?._id ? `/solicitudes/${prestamoActivo._id}` : '/solicitudes'}
-          className="inline-flex text-sm font-semibold text-brand-600 hover:underline dark:text-brand-400"
+          className="inline-flex text-sm font-semibold text-polirent-deep hover:underline dark:text-polirent-cyan"
         >
           Ver mis solicitudes activas
         </Link>
@@ -128,7 +135,7 @@ function ReservaEstudiante({ recurso }) {
   return (
     <div className="space-y-4">
       {activas > 0 && (
-        <p className="text-sm text-slate-600 dark:text-slate-300">
+        <p className="text-sm text-slate-500 dark:text-slate-300">
           {mensajeSolicitudesActivas(activas, maximo)}
         </p>
       )}
@@ -176,7 +183,7 @@ export default function DetalleRecurso() {
   }, [imagenAmpliada])
 
   const volver = (
-    <Link to="/#recursos" className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400">
+    <Link to="/#recursos" className="inline-flex items-center gap-2 text-sm font-semibold text-polirent-deep hover:text-polirent-cyan dark:text-slate-400 dark:hover:text-polirent-cyan">
       <Icon size={18}>{icons.back}</Icon> Volver al catálogo
     </Link>
   )
@@ -191,7 +198,7 @@ export default function DetalleRecurso() {
   }
   if (!recurso) {
     return (
-      <div role="status" aria-label="Cargando recurso" className="mx-auto w-full max-w-5xl animate-pulse overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
+      <div role="status" aria-label="Cargando recurso" className="mx-auto w-full max-w-5xl animate-pulse overflow-hidden rounded-3xl bg-polirent-surface shadow-sm ring-1 ring-polirent-cyan/25 dark:bg-slate-900 dark:ring-polirent-cyan/20">
         <div className="grid gap-6 p-5 md:grid-cols-[minmax(0,1fr)_minmax(16rem,0.75fr)] md:items-center md:p-8">
           <div className="space-y-4">
             <div className="h-4 w-1/4 rounded bg-slate-200 dark:bg-slate-800" />
@@ -200,7 +207,7 @@ export default function DetalleRecurso() {
           </div>
           <div className="aspect-[4/3] rounded-2xl bg-slate-200 dark:bg-slate-800" />
         </div>
-        <div className="border-t border-slate-200 p-5 dark:border-slate-800 md:p-8">
+        <div className="border-t border-polirent-cyan/20 p-5 dark:border-polirent-cyan/15 md:p-8">
           <div className="mx-auto h-64 max-w-3xl rounded-2xl bg-slate-200 dark:bg-slate-800" />
         </div>
       </div>
@@ -211,44 +218,47 @@ export default function DetalleRecurso() {
   return (
     <div className="space-y-6">
       {volver}
-      <article className="mx-auto w-full max-w-5xl overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
+      <article className="mx-auto w-full max-w-5xl overflow-hidden rounded-3xl bg-polirent-surface shadow-sm ring-1 ring-polirent-cyan/25 dark:bg-slate-900 dark:ring-polirent-cyan/20">
         <section aria-label="Información del recurso" className="grid gap-6 p-5 md:grid-cols-[minmax(0,1fr)_minmax(16rem,0.75fr)] md:items-center md:gap-8 md:p-8">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-bold tracking-wider uppercase ${categoria.tono}`}>
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-polirent-cyan/10 px-2.5 py-1 text-xs font-bold tracking-wider text-polirent-deep uppercase ring-1 ring-polirent-cyan/25 dark:text-polirent-cyan">
                 <Icon size={14}>{categoria.icono}</Icon>
                 {categoria.etiqueta}
               </span>
               <EtiquetaEstado estado={recurso.estado} />
             </div>
-            <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-epn-900 dark:text-white">{recurso.nombre}</h1>
-            <p className="mt-4 leading-relaxed whitespace-pre-line text-slate-600 dark:text-slate-300">
+            <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-polirent-cyan">{recurso.nombre}</h1>
+            <p className="mt-4 leading-relaxed whitespace-pre-line text-slate-500 dark:text-slate-300">
               {recurso.descripcion || 'Este recurso aún no tiene descripción.'}
             </p>
-            <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-slate-200 pt-6 text-sm dark:border-slate-800">
+            <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-polirent-cyan/20 pt-6 text-sm dark:border-polirent-cyan/15">
               <div>
                 <dt className="text-slate-500 dark:text-slate-400">Unidades disponibles</dt>
-                <dd className="mt-1 font-semibold text-slate-800 dark:text-slate-100">
+                <dd className="mt-1 font-semibold text-polirent-deep dark:text-white">
                   {recurso.cantidadDisponible ?? recurso.cantidad ?? 1}
                 </dd>
               </div>
               <div>
                 <dt className="text-slate-500 dark:text-slate-400">Registrado</dt>
-                <dd className="mt-1 font-semibold text-slate-800 dark:text-slate-100">{fecha(recurso.createdAt)}</dd>
+                <dd className="mt-1 font-semibold text-polirent-deep dark:text-white">{fecha(recurso.createdAt)}</dd>
               </div>
               <div>
                 <dt className="text-slate-500 dark:text-slate-400">Precio de reposición</dt>
-                <dd className="mt-1 font-semibold text-slate-800 dark:text-slate-100">
+                <dd className="mt-1 font-semibold text-polirent-deep dark:text-polirent-lime">
                   {Number(recurso.precio) > 0 ? formatearMoneda(recurso.precio) : 'Sin precio registrado'}
                 </dd>
               </div>
               <div>
                 <dt className="text-slate-500 dark:text-slate-400">Última actualización</dt>
-                <dd className="mt-1 font-semibold text-slate-800 dark:text-slate-100">{fecha(recurso.updatedAt)}</dd>
+                <dd className="mt-1 font-semibold text-polirent-deep dark:text-white">{fecha(recurso.updatedAt)}</dd>
               </div>
             </dl>
             {esAdministrador(usuario) && (
-              <Link to={`/admin/recursos/${recurso._id}/editar`} className={`${btnSecondary} mt-6`}>
+              <Link
+                to={`/admin/recursos/${recurso._id}/editar`}
+                className="mt-6 inline-flex items-center justify-center gap-2 rounded-lg border border-polirent-cyan/50 px-4 py-2 text-sm font-semibold text-polirent-deep transition-colors hover:bg-polirent-cyan/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-polirent-cyan dark:text-polirent-cyan dark:hover:bg-slate-800"
+              >
                 Editar recurso
               </Link>
             )}
@@ -259,7 +269,7 @@ export default function DetalleRecurso() {
               type="button"
               onClick={() => setImagenAmpliada(true)}
               aria-label={`Ampliar imagen de ${recurso.nombre}`}
-              className="group relative block w-full cursor-zoom-in overflow-hidden rounded-2xl text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-500"
+              className="group relative block w-full cursor-zoom-in overflow-hidden rounded-2xl text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-polirent-cyan"
             >
               <ImagenRecurso recurso={recurso} tamanoIcono={72} className="aspect-[4/3] w-full rounded-2xl shadow-sm ring-1 ring-slate-200 transition-transform duration-300 group-hover:scale-[1.02] dark:ring-slate-800" />
               <span className="absolute right-3 bottom-3 rounded-full bg-slate-950/75 px-3 py-1.5 text-xs font-semibold text-white">
@@ -274,7 +284,7 @@ export default function DetalleRecurso() {
           <section
             id="solicitar"
             aria-label="Reserva del recurso"
-            className="scroll-mt-24 border-t border-slate-200 p-5 dark:border-slate-800 md:p-8"
+            className="scroll-mt-24 border-t border-polirent-cyan/20 p-5 dark:border-polirent-cyan/15 md:p-8"
           >
             <div className="mx-auto max-w-3xl">
               <Reserva recurso={recurso} conSesion={Boolean(token)} />

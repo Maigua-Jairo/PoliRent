@@ -80,11 +80,11 @@ export default function AsistenteFlotante() {
           <section
             id="chat-ayuda-polirent"
             aria-label="Chat de ayuda PoliRent"
-            className="flex h-[min(34rem,calc(100dvh-7rem))] w-[min(23rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/20 dark:border-slate-700 dark:bg-slate-900"
+            className="flex h-[min(34rem,calc(100dvh-7rem))] w-[min(23rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-polirent-cyan/30 bg-white shadow-2xl shadow-slate-950/20 dark:border-polirent-cyan/20 dark:bg-slate-900"
           >
-            <header className="flex items-center justify-between bg-epn-950 px-4 py-3 text-white dark:bg-slate-800">
+            <header className="flex items-center justify-between bg-polirent-deep px-4 py-3 text-white dark:bg-[#012434]">
               <div className="flex items-center gap-3">
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 text-brand-300 overflow-hidden">
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 text-polirent-cyan overflow-hidden">
                   <ThinkingOrb state={enviando ? 'searching' : 'breathing'} size={20} />
                 </span>
                 <div>
@@ -123,8 +123,8 @@ export default function AsistenteFlotante() {
 
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-slate-50 p-3 dark:bg-slate-950/60" aria-live="polite">
             {!mensajes.length && (
-              <div className="rounded-xl border border-brand-100 bg-white p-3 text-sm text-slate-700 dark:border-brand-500/20 dark:bg-slate-900 dark:text-slate-200">
-                <p className="font-semibold text-epn-900 dark:text-white">¡Hola! ¿En qué te ayudo?</p>
+              <div className="rounded-xl border border-polirent-cyan/25 bg-white p-3 text-sm text-slate-700 dark:border-polirent-cyan/20 dark:bg-slate-900 dark:text-slate-200">
+                <p className="font-semibold text-polirent-cyan">¡Hola! ¿En qué te ayudo?</p>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Haz una consulta o describe lo que necesitas. Buscaré recursos disponibles relacionados.</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {[
@@ -136,7 +136,7 @@ export default function AsistenteFlotante() {
                       key={ejemplo}
                       type="button"
                       onClick={() => enviar(ejemplo)}
-                      className="rounded-full border border-slate-200 px-2.5 py-1.5 text-left text-xs font-medium text-slate-600 transition hover:border-brand-300 hover:bg-brand-50 dark:border-slate-700 dark:text-slate-300 dark:hover:border-brand-700 dark:hover:bg-brand-500/10"
+                      className="rounded-full border border-slate-200 px-2.5 py-1.5 text-left text-xs font-medium text-slate-600 transition hover:border-polirent-cyan hover:bg-polirent-cyan/5 dark:border-slate-700 dark:text-slate-300 dark:hover:border-polirent-cyan dark:hover:bg-polirent-cyan/10"
                     >
                       {ejemplo}
                     </button>
@@ -149,16 +149,16 @@ export default function AsistenteFlotante() {
                 key={`${indice}-${mensaje.autor}`}
                 className={`max-w-[90%] rounded-2xl px-3 py-2 text-sm leading-relaxed ${
                   mensaje.autor === 'usuario'
-                    ? 'ml-auto rounded-br-sm bg-brand-600 text-white'
+                    ? 'ml-auto rounded-br-sm bg-polirent-deep text-white'
                     : 'mr-auto rounded-bl-sm bg-white text-slate-700 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700'
                 }`}
               >
                 {mensaje.autor === 'asistente' && (
-                  <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-brand-600 dark:text-brand-400">
+                  <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-polirent-deep dark:text-polirent-cyan">
                     <ThinkingOrb state="breathing" size={20} />
                     <span>Asistente</span>
                     {mensaje.tipo && (
-                      <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
+                      <span className="rounded-full bg-polirent-cyan/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-polirent-deep dark:bg-polirent-cyan/10 dark:text-polirent-cyan">
                         {mensaje.tipo === 'fuera_de_tema'
                           ? 'Fuera de tema'
                           : mensaje.tipo === 'recomendacion'
@@ -176,7 +176,7 @@ export default function AsistenteFlotante() {
                         <Link
                           to={`/recursos/${recurso._id}`}
                           onClick={() => setAbierto(false)}
-                          className="block rounded-lg bg-brand-50 px-2.5 py-2 text-xs font-semibold text-brand-700 underline-offset-2 hover:underline dark:bg-brand-500/10 dark:text-brand-300"
+                          className="block rounded-lg bg-polirent-cyan/10 px-2.5 py-2 text-xs font-semibold text-polirent-deep underline-offset-2 hover:underline dark:bg-polirent-cyan/10 dark:text-polirent-cyan"
                         >
                           {recurso.nombre} · Ver recurso
                         </Link>
@@ -186,7 +186,7 @@ export default function AsistenteFlotante() {
                       <Link
                         to="/recomendaciones"
                         onClick={() => setAbierto(false)}
-                        className="mt-1 inline-block text-xs font-semibold text-brand-700 underline-offset-2 hover:underline dark:text-brand-300"
+                        className="mt-1 inline-block text-xs font-semibold text-polirent-deep underline-offset-2 hover:underline dark:text-polirent-cyan"
                       >
                         Ver más recomendaciones
                       </Link>
@@ -200,7 +200,7 @@ export default function AsistenteFlotante() {
                         <Link
                           to={enlace.ruta}
                           onClick={() => setAbierto(false)}
-                          className="inline-block rounded-full border border-brand-200 px-2.5 py-1 text-xs font-semibold text-brand-700 underline-offset-2 hover:bg-brand-50 hover:underline dark:border-brand-500/30 dark:text-brand-300 dark:hover:bg-brand-500/10"
+                          className="inline-block rounded-full border border-polirent-cyan/30 px-2.5 py-1 text-xs font-semibold text-polirent-deep underline-offset-2 hover:bg-polirent-cyan/10 hover:underline dark:border-polirent-cyan/30 dark:text-polirent-cyan dark:hover:bg-polirent-cyan/10"
                         >
                           {enlace.texto}
                         </Link>
@@ -235,13 +235,13 @@ export default function AsistenteFlotante() {
                 maxLength={CONTEXTO_MAX}
                 rows={1}
                 placeholder="Escribe tu pregunta o contexto…"
-                className="max-h-24 min-h-10 flex-1 resize-y rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="max-h-24 min-h-10 flex-1 resize-y rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-polirent-cyan focus:ring-4 focus:ring-polirent-cyan/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               />
               <button
                 type="submit"
                 disabled={!texto.trim() || enviando}
                 aria-label="Enviar mensaje"
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-600 text-white transition hover:bg-brand-500 disabled:cursor-not-allowed disabled:opacity-50"
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-polirent-deep text-white transition hover:bg-[#01384f] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-polirent-cyan dark:text-[#012434] dark:hover:bg-[#68d2e3]"
               >
                 <Icon size={18}>{iconos.enviar}</Icon>
               </button>
@@ -259,7 +259,7 @@ export default function AsistenteFlotante() {
         aria-label={abierto ? 'Cerrar asistente PoliRent' : 'Abrir asistente PoliRent'}
         aria-expanded={abierto}
         aria-controls="chat-ayuda-polirent"
-        className="group grid h-14 w-14 place-items-center rounded-full bg-brand-600 text-white shadow-xl shadow-brand-900/25 ring-4 ring-white/80 transition hover:-translate-y-1 hover:bg-brand-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-500 dark:ring-slate-950 overflow-hidden"
+        className="group grid h-14 w-14 place-items-center rounded-full bg-polirent-deep text-white shadow-xl shadow-polirent-deep/25 ring-4 ring-white/80 transition hover:-translate-y-1 hover:bg-[#01384f] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-polirent-cyan dark:bg-polirent-cyan dark:text-[#012434] dark:ring-slate-950 dark:hover:bg-[#68d2e3] overflow-hidden"
       >
         {abierto ? (
           <Icon size={24}>{iconos.cerrar}</Icon>

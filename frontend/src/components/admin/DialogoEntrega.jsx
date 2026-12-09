@@ -111,14 +111,14 @@ export default function DialogoEntrega({ prestamo, onCerrar, onResultado, onReca
         </p>
         <Alerta>{error}</Alerta>
         <div>
-          <label htmlFor="condicion-entrega" className="mb-1.5 block font-semibold text-epn-900 dark:text-slate-200">
+          <label htmlFor="condicion-entrega" className="mb-1.5 block font-semibold text-polirent-deep dark:text-slate-100">
             Condición del recurso al entregarlo <span className="text-red-600">*</span>
           </label>
           <select
             id="condicion-entrega"
             value={condicion}
             onChange={(event) => setCondicion(event.target.value)}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className="w-full rounded-lg border border-polirent-cyan/35 bg-white px-3 py-2 text-sm text-polirent-deep focus:border-polirent-cyan focus:ring-4 focus:ring-polirent-cyan/20 focus:outline-none dark:border-polirent-cyan/25 dark:bg-slate-800 dark:text-slate-100"
           >
             {CONDICIONES_ENTREGA.map((opcion) => (
               <option key={opcion.valor} value={opcion.valor}>{opcion.etiqueta}</option>
@@ -126,7 +126,7 @@ export default function DialogoEntrega({ prestamo, onCerrar, onResultado, onReca
           </select>
         </div>
         <div>
-          <label htmlFor="responsable-entrega" className="mb-1.5 block font-semibold text-epn-900 dark:text-slate-200">
+          <label htmlFor="responsable-entrega" className="mb-1.5 block font-semibold text-polirent-deep dark:text-slate-100">
             Responsable <span className="text-red-600">*</span>
           </label>
           <input
@@ -137,11 +137,11 @@ export default function DialogoEntrega({ prestamo, onCerrar, onResultado, onReca
             required
             onChange={(event) => setResponsable(event.target.value)}
             placeholder="Por defecto, tu nombre de administrador"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className="w-full rounded-lg border border-polirent-cyan/35 bg-white px-3 py-2 text-sm text-polirent-deep focus:border-polirent-cyan focus:ring-4 focus:ring-polirent-cyan/20 focus:outline-none dark:border-polirent-cyan/25 dark:bg-slate-800 dark:text-slate-100"
           />
         </div>
         <div>
-          <label htmlFor="observaciones-entrega" className="mb-1.5 block font-semibold text-epn-900 dark:text-slate-200">
+          <label htmlFor="observaciones-entrega" className="mb-1.5 block font-semibold text-polirent-deep dark:text-slate-100">
             Observaciones <span className="text-red-600">*</span>
           </label>
           <textarea
@@ -151,12 +151,12 @@ export default function DialogoEntrega({ prestamo, onCerrar, onResultado, onReca
             maxLength={LIMITE_OBSERVACIONES}
             required
             onChange={(event) => setObservaciones(event.target.value)}
-            className="w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className="w-full resize-y rounded-lg border border-polirent-cyan/35 bg-white px-3 py-2 text-sm text-polirent-deep focus:border-polirent-cyan focus:ring-4 focus:ring-polirent-cyan/20 focus:outline-none dark:border-polirent-cyan/25 dark:bg-slate-800 dark:text-slate-100"
           />
           <p className="mt-1 text-right text-xs text-slate-400">{observaciones.length}/{LIMITE_OBSERVACIONES}</p>
         </div>
         <div>
-          <label htmlFor="evidencia-entrega" className="mb-1.5 block font-semibold text-epn-900 dark:text-slate-200">
+          <label htmlFor="evidencia-entrega" className="mb-1.5 block font-semibold text-polirent-deep dark:text-slate-100">
             Foto de evidencia <span className="text-red-600">*</span>
           </label>
           <input
@@ -165,7 +165,7 @@ export default function DialogoEntrega({ prestamo, onCerrar, onResultado, onReca
             accept="image/jpeg,image/png,image/webp"
             required
             onChange={elegirEvidencia}
-            className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-500/10 file:px-3 file:py-2 file:font-semibold file:text-brand-700 hover:file:bg-brand-500/20 dark:text-slate-300 dark:file:text-brand-300"
+            className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-polirent-cyan/10 file:px-3 file:py-2 file:font-semibold file:text-polirent-deep hover:file:bg-polirent-cyan/20 dark:text-slate-300 dark:file:text-polirent-cyan"
           />
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Formatos JPG, PNG o WEBP; máximo 2 MB. {evidencia?.name}

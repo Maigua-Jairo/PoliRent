@@ -1,9 +1,14 @@
 import { useState } from 'react'
-import { CabeceraSeccion, Esqueleto, tarjeta } from '../dashboard/comunes.jsx'
+import { CabeceraSeccion, Esqueleto, tarjetaAdmin } from '../dashboard/comunes.jsx'
 
 const RADIO = 46
 const CIRCUNFERENCIA = 2 * Math.PI * RADIO
 const SEPARACION = 2 // espacio de superficie entre segmentos
+const COLORES_CATEGORIA = {
+  tecnico: 'var(--color-polirent-deep)',
+  academico: 'var(--color-polirent-cyan)',
+  recreativo: 'var(--color-polirent-pink)',
+}
 
 const porcentaje = (parte, total) => (total ? Math.round((parte / total) * 100) : 0)
 
@@ -23,8 +28,8 @@ export default function GraficoCategorias({ inventario, cargando }) {
   }))
 
   return (
-    <section aria-labelledby="titulo-grafico-categorias" className={`${tarjeta} @container p-5`}>
-      <CabeceraSeccion id="titulo-grafico-categorias" titulo="Recursos por categoría" />
+    <section aria-labelledby="titulo-grafico-categorias" className={`${tarjetaAdmin} @container p-5`}>
+      <CabeceraSeccion id="titulo-grafico-categorias" titulo="Recursos por categoría" tema="admin" />
       {cargando ? (
         <Esqueleto className="mt-5 h-44" />
       ) : (
@@ -43,7 +48,8 @@ export default function GraficoCategorias({ inventario, cargando }) {
                   strokeWidth={activa === fila.categoria.valor ? 22 : 18}
                   strokeDasharray={`${largo} ${CIRCUNFERENCIA - largo}`}
                   strokeDashoffset={-inicio}
-                  className={`${fila.categoria.grafico} cursor-pointer transition-[stroke-width]`}
+                  style={{ stroke: COLORES_CATEGORIA[fila.categoria.valor] ?? 'var(--color-polirent-deep)' }}
+                  className="cursor-pointer transition-[stroke-width]"
                   onMouseEnter={() => setActiva(fila.categoria.valor)}
                   onMouseLeave={() => setActiva(null)}
                 >
@@ -54,8 +60,8 @@ export default function GraficoCategorias({ inventario, cargando }) {
             {/* al pasar el cursor el centro muestra la categoría; si no, el total */}
             <div className="pointer-events-none absolute inset-0 grid place-items-center text-center" aria-hidden="true">
               <div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{enfocada ? enfocada.categoria.plural : 'Total'}</p>
-                <p className="text-2xl font-extrabold text-epn-900 dark:text-white">{enfocada ? enfocada.total : total}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300">{enfocada ? enfocada.categoria.plural : 'Total'}</p>
+                <p className="text-2xl font-extrabold tabular-nums text-polirent-deep dark:text-polirent-lime">{enfocada ? enfocada.total : total}</p>
               </div>
             </div>
           </div>
@@ -68,15 +74,15 @@ export default function GraficoCategorias({ inventario, cargando }) {
                 onMouseEnter={() => setActiva(fila.categoria.valor)}
                 onMouseLeave={() => setActiva(null)}
               >
-                <span className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-                  <svg className={`h-3 w-3 ${fila.categoria.grafico}`} viewBox="0 0 12 12" aria-hidden="true">
-                    <circle cx="6" cy="6" r="6" fill="currentColor" />
+                <span className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
+                  <svg className="h-3 w-3" viewBox="0 0 12 12" aria-hidden="true">
+                    <circle cx="6" cy="6" r="6" fill={COLORES_CATEGORIA[fila.categoria.valor] ?? 'var(--color-polirent-deep)'} />
                   </svg>
                   {fila.categoria.plural}
                 </span>
-                <span className="whitespace-nowrap text-slate-700 tabular-nums dark:text-slate-300">
-                  <span className="font-semibold">{porcentaje(fila.total, total)} %</span>{' '}
-                  <span className="text-slate-500 dark:text-slate-400">({fila.total})</span>
+                <span className="whitespace-nowrap font-semibold tabular-nums text-polirent-deep dark:text-polirent-cyan">
+                  {porcentaje(fila.total, total)} %{' '}
+                  <span className="font-normal text-slate-600 dark:text-slate-300">({fila.total})</span>
                 </span>
               </li>
             ))}

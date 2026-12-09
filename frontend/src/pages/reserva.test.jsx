@@ -118,6 +118,8 @@ describe('Reserva desde el detalle del recurso (HU-008)', () => {
     renderDetalle()
 
     expect(await screen.findByText('Tienes 1 de 5 solicitudes activas; puedes pedir 4 recursos más.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Solicitar préstamo' })).toHaveClass('text-polirent-cyan')
+    expect(screen.getByLabelText('Nombre completo')).toHaveClass('focus:border-polirent-cyan')
     expect(screen.getByRole('button', { name: 'Enviar solicitud' })).toBeInTheDocument()
   })
 
@@ -172,7 +174,7 @@ describe('Reserva desde el detalle del recurso (HU-008)', () => {
     expect(await screen.findByText('Elige la fecha de devolución.')).toBeInTheDocument()
 
     elegirFecha(aValorInput(sumarDias(new Date(), 31)))
-    expect(await screen.findByText('El préstamo no puede superar los 30 días.')).toBeInTheDocument()
+    expect(screen.queryByText('El préstamo no puede superar los 30 días.')).not.toBeInTheDocument()
 
     elegirFecha(aValorInput(sumarDias(new Date(), 7)))
     await userEvent.type(screen.getByLabelText(/Motivo/), 'Prácticas de biología')
@@ -199,6 +201,26 @@ describe('Reserva desde el detalle del recurso (HU-008)', () => {
         telefono: '0991234567',
       },
     })
+  })
+
+  test('permite seleccionar horas fuera del horario mientras la restricción está desactivada', async () => {
+    useAuthStore.getState().iniciarSesion({ token: 'jwt', usuario })
+    renderDetalle()
+
+    await screen.findByRole('button', { name: 'Enviar solicitud' })
+    const horaRetiro = screen.getByLabelText('Hora de retiro')
+    const horaDevolucion = screen.getByLabelText('Hora de devolución')
+
+    expect(horaRetiro).not.toHaveAttribute('min')
+    expect(horaRetiro).not.toHaveAttribute('max')
+    expect(horaDevolucion).not.toHaveAttribute('min')
+    expect(horaDevolucion).not.toHaveAttribute('max')
+
+    fireEvent.change(horaRetiro, { target: { value: '18:42' } })
+    fireEvent.change(horaDevolucion, { target: { value: '19:42' } })
+    expect(horaRetiro).toHaveValue('18:42')
+    expect(horaDevolucion).toHaveValue('19:42')
+    expect(screen.queryByText(/La hora de (retiro|devolución) debe estar entre/)).not.toBeInTheDocument()
   })
 
   test('muestra los términos después de la fecha y el motivo', async () => {

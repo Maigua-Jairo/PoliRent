@@ -101,34 +101,34 @@ const SOCIAL_PATHS = {
 
 /* ---------- Clases reutilizables ---------- */
 const btn =
-  'inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500'
-const btnPrimary = `${btn} bg-brand-500 text-white shadow-lg shadow-brand-500/25 hover:bg-brand-600`
-const btnOutline = `${btn} border border-brand-500 text-brand-600 hover:bg-brand-500/10 dark:text-brand-400`
+  'inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-polirent-cyan'
+const btnPrimary = `${btn} bg-polirent-cyan text-[#012434] shadow-lg shadow-polirent-cyan/25 hover:bg-[#68d2e3]`
+const btnOutline = `${btn} border border-polirent-cyan/60 text-polirent-deep hover:bg-polirent-cyan/10 dark:text-polirent-cyan`
 const btnGhost = `${btn} border border-white/40 text-white hover:bg-white/10`
 
 /* ---------- Datos ---------- */
 const FEATURES = [
   {
     icon: 'laptop',
-    tone: 'bg-blue-100 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400',
+    tone: 'bg-polirent-cyan/15 text-polirent-deep dark:bg-polirent-cyan/10 dark:text-polirent-cyan',
     title: 'Recursos variados',
     text: 'Recursos técnicos, académicos y recreativos en un solo catálogo.',
   },
   {
     icon: 'brain',
-    tone: 'bg-purple-100 text-purple-600 dark:bg-purple-500/15 dark:text-purple-400',
+    tone: 'bg-polirent-pink/15 text-polirent-deep dark:bg-polirent-pink/10 dark:text-polirent-pink',
     title: 'Recomendaciones inteligentes',
     text: 'Encuentra lo que necesitas según tu perfil y proyectos.',
   },
   {
     icon: 'shield',
-    tone: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400',
+    tone: 'bg-polirent-lime/50 text-polirent-deep dark:bg-polirent-lime/15 dark:text-polirent-lime',
     title: 'Proceso seguro y fácil',
     text: 'Solicita, recibe y devuelve de forma rápida y confiable.',
   },
   {
     icon: 'users',
-    tone: 'bg-orange-100 text-orange-500 dark:bg-orange-500/15 dark:text-orange-400',
+    tone: 'bg-polirent-deep/10 text-polirent-deep dark:bg-polirent-cyan/10 dark:text-polirent-cyan',
     title: 'Asociaciones estudiantiles',
     text: 'Recursos administrados por las asociaciones de estudiantes de la EPN.',
   },
@@ -159,27 +159,27 @@ export default function Home() {
   }, [hash])
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+    <div className="min-h-screen bg-polirent-surface dark:bg-slate-950">
       <NavbarSitio />
 
       <main>
         {/* HERO */}
         <section
           id="inicio"
-          className="relative isolate overflow-hidden bg-epn-900 bg-[url('/images/hero-campus.jpg')] bg-cover bg-center"
+          className="relative isolate overflow-hidden bg-polirent-deep bg-[url('/images/hero-campus.jpg')] bg-cover bg-center"
         >
           {/* Capa de degradado para legibilidad */}
-          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-epn-950 via-epn-900/90 to-epn-800/40" />
-          <div className="absolute -top-24 right-0 -z-10 h-96 w-96 rounded-full bg-brand-500/20 blur-3xl" />
+          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#012434] via-polirent-deep/90 to-[#026580]/40" />
+          <div className="absolute -top-24 right-0 -z-10 h-96 w-96 rounded-full bg-polirent-pink/20 blur-3xl" />
 
           <div className={`${container} grid items-center gap-10 py-14 lg:grid-cols-[1.1fr_1fr] lg:py-12`}>
             <div className="max-w-xl">
-              <span className="inline-flex items-center gap-2 rounded-full bg-brand-500/20 px-4 py-2 text-sm font-semibold text-white ring-1 ring-brand-400/40">
+              <span className="inline-flex items-center gap-2 rounded-full bg-polirent-cyan/15 px-4 py-2 text-sm font-semibold text-polirent-cyan ring-1 ring-polirent-cyan/40">
                 <Icon size={16}>{icons.book}</Icon>
                 Préstamo de Recursos EPN
               </span>
-              <h1 className="mt-4 text-4xl leading-tight font-extrabold tracking-tight text-white sm:text-5xl">
-                Tu proyecto, nuestras <span className="block text-brand-400">herramientas</span>
+              <h1 className="mt-4 text-4xl leading-tight font-extrabold tracking-tight text-polirent-cyan sm:text-5xl">
+                Tu proyecto, nuestras <span className="block text-polirent-lime">herramientas</span>
               </h1>
               <p className="mt-4 text-base leading-relaxed text-slate-200 sm:text-lg">
                 Gestiona el préstamo de recursos técnicos, académicos y recreativos de
@@ -208,7 +208,7 @@ export default function Home() {
                 {['INNOVACIÓN', 'APRENDIZAJE', 'DESARROLLO'].map((t, i) => (
                   <span
                     key={t}
-                    className="rounded-md bg-gradient-to-r from-blue-700 to-epn-800 px-6 py-2 text-sm font-bold tracking-wider text-white shadow-xl ring-1 ring-white/20"
+                    className="rounded-md bg-gradient-to-r from-polirent-cyan to-polirent-deep px-6 py-2 text-sm font-bold tracking-wider text-[#012434] shadow-xl ring-1 ring-white/20"
                     style={{ transform: `rotate(${4 - i * 2}deg)`, marginRight: `${i * 12}px` }}
                   >
                     {t}
@@ -218,7 +218,7 @@ export default function Home() {
               <div className="absolute bottom-6 left-10 grid h-28 w-28 place-items-center rounded-3xl bg-white/10 text-white ring-1 ring-white/20 backdrop-blur">
                 <Icon size={56} stroke={1.4}>{icons.laptop}</Icon>
               </div>
-              <div className="absolute top-20 left-40 grid h-20 w-20 place-items-center rounded-2xl bg-yellow-400/90 text-epn-900 shadow-xl">
+              <div className="absolute top-20 left-40 grid h-20 w-20 place-items-center rounded-2xl bg-polirent-lime text-polirent-deep shadow-xl">
                 <Icon size={40} stroke={1.6}>{icons.cap}</Icon>
               </div>
             </div>
@@ -239,8 +239,8 @@ export default function Home() {
                   <Icon size={30} stroke={1.8}>{icons[f.icon]}</Icon>
                 </div>
                 <div>
-                  <h3 className="mt-1 text-[15px] font-bold text-epn-900 dark:text-white">{f.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{f.text}</p>
+                  <h3 className="mt-1 text-[15px] font-bold text-polirent-cyan">{f.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">{f.text}</p>
                 </div>
               </article>
             ))}
@@ -250,10 +250,10 @@ export default function Home() {
         {/* RECURSOS: catálogo completo del backend */}
         <section id="recursos" aria-labelledby="titulo-recursos" className="scroll-mt-16 py-10">
           <div className={container}>
-            <h2 id="titulo-recursos" className="text-2xl font-extrabold text-epn-900 dark:text-white">
+            <h2 id="titulo-recursos" className="text-2xl font-extrabold text-polirent-cyan">
               Recursos
             </h2>
-            <p className="mt-2 mb-6 text-sm text-slate-600 dark:text-slate-400">
+            <p className="mt-2 mb-6 text-sm text-slate-500 dark:text-slate-400">
               Recursos técnicos, académicos y recreativos de las asociaciones estudiantiles, con su disponibilidad en tiempo real.
             </p>
             <CatalogoRecursos />
@@ -266,27 +266,27 @@ export default function Home() {
             {/* ¿Por qué usar el sistema? */}
             <article
               id="sobre"
-              className="grid gap-6 rounded-2xl bg-blue-50/70 dark:bg-slate-900 p-4 ring-1 ring-blue-100 dark:ring-slate-800 md:grid-cols-[1fr_1.1fr] md:p-4"
+              className="grid gap-6 rounded-2xl bg-polirent-surface p-4 ring-1 ring-polirent-cyan/25 dark:bg-slate-900 dark:ring-polirent-cyan/15 md:grid-cols-[1fr_1.1fr] md:p-4"
             >
-              <div className="relative min-h-52 overflow-hidden rounded-xl bg-gradient-to-br from-epn-800 to-brand-600 bg-[url('/images/students.jpg')] bg-cover bg-center">
-                <div className="absolute inset-0 bg-gradient-to-br from-epn-900/60 to-transparent" />
+              <div className="relative min-h-52 overflow-hidden rounded-xl bg-gradient-to-br from-polirent-deep to-polirent-cyan bg-[url('/images/students.jpg')] bg-cover bg-center">
+                <div className="absolute inset-0 bg-gradient-to-br from-[#012434]/70 to-transparent" />
                 <p className="absolute top-6 left-5 -rotate-12 font-script text-3xl leading-tight font-bold text-white">
                   Más recursos,
                   <br />
-                  <span className="border-b-4 border-yellow-400">más aprendizaje</span>
+                  <span className="border-b-4 border-polirent-lime">más aprendizaje</span>
                 </p>
               </div>
               <div className="py-2 pr-2">
-                <h2 className="text-xl font-extrabold text-epn-900 dark:text-white">¿Por qué usar el sistema?</h2>
-                <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                <h2 className="text-xl font-extrabold text-polirent-cyan">¿Por qué usar el sistema?</h2>
+                <p className="mt-3 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
                   Sabemos que cada proyecto académico necesita herramientas diferentes.
                   Por eso, te ofrecemos una plataforma que te permite acceder a recursos
                   de forma fácil, rápida y con recomendaciones personalizadas.
                 </p>
                 <ul className="mt-5 space-y-3">
                   {BENEFITS.map((b) => (
-                    <li key={b} className="flex items-center gap-3 text-sm text-slate-600 dark:text-slate-400">
-                      <Icon size={18} stroke={2.5} className="shrink-0 text-brand-500">
+                    <li key={b} className="flex items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
+                      <Icon size={18} stroke={2.5} className="shrink-0 text-polirent-cyan">
                         {icons.check}
                       </Icon>
                       {b}
@@ -299,27 +299,27 @@ export default function Home() {
             {/* ¿Cómo funciona? */}
             <article
               id="como-funciona"
-              className="rounded-2xl bg-blue-50/70 dark:bg-slate-900 p-5 ring-1 ring-blue-100 dark:ring-slate-800"
+              className="rounded-2xl bg-polirent-surface p-5 ring-1 ring-polirent-cyan/25 dark:bg-slate-900 dark:ring-polirent-cyan/15"
             >
-              <h2 className="text-xl font-extrabold text-epn-900 dark:text-white">¿Cómo funciona?</h2>
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+              <h2 className="text-xl font-extrabold text-polirent-cyan">¿Cómo funciona?</h2>
+              <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
                 En pocos pasos podrás acceder a los recursos que necesitas.
               </p>
               <ol className="mt-7 grid grid-cols-2 gap-y-8 sm:grid-cols-4">
                 {STEPS.map((s, i) => (
                   <li key={s.title} className="relative flex flex-col items-center px-2 text-center">
-                    <div className="relative grid h-16 w-16 place-items-center rounded-full bg-blue-100 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">
-                      <span className="absolute -top-1 -left-1 grid h-5 w-5 place-items-center rounded-full bg-brand-600 text-[11px] font-bold text-white">
+                    <div className="relative grid h-16 w-16 place-items-center rounded-full bg-polirent-cyan/15 text-polirent-deep dark:bg-polirent-cyan/10 dark:text-polirent-cyan">
+                      <span className="absolute -top-1 -left-1 grid h-5 w-5 place-items-center rounded-full bg-polirent-lime text-[11px] font-bold text-polirent-deep">
                         {i + 1}
                       </span>
                       <Icon size={30} stroke={2.2}>{icons[s.icon]}</Icon>
                     </div>
-                    <h4 className="mt-4 text-sm font-bold text-epn-900 dark:text-white">{s.title}</h4>
-                    <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">{s.text}</p>
+                    <h4 className="mt-4 text-sm font-bold text-polirent-cyan">{s.title}</h4>
+                    <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{s.text}</p>
                     {i < STEPS.length - 1 && (
                       <Icon
                         size={20}
-                        className="absolute top-6 -right-2.5 hidden text-brand-500 sm:block"
+                        className="absolute top-6 -right-2.5 hidden text-polirent-cyan sm:block"
                       >
                         {icons.arrow}
                       </Icon>
@@ -334,13 +334,13 @@ export default function Home() {
         {/* RECOMENDACIONES */}
         <section id="recomendaciones" className="scroll-mt-16 pb-10">
           <div className={container}>
-            <div className="grid items-center gap-6 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 md:grid-cols-[auto_1fr] md:p-8 dark:bg-slate-900 dark:ring-slate-800">
-              <div className="grid h-16 w-16 place-items-center rounded-2xl bg-purple-100 text-purple-600 dark:bg-purple-500/15 dark:text-purple-400">
+            <div className="grid items-center gap-6 rounded-2xl bg-polirent-surface p-6 shadow-sm ring-1 ring-polirent-cyan/25 md:grid-cols-[auto_1fr] md:p-8 dark:bg-slate-900 dark:ring-polirent-cyan/15">
+              <div className="grid h-16 w-16 place-items-center rounded-2xl bg-polirent-deep text-polirent-cyan">
                 <Icon size={34} stroke={1.8}>{icons.sparkles}</Icon>
               </div>
               <div>
-                <h2 className="text-xl font-extrabold text-epn-900 dark:text-white">Recomendaciones inteligentes</h2>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                <h2 className="text-xl font-extrabold text-polirent-cyan">Recomendaciones inteligentes</h2>
+                <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
                   Describe tu proyecto académico o práctica y el sistema te sugerirá recursos similares o
                   complementarios disponibles en las asociaciones, para que no se te escape ninguna herramienta útil.
                 </p>
@@ -350,12 +350,12 @@ export default function Home() {
                   </Link>
                 ) : (
                   !autenticado && (
-                  <p className="mt-4 text-sm text-slate-600 dark:text-slate-400">
-                    <Link to="/login" className="font-semibold text-brand-600 hover:underline dark:text-brand-400">
+                  <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
+                    <Link to="/login" className="font-semibold text-polirent-deep hover:underline dark:text-polirent-cyan">
                       Inicia sesión
                     </Link>{' '}
                     o{' '}
-                    <Link to="/registro" className="font-semibold text-brand-600 hover:underline dark:text-brand-400">
+                    <Link to="/registro" className="font-semibold text-polirent-deep hover:underline dark:text-polirent-cyan">
                       regístrate
                     </Link>{' '}
                     para recibir recomendaciones y reservar recursos.
@@ -368,10 +368,10 @@ export default function Home() {
         </section>
 
         {/* CTA */}
-        <section className="relative overflow-hidden bg-epn-900">
+        <section className="relative overflow-hidden bg-polirent-deep">
           {/* Silueta de montaña decorativa */}
           <svg
-            className="pointer-events-none absolute right-0 bottom-0 h-24 w-80 text-brand-500/20"
+            className="pointer-events-none absolute right-0 bottom-0 h-24 w-80 text-polirent-cyan/20"
             viewBox="0 0 320 100"
             fill="currentColor"
             aria-hidden="true"
@@ -380,11 +380,11 @@ export default function Home() {
           </svg>
           <div className={`${container} relative flex flex-col gap-6 py-7 md:flex-row md:items-center md:justify-between`}>
             <div className="flex items-start gap-5">
-              <Icon size={40} stroke={1.6} className="shrink-0 text-white">
+              <Icon size={40} stroke={1.6} className="shrink-0 text-polirent-cyan">
                 {icons.cap}
               </Icon>
               <div>
-                <h2 className="text-xl font-extrabold text-white">Sé parte de esta iniciativa</h2>
+                <h2 className="text-xl font-extrabold text-polirent-cyan">Sé parte de esta iniciativa</h2>
                 <p className="mt-1 text-sm text-slate-300">
                   La innovación también se construye con las herramientas adecuadas.
                 </p>
@@ -398,7 +398,7 @@ export default function Home() {
                 <Link to="/registro" className={`${btnPrimary} px-8 py-2.5 text-sm`}>
                   <Icon size={16}>{icons.user}</Icon> Registrarse
                 </Link>
-                <Link to="/login" className={`${btnGhost} border-brand-400/60 px-6 py-2.5 text-sm`}>
+                <Link to="/login" className={`${btnGhost} border-polirent-cyan/60 px-6 py-2.5 text-sm`}>
                   <Icon size={16}>{icons.login}</Icon> Iniciar sesión
                 </Link>
               </div>
@@ -408,7 +408,7 @@ export default function Home() {
       </main>
 
       {/* FOOTER */}
-      <footer id="contacto" className="bg-epn-950">
+      <footer id="contacto" className="bg-[#012434]">
         <div className={`${container} flex flex-col items-center gap-6 py-6 text-center md:flex-row md:justify-between md:text-left`}>
           <Logo light />
           <p className="text-xs leading-relaxed text-slate-300 md:text-center">
@@ -423,7 +423,7 @@ export default function Home() {
                   key={name}
                   href="#"
                   aria-label={name}
-                  className="text-white transition-colors hover:text-brand-400"
+                  className="text-white transition-colors hover:text-polirent-cyan"
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <path d={d} />

@@ -32,22 +32,22 @@ export default function ModalCargaRecomendaciones() {
         aria-busy="true"
         aria-labelledby="titulo-carga-recomendaciones"
         aria-describedby="mensaje-carga-recomendaciones"
-        className="relative w-full max-w-lg overflow-hidden rounded-[2rem] border border-white/10 bg-epn-950 px-7 py-9 text-center text-white shadow-2xl shadow-black/40 outline-none sm:px-10 sm:py-11 dark:bg-slate-900"
+        className="relative w-full max-w-lg overflow-hidden rounded-[2rem] border border-polirent-cyan/20 bg-[#012434] px-7 py-9 text-center text-white shadow-2xl shadow-black/40 outline-none sm:px-10 sm:py-11 dark:bg-slate-900"
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(245,158,11,0.2),transparent_58%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(40,175,203,0.22),transparent_58%)]"
         />
         <div className="relative">
-          <p className="text-xs font-bold tracking-[0.24em] text-brand-300 uppercase">PoliRent · recomendaciones</p>
+          <p className="text-xs font-bold tracking-[0.24em] text-polirent-cyan uppercase">PoliRent · recomendaciones</p>
           <div className="relative mx-auto mt-7 grid h-28 w-28 place-items-center">
-            <span aria-hidden="true" className="absolute inset-0 rounded-full border border-brand-300/30 motion-safe:animate-ping" />
-            <span aria-hidden="true" className="absolute inset-2 rounded-full border border-dashed border-brand-300/50 motion-safe:animate-spin" />
+            <span aria-hidden="true" className="absolute inset-0 rounded-full border border-polirent-cyan/30 motion-safe:animate-ping" />
+            <span aria-hidden="true" className="absolute inset-2 rounded-full border border-dashed border-polirent-cyan/50 motion-safe:animate-spin" />
             <span className="grid h-20 w-20 place-items-center rounded-full bg-white/5 ring-1 ring-white/10">
               <ThinkingOrb state="searching" size={64} />
             </span>
           </div>
-          <h2 id="titulo-carga-recomendaciones" className="mt-5 text-2xl font-extrabold tracking-tight sm:text-3xl">
+          <h2 id="titulo-carga-recomendaciones" className="mt-5 text-2xl font-extrabold tracking-tight text-polirent-cyan sm:text-3xl">
             Buscando recursos para ti
           </h2>
           <p
@@ -62,7 +62,7 @@ export default function ModalCargaRecomendaciones() {
             {[0, 1, 2].map((punto) => (
               <span
                 key={punto}
-                className="h-1.5 w-1.5 rounded-full bg-brand-300 motion-safe:animate-bounce"
+                className="h-1.5 w-1.5 rounded-full bg-polirent-cyan motion-safe:animate-bounce"
                 style={{ animationDelay: `${punto * 140}ms` }}
               />
             ))}

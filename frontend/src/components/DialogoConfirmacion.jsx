@@ -35,7 +35,7 @@ export default function DialogoConfirmacion({
         aria-describedby="dialogo-descripcion"
         className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-slate-200 motion-safe:animate-aparecer dark:bg-slate-900 dark:ring-slate-800"
       >
-        <h2 id="dialogo-titulo" className="text-lg font-bold text-epn-900 dark:text-white">
+        <h2 id="dialogo-titulo" className="text-lg font-bold text-polirent-cyan">
           {titulo}
         </h2>
         <div id="dialogo-descripcion" className="mt-2 text-sm text-slate-600 dark:text-slate-400">
@@ -51,7 +51,7 @@ export default function DialogoConfirmacion({
             disabled={procesando || confirmarDeshabilitado}
             className={`inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 ${
               tonoConfirmar === 'principal'
-                ? 'bg-brand-600 hover:bg-brand-700 focus-visible:outline-brand-600'
+                ? 'bg-polirent-deep hover:bg-[#01384f] focus-visible:outline-polirent-cyan dark:bg-polirent-cyan dark:text-[#012434] dark:hover:bg-[#68d2e3]'
                 : 'bg-red-600 hover:bg-red-700 focus-visible:outline-red-600'
             }`}
           >

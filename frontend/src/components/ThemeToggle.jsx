@@ -20,7 +20,7 @@ export default function ThemeToggle({ className = '' }) {
       onClick={toggleDarkMode}
       aria-label={etiqueta}
       title={etiqueta}
-      className={`rounded-lg p-2 text-slate-800 transition-colors hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 ${className}`}
+      className={`rounded-lg p-2 text-polirent-deep transition-colors hover:bg-polirent-cyan/10 dark:text-polirent-cyan dark:hover:bg-slate-800 ${className}`}
     >
       <svg
         width="22"

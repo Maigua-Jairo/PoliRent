@@ -71,18 +71,18 @@ export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) 
         Adjunta una foto legible del pago de <strong>{penalizacion?.recurso?.nombre ?? 'la penalización'}</strong>.
         El comprobante quedará en revisión hasta que la asociación confirme el pago.
       </p>
-      <div className="mt-4 flex items-center justify-between gap-4 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 dark:border-brand-500/30 dark:bg-brand-500/10">
-        <span className="text-sm font-semibold text-epn-900 dark:text-slate-200">
+      <div className="mt-4 flex items-center justify-between gap-4 rounded-xl border border-polirent-cyan/30 bg-polirent-cyan/5 px-4 py-3 dark:border-polirent-cyan/30 dark:bg-polirent-cyan/10">
+        <span className="text-sm font-semibold text-polirent-deep dark:text-slate-200">
           Monto a depositar o transferir
         </span>
-        <strong className="whitespace-nowrap text-lg text-brand-700 dark:text-brand-300">
+        <strong className="whitespace-nowrap text-lg text-polirent-deep dark:text-polirent-cyan">
           {formatearMoneda(penalizacion?.montoPendiente ?? penalizacion?.monto)}
         </strong>
       </div>
       {error && <Alerta className="mt-3">{error}</Alerta>}
       <div className="mt-4 space-y-4">
         <fieldset className="space-y-3">
-          <legend className="mb-2 font-semibold text-epn-900 dark:text-slate-200">
+          <legend className="mb-2 font-semibold text-polirent-cyan">
             Método de pago <span className="text-red-600">*</span>
           </legend>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -94,8 +94,8 @@ export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) 
                 key={opcion.valor}
                 className={`cursor-pointer rounded-xl border p-3 text-sm font-semibold transition ${
                   metodoPago === opcion.valor
-                    ? 'border-brand-500 bg-brand-50 text-brand-700 ring-2 ring-brand-500/15 dark:border-brand-400 dark:bg-brand-500/10 dark:text-brand-300'
-                    : 'border-slate-200 text-slate-700 hover:border-brand-300 dark:border-slate-700 dark:text-slate-200'
+                    ? 'border-polirent-cyan bg-polirent-cyan/10 text-polirent-deep ring-2 ring-polirent-cyan/15 dark:border-polirent-cyan dark:bg-polirent-cyan/10 dark:text-polirent-cyan'
+                    : 'border-slate-200 text-slate-700 hover:border-polirent-cyan/50 dark:border-slate-700 dark:text-slate-200'
                 }`}
               >
                 <input
@@ -104,7 +104,7 @@ export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) 
                   value={opcion.valor}
                   checked={metodoPago === opcion.valor}
                   onChange={() => setMetodoPago(opcion.valor)}
-                  className="mr-2 accent-brand-600"
+                  className="mr-2 accent-polirent-cyan"
                 />
                 {opcion.etiqueta}
               </label>
@@ -114,7 +114,7 @@ export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) 
 
         {metodoPago === 'deposito' ? (
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-slate-700 dark:bg-slate-800/60">
-            <p className="font-bold text-epn-900 dark:text-white">Datos para depósito</p>
+            <p className="font-bold text-polirent-cyan">Datos para depósito</p>
             <dl className="mt-2 grid gap-1 text-slate-600 dark:text-slate-300 sm:grid-cols-2">
               <dt className="font-semibold">Banco</dt>
               <dd>Banco Pichincha</dd>
@@ -138,7 +138,7 @@ export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) 
         )}
 
         <div>
-          <label htmlFor="comprobante-pago" className="mb-1.5 block font-semibold text-epn-900 dark:text-slate-200">
+          <label htmlFor="comprobante-pago" className="mb-1.5 block font-semibold text-polirent-cyan">
             Comprobante <span className="text-red-600">*</span>
           </label>
           <input
@@ -150,14 +150,14 @@ export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) 
               setArchivo(event.target.files?.[0] ?? null)
               setError('')
             }}
-            className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-500/10 file:px-3 file:py-2 file:font-semibold file:text-brand-700 hover:file:bg-brand-500/20 dark:text-slate-300 dark:file:text-brand-300"
+            className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-polirent-cyan/10 file:px-3 file:py-2 file:font-semibold file:text-polirent-deep hover:file:bg-polirent-cyan/20 dark:text-slate-300 dark:file:text-polirent-cyan"
           />
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             JPG, PNG o WEBP; máximo 2 MB.
           </p>
         </div>
         <div>
-          <label htmlFor="observaciones-comprobante" className="mb-1.5 block font-semibold text-epn-900 dark:text-slate-200">
+          <label htmlFor="observaciones-comprobante" className="mb-1.5 block font-semibold text-polirent-cyan">
             Observaciones <span className="font-normal text-slate-400">(opcional)</span>
           </label>
           <textarea
@@ -166,7 +166,7 @@ export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) 
             value={observaciones}
             maxLength={200}
             onChange={(event) => setObservaciones(event.target.value)}
-            className="w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className="w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-polirent-cyan focus:ring-4 focus:ring-polirent-cyan/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           />
           <p className="mt-1 text-right text-xs text-slate-400">{observaciones.length}/200 caracteres</p>
         </div>

@@ -13,6 +13,11 @@
   --color-brand-500: #1677ff;
   --color-brand-600: #0b63e5;
   --color-brand-400: #3b9bff;
+  --color-polirent-deep: #014e6a;
+  --color-polirent-cyan: #28afcb;
+  --color-polirent-pink: #ff3d8e;
+  --color-polirent-surface: #f7fafc;
+  --color-polirent-lime: #d8ff00;
 
   /* Entrada escalonada de tarjetas (usar con motion-safe: y animation-delay) */
   --animate-aparecer: aparecer 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;

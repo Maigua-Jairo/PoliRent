@@ -1,6 +1,6 @@
 import TarjetaRecomendada from '../recomendaciones/TarjetaRecomendada.jsx'
 import { iconos } from '../layout/iconos.jsx'
-import { CabeceraSeccion, EnlaceVer, Esqueleto, tarjeta } from './comunes.jsx'
+import { CabeceraSeccion, EnlaceVer, Esqueleto, tarjetaPanel } from './comunes.jsx'
 
 /* ---------- Recomendaciones según la facultad y el historial (HU-009) ---------- */
 export default function RecomendacionesParaTi({ cargando, error, lista }) {
@@ -35,7 +35,7 @@ export default function RecomendacionesParaTi({ cargando, error, lista }) {
     <section
       id="recomendaciones"
       aria-labelledby="titulo-recomendaciones"
-      className={`${tarjeta} scroll-mt-24 space-y-5 bg-linear-to-b from-brand-500/5 to-transparent p-5`}
+      className={`${tarjetaPanel} scroll-mt-24 space-y-5 bg-linear-to-b from-polirent-cyan/8 to-transparent p-5`}
     >
       <CabeceraSeccion
         id="titulo-recomendaciones"

@@ -6,7 +6,13 @@ import FiltrosTablaAdmin from '../components/admin/FiltrosTablaAdmin.jsx'
 import ImagenRecurso from '../components/recursos/ImagenRecurso.jsx'
 import EtiquetaPrestamo from '../components/prestamos/EtiquetaPrestamo.jsx'
 import DialogoCancelarPrestamo from '../components/prestamos/DialogoCancelarPrestamo.jsx'
-import { Esqueleto, tarjeta } from '../components/dashboard/comunes.jsx'
+import {
+  cabeceraTablaPanel,
+  Esqueleto,
+  subtituloPaginaPanel,
+  tarjetaPanel,
+  tituloPaginaPanel,
+} from '../components/dashboard/comunes.jsx'
 import { iconos } from '../components/layout/iconos.jsx'
 import useMisPrestamos from '../hooks/useMisPrestamos.js'
 import {
@@ -17,7 +23,7 @@ import {
 } from '../utils/prestamos.js'
 
 const btnIcono =
-  'grid h-9 w-9 place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-brand-600 focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-brand-400'
+  'grid h-9 w-9 place-items-center rounded-lg text-slate-500 transition-colors hover:bg-polirent-cyan/10 hover:text-polirent-deep focus-visible:outline-2 focus-visible:outline-polirent-cyan dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-polirent-cyan'
 const btnCancelar =
   'hover:bg-red-50 hover:text-red-600 focus-visible:outline-red-500 dark:hover:bg-red-500/10 dark:hover:text-red-400'
 
@@ -49,8 +55,8 @@ export default function MisSolicitudes() {
   return (
     <div className="space-y-6 motion-safe:animate-aparecer">
       <div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-epn-900 dark:text-white">Mis Solicitudes</h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Consulta el estado de tus solicitudes y gestiona tus préstamos.</p>
+        <h1 className={tituloPaginaPanel}>Mis Solicitudes</h1>
+        <p className={subtituloPaginaPanel}>Consulta el estado de tus solicitudes y gestiona tus préstamos.</p>
       </div>
 
       <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta>
@@ -65,16 +71,16 @@ export default function MisSolicitudes() {
         etiquetaBusqueda="Buscar recurso..."
       />
 
-      <section aria-label="Solicitudes" className={`${tarjeta} overflow-hidden`}>
+      <section aria-label="Solicitudes" className={`${tarjetaPanel} overflow-hidden`}>
         <div
           className="scroll-tabla max-h-[70vh] overflow-y-auto overflow-x-hidden"
           role="region"
           aria-label="Lista de solicitudes"
           tabIndex={0}
         >
-          <div className="scroll-progreso sticky top-0 z-20 -mb-[3px] h-[3px] bg-brand-500" aria-hidden="true" />
+          <div className="scroll-progreso sticky top-0 z-20 -mb-[3px] h-[3px] bg-polirent-cyan" aria-hidden="true" />
           <div
-            className={`sticky top-[3px] z-10 hidden border-b border-slate-200 bg-slate-50 px-6 py-3 text-xs font-bold tracking-wide text-slate-600 uppercase lg:grid dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 ${columnas}`}
+            className={`sticky top-[3px] z-10 hidden border-b border-polirent-cyan/20 px-6 py-3 text-xs font-bold tracking-wide uppercase lg:grid dark:border-polirent-cyan/15 ${cabeceraTablaPanel} ${columnas}`}
             aria-hidden="true"
           >
             <span>ID</span>
@@ -90,7 +96,7 @@ export default function MisSolicitudes() {
             </div>
           ) : !visibles.length ? (
             <div className="px-6 py-14 text-center">
-              <p className="font-script text-3xl font-bold text-epn-900 dark:text-white">
+              <p className="font-script text-3xl font-bold text-polirent-cyan">
                 {prestamos.length ? 'Nada por aquí…' : 'Aún no tienes solicitudes'}
               </p>
               <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
@@ -99,7 +105,7 @@ export default function MisSolicitudes() {
                   : 'Explora el catálogo y solicita tu primer recurso.'}
               </p>
               {!prestamos.length && (
-                <Link to="/#recursos" className="mt-4 inline-block text-sm font-semibold text-brand-600 hover:underline dark:text-brand-400">
+                <Link to="/#recursos" className="mt-4 inline-block text-sm font-semibold text-polirent-deep hover:underline dark:text-polirent-cyan">
                   Ir al catálogo
                 </Link>
               )}
@@ -120,7 +126,7 @@ export default function MisSolicitudes() {
                     <div className="flex min-w-0 flex-1 items-center gap-3">
                       <ImagenRecurso recurso={recurso} tamanoIcono={18} className="h-12 w-12 shrink-0 rounded-lg" />
                       <span className="min-w-0">
-                        <span className="block truncate text-sm font-semibold text-epn-900 dark:text-white">{recurso.nombre}</span>
+                        <span className="block truncate text-sm font-semibold text-polirent-deep dark:text-white">{recurso.nombre}</span>
                         <span className="block text-xs text-slate-500 lg:hidden dark:text-slate-400">{formatearFecha(p.createdAt)}</span>
                       </span>
                     </div>

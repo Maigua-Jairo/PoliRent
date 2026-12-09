@@ -3,7 +3,11 @@ import { ThinkingOrb } from 'thinking-orbs'
 import Icon from '../components/Icon.jsx'
 import DialogoConfirmacion from '../components/DialogoConfirmacion.jsx'
 import { iconos } from '../components/layout/iconos.jsx'
-import { tarjeta } from '../components/dashboard/comunes.jsx'
+import {
+  subtituloPaginaPanel,
+  tarjetaPanel,
+  tituloPaginaPanel,
+} from '../components/dashboard/comunes.jsx'
 import PanelFiltros from '../components/recomendaciones/PanelFiltros.jsx'
 import { ConsejosRapidos, ConsultasRecientes } from '../components/recomendaciones/PanelLateral.jsx'
 import ModalCargaRecomendaciones from '../components/recomendaciones/ModalCargaRecomendaciones.jsx'
@@ -125,17 +129,27 @@ export default function Recomendaciones() {
 
   return (
     <div className="space-y-6 motion-safe:animate-aparecer">
-      <h1 className="sr-only">Recomendaciones inteligentes</h1>
+      <header>
+        <h1 className={tituloPaginaPanel}>Recomendaciones inteligentes</h1>
+        <p className={subtituloPaginaPanel}>Describe tu proyecto y explora recursos sugeridos para tus necesidades.</p>
+      </header>
+
+      <p
+        role="note"
+        className="border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200"
+      >
+        Se debe tomar con cuidado la información proporcionada por la IA y verificarla antes de tomar una decisión.
+      </p>
 
       <div className="grid items-start gap-6 xl:grid-cols-12">
-        <section aria-label="Conversación con el asistente" className={`${tarjeta} flex min-w-0 flex-col xl:col-span-9`}>
+        <section aria-label="Conversación con el asistente" className={`${tarjetaPanel} flex min-w-0 flex-col xl:col-span-9`}>
           <header className="mb-3 flex items-center justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-800">
             <div className="flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-epn-950 text-brand-400 overflow-hidden dark:bg-slate-800">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-polirent-deep text-polirent-cyan overflow-hidden dark:bg-slate-800">
                 <ThinkingOrb state={enviando ? 'searching' : 'breathing'} size={20} />
               </span>
               <div>
-                <h2 className="font-bold text-epn-900 dark:text-white">Asistente de recomendaciones</h2>
+                <h2 className="font-bold text-polirent-cyan">Asistente de recomendaciones</h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">Tu conversación actual</p>
               </div>
             </div>
@@ -169,13 +183,14 @@ export default function Recomendaciones() {
                 aria-controls="filtros-recomendaciones"
                 aria-label={categoriaActiva ? `Filtros (${categoriaActiva.plural})` : 'Filtros'}
                 title="Filtros de búsqueda"
-                className={`relative grid h-12 w-12 shrink-0 place-items-center rounded-xl ring-1 transition-colors ${filtrosAbiertos || categoriaActiva
-                    ? 'bg-brand-500/10 text-brand-600 ring-brand-500/40 dark:text-brand-400'
-                    : 'text-slate-500 ring-slate-200 hover:bg-slate-100 dark:text-slate-400 dark:ring-slate-700 dark:hover:bg-slate-800'
-                  }`}
+                className={`relative grid h-12 w-12 shrink-0 place-items-center rounded-xl ring-1 transition-colors ${
+                  filtrosAbiertos || categoriaActiva
+                    ? 'bg-polirent-cyan/10 text-polirent-deep ring-polirent-cyan/40 dark:text-polirent-cyan'
+                    : 'text-slate-500 ring-slate-200 hover:bg-polirent-cyan/10 dark:text-slate-400 dark:ring-slate-700 dark:hover:bg-slate-800'
+                }`}
               >
                 <Icon size={20}>{iconos.filtros}</Icon>
-                {categoriaActiva && <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-brand-500" aria-hidden="true" />}
+                {categoriaActiva && <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-polirent-pink" aria-hidden="true" />}
               </button>
               <div className="relative min-w-0 flex-1">
                 <label htmlFor="consulta" className="sr-only">
@@ -192,13 +207,13 @@ export default function Recomendaciones() {
                   aria-invalid={Boolean(errorTexto)}
                   aria-describedby={errorTexto ? 'error-consulta' : undefined}
                   placeholder="Escribe tu consulta o describe tu proyecto..."
-                  className="block max-h-40 min-h-12 w-full resize-y rounded-xl border border-slate-300 bg-white py-3 pr-14 pl-4 text-sm text-slate-800 placeholder:text-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+                  className="block max-h-40 min-h-12 w-full resize-y rounded-xl border border-slate-300 bg-white py-3 pr-14 pl-4 text-sm text-slate-800 placeholder:text-slate-400 focus:border-polirent-cyan focus:ring-4 focus:ring-polirent-cyan/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
                 />
                 <button
                   type="submit"
                   disabled={enviando}
                   aria-label="Enviar consulta"
-                  className="absolute right-2 bottom-1.5 grid h-9 w-9 place-items-center rounded-full bg-brand-500 text-white shadow-md shadow-brand-500/30 transition-colors hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="absolute right-2 bottom-1.5 grid h-9 w-9 place-items-center rounded-full bg-polirent-deep text-white shadow-md shadow-polirent-deep/30 transition-colors hover:bg-[#01384f] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-polirent-cyan dark:text-[#012434] dark:hover:bg-[#68d2e3]"
                 >
                   <Icon size={16}>{iconos.enviar}</Icon>
                 </button>

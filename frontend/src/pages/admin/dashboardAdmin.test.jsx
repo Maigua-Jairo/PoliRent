@@ -82,12 +82,15 @@ describe('Dashboard del administrador (HU-003)', () => {
       solicitudes.getByRole('button', { name: 'Rechazar solicitud de Carlos Méndez para Multímetro digital' }),
       solicitudes.getByRole('link', { name: 'Ver Multímetro digital' }),
     ]) {
-      expect(accion).toHaveClass('h-9', 'w-9', 'text-brand-600/70', 'hover:bg-brand-500/10')
+      expect(accion).toHaveClass('h-9', 'w-9', 'text-polirent-deep/80', 'hover:bg-polirent-cyan/10')
       expect(accion.querySelector('svg')).toHaveAttribute('stroke-width', '2')
     }
 
     const resumen = within(screen.getByRole('region', { name: 'Resumen' }))
-    expect(resumen.getByText('Total de herramientas').closest('article')).toHaveTextContent('3')
+    const tarjetaTotal = resumen.getByText('Total de herramientas').closest('article')
+    expect(tarjetaTotal).toHaveTextContent('3')
+    expect(tarjetaTotal).toHaveClass('bg-polirent-surface', 'ring-polirent-cyan/25', 'dark:bg-slate-900')
+    expect(tarjetaTotal.querySelector('p.mt-1')).toHaveClass('text-polirent-deep', 'dark:text-polirent-lime', 'tabular-nums')
     expect(resumen.getByText('Préstamos activos').closest('article')).toHaveTextContent('1')
     expect(resumen.getByText('Solicitudes pendientes').closest('article')).toHaveTextContent('1')
     expect(screen.queryByText('Usuarios registrados')).not.toBeInTheDocument()

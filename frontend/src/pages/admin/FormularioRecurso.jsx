@@ -4,7 +4,13 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import Alerta from '../../components/Alerta.jsx'
 import Icon from '../../components/Icon.jsx'
 import ImagenRecurso from '../../components/recursos/ImagenRecurso.jsx'
-import { btnPrimary, btnSecondary, icons, inputClass, selectClass } from '../../components/auth/authStyles.jsx'
+import { btnSecondary, icons, inputClass, selectClass } from '../../components/auth/authStyles.jsx'
+import {
+  botonAdmin,
+  subtituloPaginaAdmin,
+  tarjetaAdmin,
+  tituloPaginaAdmin,
+} from '../../components/dashboard/comunes.jsx'
 import { actualizarRecurso, crearRecurso, obtenerRecurso } from '../../services/recursoService.js'
 import { obtenerMensajeError } from '../../services/authService.js'
 import {
@@ -31,8 +37,8 @@ const VACIO = {
   imagen: null,
 }
 const MAX_DESCRIPCION = 500
-const btnGuardar = btnPrimary.replace('w-full', 'w-full sm:w-auto')
-const etiqueta = 'mb-1.5 block text-sm font-semibold text-epn-900 dark:text-slate-200'
+const btnGuardar = `${botonAdmin} w-full sm:w-auto`
+const etiqueta = 'mb-1.5 block text-sm font-semibold text-polirent-deep dark:text-slate-100'
 const errorTexto = 'mt-1.5 text-xs font-medium text-red-600 dark:text-red-400'
 
 /* ---------- Registrar o actualizar un recurso (HU-003) ---------- */
@@ -111,12 +117,12 @@ export default function FormularioRecurso() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <Link to="/admin/recursos" className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400">
+      <Link to="/admin/recursos" className="inline-flex items-center gap-2 text-sm font-semibold text-polirent-deep hover:text-[#01384f] dark:text-polirent-cyan dark:hover:text-white">
         <Icon size={18}>{icons.back}</Icon> Volver a la gestión de recursos
       </Link>
       <div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-epn-900 dark:text-white">{edicion ? 'Editar recurso' : 'Nuevo recurso'}</h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+        <h1 className={tituloPaginaAdmin}>{edicion ? 'Editar recurso' : 'Nuevo recurso'}</h1>
+        <p className={subtituloPaginaAdmin}>
           {edicion ? 'Actualiza la información del recurso en el catálogo.' : 'Registra un recurso técnico, académico o recreativo.'}
         </p>
       </div>
@@ -125,7 +131,7 @@ export default function FormularioRecurso() {
         onSubmit={handleSubmit(onSubmit)}
         noValidate
         aria-busy={cargandoEdicion}
-        className="grid gap-5 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:grid-cols-2 sm:p-8 dark:bg-slate-900 dark:ring-slate-800"
+        className={`grid gap-5 ${tarjetaAdmin} p-6 sm:grid-cols-2 sm:p-8`}
       >
         <Alerta className="sm:col-span-2">{errorServidor}</Alerta>
 

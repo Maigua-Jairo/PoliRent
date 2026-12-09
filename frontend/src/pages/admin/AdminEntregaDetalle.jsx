@@ -3,7 +3,12 @@ import Alerta from '../../components/Alerta.jsx'
 import Icon from '../../components/Icon.jsx'
 import ImagenRecurso from '../../components/recursos/ImagenRecurso.jsx'
 import { iconos } from '../../components/layout/iconos.jsx'
-import { tarjeta } from '../../components/dashboard/comunes.jsx'
+import {
+  subtituloPaginaAdmin,
+  tarjetaAdmin,
+  tituloPaginaAdmin,
+  tituloSeccionAdmin,
+} from '../../components/dashboard/comunes.jsx'
 import useDashboardAdmin from '../../hooks/useDashboardAdmin.js'
 
 const ETIQUETAS_CONDICION = {
@@ -31,8 +36,8 @@ const formatearFechaHora = (fecha) => {
 function DatoDetalle({ etiqueta, valor }) {
   return (
     <div className="min-w-0">
-      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{etiqueta}</dt>
-      <dd className="mt-1 break-words text-sm font-medium text-epn-900 dark:text-white">{valor ?? '—'}</dd>
+      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">{etiqueta}</dt>
+      <dd className="mt-1 break-words text-sm font-semibold text-polirent-deep dark:text-slate-100">{valor ?? '—'}</dd>
     </div>
   )
 }
@@ -47,14 +52,14 @@ export default function AdminEntregaDetalle() {
     ?? (prestamo?.estado === 'devuelto' ? 'devolucion' : 'entrega')
 
   if (cargando) {
-    return <div className="motion-safe:animate-aparecer"><div className={`${tarjeta} h-40 animate-pulse`} /></div>
+    return <div className="motion-safe:animate-aparecer"><div className={`${tarjetaAdmin} h-40 animate-pulse`} /></div>
   }
 
   if (!prestamo) {
     return (
       <div className="space-y-4">
         <Alerta>{error || 'No encontramos el movimiento solicitado.'}</Alerta>
-        <Link to="/admin/entrega" className="inline-flex items-center gap-2 text-sm font-semibold text-brand-600 hover:underline dark:text-brand-400">
+        <Link to="/admin/entrega" className="inline-flex items-center gap-2 text-sm font-semibold text-polirent-deep hover:underline dark:text-polirent-cyan">
           Volver a entrega y devolución
         </Link>
       </div>
@@ -64,23 +69,26 @@ export default function AdminEntregaDetalle() {
   return (
     <div className="space-y-4 motion-safe:animate-aparecer">
       <nav aria-label="Ruta de navegación" className="flex items-center gap-2 text-sm">
-        <Link to="/admin/entrega" className="font-semibold text-slate-500 hover:text-brand-600 hover:underline dark:text-slate-400">
+        <Link to="/admin/entrega" className="font-semibold text-slate-600 hover:text-polirent-deep hover:underline dark:text-slate-400 dark:hover:text-polirent-cyan">
           Entrega y devolución
         </Link>
         <Icon size={14} className="text-slate-400">{iconos.derecha}</Icon>
-        <span className="font-semibold text-epn-900 dark:text-white" aria-current="page">Detalle</span>
+        <span className="font-semibold text-polirent-deep dark:text-white" aria-current="page">Detalle</span>
       </nav>
-      <h1 className="text-3xl font-extrabold tracking-tight text-epn-900 dark:text-white">
+      <div>
+      <h1 className={tituloPaginaAdmin}>
         Detalle de {tipoMovimiento === 'entrega' ? 'entrega' : 'devolución'}
       </h1>
-      <article className={`${tarjeta} overflow-hidden`}>
-        <header className="flex flex-col gap-4 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:p-6 dark:border-slate-800">
+      <p className={subtituloPaginaAdmin}>Información del préstamo, responsables y evidencias del movimiento.</p>
+      </div>
+      <article className={`${tarjetaAdmin} overflow-hidden`}>
+        <header className="flex flex-col gap-4 border-b border-polirent-cyan/20 p-5 sm:flex-row sm:items-center sm:p-6 dark:border-polirent-cyan/15">
           <ImagenRecurso recurso={prestamo.recurso} tamanoIcono={34} className="h-28 w-36 shrink-0 rounded-xl" />
           <div className="min-w-0">
-            <h2 className="text-2xl font-bold text-epn-900 dark:text-white">
+            <h2 className="text-2xl font-bold text-polirent-cyan dark:text-polirent-cyan">
               {prestamo.recurso?.nombre ?? 'Recurso eliminado'}
             </h2>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               {nombreUsuario(prestamo.usuario)}
             </p>
             <span className={`mt-3 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
@@ -98,7 +106,7 @@ export default function AdminEntregaDetalle() {
         </header>
 
         <section aria-labelledby="titulo-detalle-movimiento" className="p-5 sm:p-6">
-          <h3 id="titulo-detalle-movimiento" className="text-lg font-bold text-epn-900 dark:text-white">
+          <h3 id="titulo-detalle-movimiento" className={tituloSeccionAdmin}>
             Información del movimiento
           </h3>
           <dl className="mt-5 grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -145,8 +153,8 @@ export default function AdminEntregaDetalle() {
           </dl>
 
           {tipoMovimiento === 'entrega' && prestamo.entrega?.evidencia?.url && (
-            <div className="mt-6 border-t border-slate-100 pt-5 dark:border-slate-800">
-              <h4 className="text-sm font-semibold text-epn-900 dark:text-white">Foto de evidencia de entrega</h4>
+            <div className="mt-6 border-t border-polirent-cyan/15 pt-5 dark:border-polirent-cyan/15">
+              <h4 className="text-sm font-semibold text-polirent-cyan dark:text-polirent-cyan">Foto de evidencia de entrega</h4>
               <a href={prestamo.entrega.evidencia.url} target="_blank" rel="noreferrer" className="mt-3 block w-fit">
                 <img
                   src={prestamo.entrega.evidencia.url}
@@ -158,8 +166,8 @@ export default function AdminEntregaDetalle() {
           )}
 
           {tipoMovimiento === 'devolucion' && prestamo.devolucion?.evidencia?.url && (
-            <div className="mt-6 border-t border-slate-100 pt-5 dark:border-slate-800">
-              <h4 className="text-sm font-semibold text-epn-900 dark:text-white">Foto de evidencia de devolución</h4>
+            <div className="mt-6 border-t border-polirent-cyan/15 pt-5 dark:border-polirent-cyan/15">
+              <h4 className="text-sm font-semibold text-polirent-cyan dark:text-polirent-cyan">Foto de evidencia de devolución</h4>
               <a href={prestamo.devolucion.evidencia.url} target="_blank" rel="noreferrer" className="mt-3 block w-fit">
                 <img
                   src={prestamo.devolucion.evidencia.url}

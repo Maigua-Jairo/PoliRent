@@ -39,6 +39,21 @@ const categoria = (valor) => valor ? buscarCategoria(valor).etiqueta : ''
 const estadoRecurso = (valor) => valor ? buscarEstado(valor).etiqueta : ''
 const estadoPrestamo = (valor) => valor === 'pendiente' ? 'Pendiente' : buscarEstadoPrestamo(valor).etiqueta
 
+const ETIQUETAS_INCIDENTE = {
+  danado: 'Dañado',
+  incompleto: 'Incompleto',
+  perdido: 'Perdido',
+}
+
+export const obtenerMotivosIncidente = (recurso, prestamos = []) => {
+  const motivos = [...new Set(
+    prestamos
+      .filter((prestamo) => prestamo.recurso === recurso && prestamo.condicion && prestamo.condicion !== 'bueno')
+      .map((prestamo) => ETIQUETAS_INCIDENTE[prestamo.condicion] ?? prestamo.condicion),
+  )]
+  return motivos.length ? motivos.join(', ') : 'Sin incidentes'
+}
+
 const ESQUEMAS = {
   prestamos: {
     columnas: [
@@ -51,7 +66,6 @@ const ESQUEMAS = {
       ['Retiro', (fila) => fecha(fila.fechaRetiroProgramada)],
       ['Entregado', (fila) => fecha(fila.fechaEntregaReal)],
       ['Devolución prevista', (fila) => fecha(fila.fechaDevolucionProgramada)],
-      ['Penalización total', (fila) => moneda(fila.penalizacionTotal)],
     ],
     filas: (datos) => datos.prestamos ?? [],
   },
@@ -62,10 +76,10 @@ const ESQUEMAS = {
       ['Estado actual', (fila) => estadoRecurso(fila.estado)],
       ['Precio', (fila) => moneda(fila.precio)],
       ['Solicitudes', (fila) => numero(fila.solicitudes)],
-      ['Veces prestado', (fila) => numero(fila.vecesPrestado)],
+      ['Cantidad de préstamos', (fila) => numero(fila.vecesPrestado)],
       ['Última entrega', (fila) => fecha(fila.ultimaEntrega)],
       ['Incidentes', (fila) => numero(fila.incidentes)],
-      ['Penalizado', (fila) => moneda(fila.penalizado)],
+      ['Motivo del incidente', (fila, _indice, datos) => obtenerMotivosIncidente(fila.recurso, datos.prestamos)],
     ],
     filas: (datos) => datos.recursos ?? [],
   },
@@ -80,8 +94,8 @@ const ESQUEMAS = {
       ['Monto', (fila) => moneda(fila.monto)],
       ['Días de atraso', (fila) => numero(fila.diasAtraso)],
       ['Estado', (fila) => ESTADOS_PENALIZACION[fila.estado] ?? fila.estado],
-      ['Registrada el', (fila) => fecha(fila.fechaRegistro ?? fila.registradaEl)],
-      ['Pagada el', (fila) => fecha(fila.fechaPago)],
+      ['Registro', (fila) => fecha(fila.fechaRegistro ?? fila.registradaEl)],
+      ['Pago', (fila) => fecha(fila.fechaPago)],
     ],
     filas: (datos) => datos.penalizaciones ?? [],
   },
@@ -99,7 +113,7 @@ export const generarReportePDF = (tipo, datos, rango) => {
   const titulo = TITULOS[tipo]
   const filas = esquema.filas(datos)
   const cuerpo = filas.length
-    ? filas.map((fila, indice) => esquema.columnas.map(([, obtenerValor]) => String(obtenerValor(fila, indice) ?? '')))
+    ? filas.map((fila, indice) => esquema.columnas.map(([, obtenerValor]) => String(obtenerValor(fila, indice, datos) ?? '')))
     : [esquema.columnas.map((_, indice) => indice === 0 ? 'Sin registros en el período.' : '')]
   const rangoTexto = `Período: ${rango.desde} al ${rango.hasta}`
   const fechaGeneracion = new Intl.DateTimeFormat('es-EC', {
@@ -120,7 +134,7 @@ export const generarReportePDF = (tipo, datos, rango) => {
       return [
         ['Recursos', String(filas.length)],
         ['Solicitudes', String(filas.reduce((total, fila) => total + (Number(fila.solicitudes) || 0), 0))],
-        ['Veces prestado', String(filas.reduce((total, fila) => total + (Number(fila.vecesPrestado) || 0), 0))],
+        ['Cantidad de préstamos', String(filas.reduce((total, fila) => total + (Number(fila.vecesPrestado) || 0), 0))],
       ]
     }
     return [
@@ -188,8 +202,8 @@ export const generarReportePDF = (tipo, datos, rango) => {
     startY: 98,
     margin: { top: 18, right: 14, bottom: 28, left: 14 },
     theme: 'grid',
-    tableWidth: 'wrap',
-    styles: { fontSize: 6.5, cellPadding: 1.8, overflow: 'linebreak', valign: 'middle' },
+    tableWidth: doc.internal.pageSize.getWidth() - 28,
+    styles: { fontSize: 7.5, cellPadding: 2, overflow: 'linebreak', valign: 'middle' },
     headStyles: { fillColor: [236, 246, 255], textColor: [19, 53, 92], fontStyle: 'bold', lineColor: [210, 220, 232] },
     bodyStyles: { textColor: [51, 65, 85], lineColor: [226, 232, 240] },
     alternateRowStyles: { fillColor: [248, 250, 252] },

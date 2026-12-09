@@ -1,21 +1,21 @@
 import Icon from '../Icon.jsx'
 import { iconos } from '../layout/iconos.jsx'
-import { EnlaceVer, Esqueleto, tarjeta } from './comunes.jsx'
+import { EnlaceVer, Esqueleto, tarjetaPanel } from './comunes.jsx'
 
 /* ---------- Tarjeta con una cifra (dashboard del estudiante y del administrador) ---------- */
 export function TarjetaResumen({ titulo, valor, detalle, icono, tono, enlace, cargando }) {
   return (
-    <article className={`${tarjeta} flex flex-col p-5`}>
+    <article className={`${tarjetaPanel} flex flex-col p-5`}>
       <div className="flex items-start gap-4">
-        <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl text-white shadow-md ${tono}`}>
+        <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl shadow-md ${tono}`}>
           <Icon size={24}>{icono}</Icon>
         </span>
         <div className="min-w-0">
-          <h3 className="text-sm font-bold text-epn-900 dark:text-white">{titulo}</h3>
+          <h3 className="text-sm font-bold text-polirent-cyan dark:text-polirent-cyan">{titulo}</h3>
           {cargando ? (
             <Esqueleto className="mt-2 h-7 w-10" />
           ) : (
-            <p className="mt-1 text-2xl font-extrabold text-epn-900 dark:text-white">{valor}</p>
+            <p className="mt-1 text-2xl font-extrabold tabular-nums text-polirent-deep dark:text-polirent-lime">{valor}</p>
           )}
           <p className="text-xs text-slate-500 dark:text-slate-400">{detalle}</p>
         </div>
@@ -37,7 +37,7 @@ export default function Resumen({ activas, enPrestamo, recomendaciones, devoluci
       valor: activas,
       detalle: 'solicitudes activas',
       icono: iconos.cuenta,
-      tono: 'bg-brand-500 shadow-brand-500/30',
+      tono: 'bg-polirent-deep text-white shadow-polirent-deep/30',
       enlace: { to: '/solicitudes', texto: 'Ver todas' },
     },
     {
@@ -45,7 +45,7 @@ export default function Resumen({ activas, enPrestamo, recomendaciones, devoluci
       valor: enPrestamo,
       detalle: 'recursos activos',
       icono: iconos.bolsa,
-      tono: 'bg-emerald-500 shadow-emerald-500/30',
+      tono: 'bg-polirent-cyan text-[#012434] shadow-polirent-cyan/30',
       enlace: { to: '/solicitudes?estado=prestamo', texto: 'Ver detalles' },
     },
     {
@@ -53,7 +53,7 @@ export default function Resumen({ activas, enPrestamo, recomendaciones, devoluci
       valor: recomendaciones,
       detalle: 'recursos sugeridos para ti',
       icono: iconos.recomendaciones,
-      tono: 'bg-violet-500 shadow-violet-500/30',
+      tono: 'bg-polirent-pink text-polirent-deep shadow-polirent-pink/30',
       enlace: { to: '/recomendaciones', texto: 'Ver recomendaciones' },
       cargando: cargandoRecomendaciones,
     },
@@ -62,7 +62,7 @@ export default function Resumen({ activas, enPrestamo, recomendaciones, devoluci
       valor: devoluciones,
       detalle: 'en los próximos 3 días',
       icono: iconos.calendario,
-      tono: 'bg-amber-500 shadow-amber-500/30',
+      tono: 'bg-polirent-lime text-polirent-deep shadow-polirent-lime/30',
       enlace: { to: '/solicitudes?estado=prestamo', texto: 'Ver préstamos' },
     },
   ]

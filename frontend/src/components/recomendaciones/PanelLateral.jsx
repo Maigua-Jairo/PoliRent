@@ -1,6 +1,6 @@
 import Icon from '../Icon.jsx'
 import { iconos } from '../layout/iconos.jsx'
-import { tarjeta } from '../dashboard/comunes.jsx'
+import { tarjetaPanel, tituloSeccionPanel } from '../dashboard/comunes.jsx'
 import { CONSEJOS_CONSULTA } from '../../utils/recomendaciones.js'
 import { formatearFecha } from '../../utils/prestamos.js'
 
@@ -17,11 +17,11 @@ const fechaRelativa = (fecha, ahora) => {
 /* ---------- Consejos para escribir una buena consulta ---------- */
 export function ConsejosRapidos() {
   return (
-    <section aria-labelledby="titulo-consejos" className={`${tarjeta} p-5`}>
+    <section aria-labelledby="titulo-consejos" className={`${tarjetaPanel} p-5`}>
       <div className="flex items-start gap-3">
-        <Icon size={24} className="shrink-0 text-brand-500">{iconos.foco}</Icon>
+        <Icon size={24} className="shrink-0 text-polirent-cyan">{iconos.foco}</Icon>
         <div>
-          <h2 id="titulo-consejos" className="font-bold text-epn-900 dark:text-white">
+          <h2 id="titulo-consejos" className={tituloSeccionPanel}>
             Información rápida
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">Consejos para mejores resultados</p>
@@ -30,7 +30,7 @@ export function ConsejosRapidos() {
       <ul className="mt-4 space-y-3">
         {CONSEJOS_CONSULTA.map((consejo) => (
           <li key={consejo} className="flex items-start gap-3 text-sm text-slate-700 dark:text-slate-300">
-            <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald-500 text-white" aria-hidden="true">
+            <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-polirent-lime text-polirent-deep" aria-hidden="true">
               <Icon size={12} stroke={3}>{iconos.check}</Icon>
             </span>
             {consejo}
@@ -44,9 +44,9 @@ export function ConsejosRapidos() {
 /* ---------- Últimas consultas del estudiante (guardadas en este navegador) ---------- */
 export function ConsultasRecientes({ consultas, ahora, onRepetir, deshabilitado }) {
   return (
-    <section aria-labelledby="titulo-consultas" className={`${tarjeta} p-5`}>
-      <h2 id="titulo-consultas" className="flex items-center gap-3 font-bold text-epn-900 dark:text-white">
-        <Icon size={22} className="text-brand-500">{iconos.reloj}</Icon>
+    <section aria-labelledby="titulo-consultas" className={`${tarjetaPanel} p-5`}>
+      <h2 id="titulo-consultas" className={`flex items-center gap-3 ${tituloSeccionPanel}`}>
+        <Icon size={22} className="text-polirent-cyan">{iconos.reloj}</Icon>
         Mis consultas recientes
       </h2>
       {consultas.length ? (

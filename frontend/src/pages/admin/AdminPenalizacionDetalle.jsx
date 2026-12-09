@@ -3,7 +3,13 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import Alerta from '../../components/Alerta.jsx'
 import Icon from '../../components/Icon.jsx'
 import ImagenRecurso from '../../components/recursos/ImagenRecurso.jsx'
-import { tarjeta } from '../../components/dashboard/comunes.jsx'
+import {
+  cabeceraTablaAdmin,
+  subtituloPaginaAdmin,
+  tarjetaAdmin,
+  tituloPaginaAdmin,
+  tituloSeccionAdmin,
+} from '../../components/dashboard/comunes.jsx'
 import { iconos } from '../../components/layout/iconos.jsx'
 import { obtenerMensajeError } from '../../services/authService.js'
 import { listarPenalizaciones } from '../../services/penalizacionService.js'
@@ -48,8 +54,8 @@ const nombreUsuario = (usuario) =>
 function DatoDetalle({ etiqueta, valor }) {
   return (
     <div className="min-w-0">
-      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{etiqueta}</dt>
-      <dd className="mt-1 break-words text-sm font-medium text-epn-900 dark:text-white">{valor ?? '—'}</dd>
+      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">{etiqueta}</dt>
+      <dd className="mt-1 break-words text-sm font-semibold text-polirent-deep dark:text-slate-100">{valor ?? '—'}</dd>
     </div>
   )
 }
@@ -131,14 +137,14 @@ export default function AdminPenalizacionDetalle() {
       <header className="space-y-2">
         <Link
           to="/admin/penalizaciones"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-polirent-deep hover:text-[#01384f] dark:text-polirent-cyan dark:hover:text-white"
         >
           <Icon size={18} className="rotate-180">{iconos.derecha}</Icon>
           Volver a penalizaciones
         </Link>
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-epn-900 dark:text-white">Detalle de penalización</h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Consulta la información completa de la penalización y del recurso.</p>
+          <h1 className={tituloPaginaAdmin}>Detalle de penalización</h1>
+          <p className={subtituloPaginaAdmin}>Consulta la información completa de la penalización y del recurso.</p>
         </div>
       </header>
 
@@ -152,8 +158,8 @@ export default function AdminPenalizacionDetalle() {
 
       {penalizacion && (
         <>
-          <section aria-labelledby="titulo-detalle-penalizacion" className={`${tarjeta} p-5 sm:p-7`}>
-            <h2 id="titulo-detalle-penalizacion" className="text-lg font-bold text-epn-900 dark:text-white">Información de la penalización</h2>
+          <section aria-labelledby="titulo-detalle-penalizacion" className={`${tarjetaAdmin} p-5 sm:p-7`}>
+            <h2 id="titulo-detalle-penalizacion" className={tituloSeccionAdmin}>Información de la penalización</h2>
             <dl className="mt-5 grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
               <DatoDetalle etiqueta="ID" valor={penalizacion._id} />
               <DatoDetalle etiqueta="Fecha de registro" valor={formatearFechaHora(penalizacion.fechaRegistro ?? penalizacion.createdAt)} />
@@ -169,7 +175,7 @@ export default function AdminPenalizacionDetalle() {
                 <DatoDetalle etiqueta="Saldo pendiente o en revisión" valor={formatearMoneda(penalizacion.montoPendiente)} />
               )}
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Estado</dt>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">Estado</dt>
                 <dd className="mt-1">
                   <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${TONOS_ESTADO[penalizacion.estado] ?? TONOS_ESTADO.anulada}`}>
                     {ETIQUETAS_ESTADO[penalizacion.estado] ?? penalizacion.estado}
@@ -190,25 +196,25 @@ export default function AdminPenalizacionDetalle() {
           </section>
 
           {penalizacion.componentes?.length > 0 && (
-            <section aria-labelledby="titulo-desglose-penalizacion-admin" className={`${tarjeta} overflow-hidden`}>
+            <section aria-labelledby="titulo-desglose-penalizacion-admin" className={`${tarjetaAdmin} overflow-hidden`}>
               <div className="p-5 sm:p-7">
-                <h2 id="titulo-desglose-penalizacion-admin" className="text-lg font-bold text-epn-900 dark:text-white">Desglose por concepto</h2>
+                <h2 id="titulo-desglose-penalizacion-admin" className={tituloSeccionAdmin}>Desglose por concepto</h2>
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                   El estado general es parcial cuando los conceptos tienen estados diferentes.
                 </p>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[760px] text-left text-sm">
-                  <thead className="bg-slate-50 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  <thead className={`text-xs font-bold ${cabeceraTablaAdmin}`}>
                     <tr>
                       {['Concepto', 'Descripción', 'Monto', 'Estado', 'Pagada el', 'Comprobante'].map((columna) => (
                         <th key={columna} scope="col" className="px-5 py-3">{columna}</th>
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tbody className="divide-y divide-polirent-cyan/10 dark:divide-polirent-cyan/10">
                     {penalizacion.componentes.map((componente, indice) => (
-                      <tr key={componente.idOriginal ?? `${componente.tipo}-${indice}`} className="text-slate-700 dark:text-slate-300">
+                      <tr key={componente.idOriginal ?? `${componente.tipo}-${indice}`} className="text-slate-700 dark:text-slate-200">
                         <td className="px-5 py-3 font-semibold">{etiquetaTipoPenalizacion(componente)}</td>
                         <td className="px-5 py-3">{componente.descripcion || '—'}</td>
                         <td className="whitespace-nowrap px-5 py-3">{formatearMoneda(componente.monto)}</td>
@@ -217,7 +223,7 @@ export default function AdminPenalizacionDetalle() {
                         <td className="max-w-64 px-5 py-3">
                           {componente.comprobante?.url ? (
                             <div className="space-y-1">
-                              <a className="font-semibold text-brand-700 underline dark:text-brand-300" href={componente.comprobante.url} target="_blank" rel="noopener noreferrer">
+                              <a className="font-semibold text-polirent-deep underline hover:text-[#01384f] dark:text-polirent-cyan dark:hover:text-white" href={componente.comprobante.url} target="_blank" rel="noopener noreferrer">
                                 Ver comprobante
                               </a>
                               <p className="text-xs">Método: {componente.comprobante.metodoPago === 'transferencia' ? 'Transferencia' : 'Depósito'}</p>
@@ -240,15 +246,15 @@ export default function AdminPenalizacionDetalle() {
           )}
 
           {!penalizacion.componentes?.length && penalizacion.comprobante && (
-            <section aria-labelledby="titulo-detalle-comprobante" className={`${tarjeta} p-5 sm:p-7`}>
-              <h2 id="titulo-detalle-comprobante" className="text-lg font-bold text-epn-900 dark:text-white">Comprobante de pago</h2>
+            <section aria-labelledby="titulo-detalle-comprobante" className={`${tarjetaAdmin} p-5 sm:p-7`}>
+              <h2 id="titulo-detalle-comprobante" className={tituloSeccionAdmin}>Comprobante de pago</h2>
               <div className="mt-5 grid gap-5 sm:grid-cols-[12rem_minmax(0,1fr)]">
                 <a
                   href={penalizacion.comprobante.url}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Abrir comprobante de pago en una pestaña nueva"
-                  className="block overflow-hidden rounded-xl ring-1 ring-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:ring-slate-700"
+                  className="block overflow-hidden rounded-xl ring-1 ring-polirent-cyan/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-polirent-cyan dark:ring-polirent-cyan/20"
                 >
                   <img
                     src={penalizacion.comprobante.url}
@@ -274,8 +280,8 @@ export default function AdminPenalizacionDetalle() {
           )}
 
           {penalizacion.prestamo && (
-            <section aria-labelledby="titulo-detalle-prestamo" className={`${tarjeta} p-5 sm:p-7`}>
-              <h2 id="titulo-detalle-prestamo" className="text-lg font-bold text-epn-900 dark:text-white">Préstamo asociado</h2>
+            <section aria-labelledby="titulo-detalle-prestamo" className={`${tarjetaAdmin} p-5 sm:p-7`}>
+              <h2 id="titulo-detalle-prestamo" className={tituloSeccionAdmin}>Préstamo asociado</h2>
               <dl className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <DatoDetalle etiqueta="ID del préstamo" valor={penalizacion.prestamo._id ?? penalizacion.prestamo} />
                 {typeof penalizacion.prestamo === 'object' && (
@@ -296,13 +302,13 @@ export default function AdminPenalizacionDetalle() {
             </section>
           )}
 
-          <section aria-labelledby="titulo-detalle-recurso" className={`${tarjeta} p-5 sm:p-7`}>
-            <h2 id="titulo-detalle-recurso" className="text-lg font-bold text-epn-900 dark:text-white">Recurso asociado</h2>
+          <section aria-labelledby="titulo-detalle-recurso" className={`${tarjetaAdmin} p-5 sm:p-7`}>
+            <h2 id="titulo-detalle-recurso" className={tituloSeccionAdmin}>Recurso asociado</h2>
             {recurso ? (
               <div className="mt-5 grid gap-5 md:grid-cols-[minmax(0,1fr)_1.2fr]">
                 <ImagenRecurso recurso={recurso} className="h-64 w-full rounded-xl" />
                 <div>
-                  <h3 className="text-xl font-bold text-epn-900 dark:text-white">{recurso.nombre ?? 'Recurso sin nombre'}</h3>
+                  <h3 className="text-xl font-bold text-polirent-cyan dark:text-polirent-cyan">{recurso.nombre ?? 'Recurso sin nombre'}</h3>
                   <dl className="mt-4 grid gap-4 sm:grid-cols-2">
                     <DatoDetalle etiqueta="Categoría" valor={buscarCategoria(recurso.categoria).etiqueta} />
                     <DatoDetalle etiqueta="Estado del recurso" valor={buscarEstado(recurso.estado).etiqueta} />

@@ -72,6 +72,8 @@ describe('Landing (HU-001)', () => {
 
     const recursos = within(screen.getByRole('region', { name: 'Recursos' }))
     expect(await recursos.findByRole('link', { name: 'Kit Arduino Uno' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Recursos' })).toHaveClass('text-polirent-cyan')
+    expect(screen.getByRole('heading', { level: 2, name: 'Recomendaciones inteligentes' })).toHaveClass('text-polirent-cyan')
     for (const categoria of ['Técnicos', 'Académicos', 'Recreativos']) {
       expect(recursos.getByRole('button', { name: new RegExp(categoria) })).toBeInTheDocument()
     }
@@ -162,6 +164,8 @@ describe('Perfil (HU-002)', () => {
     useAuthStore.getState().iniciarSesion({ token: 'jwt', usuario: administrador })
     renderApp('/perfil')
 
+    expect(screen.getByRole('heading', { name: 'Configuración de cuenta' })).toHaveClass('text-polirent-cyan', 'dark:text-polirent-cyan')
+    expect(screen.getByRole('heading', { name: 'Información personal' })).toHaveClass('text-polirent-cyan', 'dark:text-polirent-cyan')
     const facultad = await screen.findByLabelText('Facultad')
     await screen.findByRole('option', { name: 'Facultad no asignada' })
     expect(facultad).toBeDisabled()

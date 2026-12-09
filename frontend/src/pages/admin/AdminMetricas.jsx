@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react'
 import useDashboardAdmin from '../../hooks/useDashboardAdmin.js'
-import { tarjeta } from '../../components/dashboard/comunes.jsx'
+import {
+  botonAdmin,
+  subtituloPaginaAdmin,
+  tarjetaAdmin,
+  tituloPaginaAdmin,
+  tituloSeccionAdmin,
+} from '../../components/dashboard/comunes.jsx'
 import { buscarEstado, CATEGORIAS } from '../../utils/recursos.jsx'
 import { obtenerMensajeError } from '../../services/authService.js'
 import {
@@ -11,10 +17,10 @@ import {
 import { descargarArchivo } from '../../utils/reporte.js'
 
 const coloresCategoria = {
-  tecnico: '#3b82f6',
-  academico: '#8b5cf6',
-  recreativo: '#10b981',
-  sin_categoria: '#f59e0b',
+  tecnico: '#28afcb',
+  academico: '#014e6a',
+  recreativo: '#ff3d8e',
+  sin_categoria: '#d8ff00',
 }
 const estadosAprobados = new Set(['aprobado', 'entregado', 'devuelto'])
 const formatearNumero = (valor) => valor === '—' ? valor : new Intl.NumberFormat('es-EC').format(Number(valor ?? 0))
@@ -72,9 +78,9 @@ function Tendencia({ prestamos, rango }) {
     ) / 86_400_000) + 1,
   )
   const series = [
-    { key: 'solicitadas', label: 'Solicitudes', color: '#3b82f6', incluir: () => true },
-    { key: 'aprobadas', label: 'Aprobadas', color: '#8b5cf6', incluir: (p) => estadosAprobados.has(p.estado) },
-    { key: 'canceladas', label: 'Canceladas', color: '#f59e0b', incluir: (p) => p.estado === 'cancelado' },
+    { key: 'solicitadas', label: 'Solicitudes', color: '#28afcb', incluir: () => true },
+    { key: 'aprobadas', label: 'Aprobadas', color: '#014e6a', incluir: (p) => estadosAprobados.has(p.estado) },
+    { key: 'canceladas', label: 'Canceladas', color: '#ff3d8e', incluir: (p) => p.estado === 'cancelado' },
   ].map((serie) => ({
     ...serie,
     valores: Array.from({ length: dias }, (_, indice) => {
@@ -94,9 +100,9 @@ function Tendencia({ prestamos, rango }) {
   })
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-700 dark:bg-slate-800/60">
+    <div className="rounded-2xl border border-polirent-cyan/20 bg-polirent-cyan/5 p-4 dark:border-polirent-cyan/15 dark:bg-slate-800/60">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-bold text-epn-900 dark:text-white">Tendencia de Préstamos</h2>
+        <h2 className={tituloSeccionAdmin}>Tendencia de Préstamos</h2>
         <div className="flex flex-wrap gap-4 text-xs text-slate-500 dark:text-slate-300">
           {series.map((serie) => (
             <span key={serie.key} className="flex items-center gap-2">
@@ -148,7 +154,7 @@ function DonutChart({ items }) {
         <div className="absolute inset-[16%] rounded-full bg-white dark:bg-slate-900" />
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="text-center">
-            <div className="text-3xl font-extrabold text-epn-900 dark:text-white">{formatearNumero(total)}</div>
+            <div className="text-3xl font-extrabold tabular-nums text-polirent-deep dark:text-polirent-lime">{formatearNumero(total)}</div>
             <div className="text-sm text-slate-500 dark:text-slate-400">Préstamos</div>
           </div>
         </div>
@@ -160,7 +166,7 @@ function DonutChart({ items }) {
               <span className="h-3.5 w-3.5 rounded-full" style={{ backgroundColor: item.color }} />
               <span>{item.label}</span>
             </div>
-            <span className="font-bold text-epn-900 dark:text-white">{item.porcentaje}%</span>
+            <span className="font-bold tabular-nums text-polirent-deep dark:text-polirent-lime">{item.porcentaje}%</span>
           </div>
         ))}
       </div>
@@ -258,13 +264,13 @@ export default function AdminMetricas() {
     label: CATEGORIAS.find((categoria) => categoria.valor === valor)?.etiqueta ?? valor,
     value: total,
     porcentaje: totalUsos ? Math.round((total / totalUsos) * 100) : 0,
-    color: coloresCategoria[valor] ?? '#3b82f6',
+    color: coloresCategoria[valor] ?? '#28afcb',
   }))
   const resumen = [
-    { label: 'Total de Recursos', valor: metricas ? metricas.recursos?.total ?? 0 : '—', color: '#3b82f6' },
-    { label: 'Solicitudes Totales', valor: prestamos.length, color: '#8b5cf6' },
-    { label: 'Solicitudes Aprobadas', valor: aprobadas, color: '#10b981' },
-    { label: 'Usuarios Activos', valor: usuariosActivos, color: '#f59e0b' },
+    { label: 'Total de Recursos', valor: metricas ? metricas.recursos?.total ?? 0 : '—', color: '#28afcb' },
+    { label: 'Solicitudes Totales', valor: prestamos.length, color: '#014e6a' },
+    { label: 'Solicitudes Aprobadas', valor: aprobadas, color: '#d8ff00' },
+    { label: 'Usuarios Activos', valor: usuariosActivos, color: '#ff3d8e' },
   ]
   const recursosMasSolicitados = [...reportes.recursos]
     .sort((a, b) => b.vecesPrestado - a.vecesPrestado)
@@ -274,11 +280,11 @@ export default function AdminMetricas() {
     <div className="space-y-6 motion-safe:animate-aparecer">
       <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
         <div>
-          <h1 className="text-4xl font-extrabold tracking-tight text-epn-900 dark:text-white">Métricas y Reportes</h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Visualiza el rendimiento del sistema y genera reportes detallados.</p>
+          <h1 className={tituloPaginaAdmin}>Métricas y Reportes</h1>
+          <p className={subtituloPaginaAdmin}>Visualiza el rendimiento del sistema y genera reportes detallados.</p>
         </div>
-        <div className="grid gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-4 text-sm dark:border-brand-700/50 dark:bg-brand-500/10 sm:grid-cols-[auto_1fr_1fr] sm:items-end">
-          <label className="flex flex-col gap-1 font-semibold text-brand-700 dark:text-brand-300">
+        <div className="grid gap-3 rounded-2xl border border-polirent-cyan/25 bg-polirent-surface p-4 text-sm dark:border-polirent-cyan/20 dark:bg-slate-900 sm:grid-cols-[auto_1fr_1fr] sm:items-end">
+          <label className="flex flex-col gap-1 font-semibold text-polirent-deep dark:text-polirent-cyan">
             Período
             <select
               aria-label="Período de métricas"
@@ -294,7 +300,7 @@ export default function AdminMetricas() {
                   setRangoPersonalizado(null)
                 }
               }}
-              className="min-h-10 rounded-lg border border-brand-200 bg-white px-3 font-semibold text-slate-800 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-brand-700 dark:bg-slate-900 dark:text-slate-100"
+              className="min-h-10 rounded-lg border border-polirent-cyan/35 bg-white px-3 font-semibold text-polirent-deep focus:border-polirent-cyan focus:ring-4 focus:ring-polirent-cyan/20 focus:outline-none dark:border-polirent-cyan/25 dark:bg-slate-800 dark:text-slate-100"
             >
               <option value="7">Últimos 7 días</option>
               <option value="30">Últimos 30 días</option>
@@ -302,7 +308,7 @@ export default function AdminMetricas() {
               <option value="personalizado">Rango personalizado</option>
             </select>
           </label>
-          <label className="flex flex-col gap-1 font-semibold text-brand-700 dark:text-brand-300">
+          <label className="flex flex-col gap-1 font-semibold text-polirent-deep dark:text-polirent-cyan">
             Desde
             <input
               type="date"
@@ -310,10 +316,10 @@ export default function AdminMetricas() {
               value={rango.desde}
               max={fechaISO(fechaActual)}
               onChange={actualizarFecha('desde')}
-              className="min-h-10 rounded-lg border border-brand-200 bg-white px-3 font-normal text-slate-800 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-brand-700 dark:bg-slate-900 dark:text-slate-100"
+              className="min-h-10 rounded-lg border border-polirent-cyan/35 bg-white px-3 font-normal text-polirent-deep focus:border-polirent-cyan focus:ring-4 focus:ring-polirent-cyan/20 focus:outline-none dark:border-polirent-cyan/25 dark:bg-slate-800 dark:text-slate-100"
             />
           </label>
-          <label className="flex flex-col gap-1 font-semibold text-brand-700 dark:text-brand-300">
+          <label className="flex flex-col gap-1 font-semibold text-polirent-deep dark:text-polirent-cyan">
             Hasta
             <input
               type="date"
@@ -321,10 +327,10 @@ export default function AdminMetricas() {
               value={rango.hasta}
               max={fechaISO(fechaActual)}
               onChange={actualizarFecha('hasta')}
-              className="min-h-10 rounded-lg border border-brand-200 bg-white px-3 font-normal text-slate-800 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-brand-700 dark:bg-slate-900 dark:text-slate-100"
+              className="min-h-10 rounded-lg border border-polirent-cyan/35 bg-white px-3 font-normal text-polirent-deep focus:border-polirent-cyan focus:ring-4 focus:ring-polirent-cyan/20 focus:outline-none dark:border-polirent-cyan/25 dark:bg-slate-800 dark:text-slate-100"
             />
           </label>
-          <p className="text-xs text-brand-800 dark:text-brand-200 sm:col-span-3">
+          <p className="text-xs font-medium text-slate-600 dark:text-slate-300 sm:col-span-3">
             Rango aplicado: {fechaLegible(rango.desde) || '—'} al {fechaLegible(rango.hasta) || '—'}.
           </p>
         </div>
@@ -341,18 +347,18 @@ export default function AdminMetricas() {
         <>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             {resumen.map((item) => (
-              <div key={item.label} className={`${tarjeta} p-4`}>
-                <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{item.label}</p>
-                <p className="mt-2 text-4xl font-extrabold text-epn-900 dark:text-white">{formatearNumero(item.valor)}</p>
+              <div key={item.label} className={`${tarjetaAdmin} p-4`}>
+                <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">{item.label}</p>
+                <p className="mt-2 text-4xl font-extrabold tabular-nums text-polirent-deep dark:text-polirent-lime">{formatearNumero(item.valor)}</p>
                 <div className="mt-3 h-1 rounded-full" style={{ backgroundColor: item.color }} />
               </div>
             ))}
           </div>
 
           <div className="grid gap-6 xl:grid-cols-2">
-            <section aria-labelledby="titulo-penalizaciones-resumen" className={`${tarjeta} p-5`}>
+            <section aria-labelledby="titulo-penalizaciones-resumen" className={`${tarjetaAdmin} p-5`}>
               <div className="mb-5">
-                <h2 id="titulo-penalizaciones-resumen" className="text-lg font-bold text-epn-900 dark:text-white">Penalizaciones</h2>
+                <h2 id="titulo-penalizaciones-resumen" className={tituloSeccionAdmin}>Penalizaciones</h2>
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Resumen por estado y monto vigente por tipo.</p>
               </div>
               {metricas?.penalizaciones ? (
@@ -364,9 +370,9 @@ export default function AdminMetricas() {
                       { etiqueta: 'Pagadas', cantidad: metricas.penalizaciones.pagadas?.cantidad, monto: metricas.penalizaciones.pagadas?.monto },
                       { etiqueta: 'Anuladas', cantidad: metricas.penalizaciones.anuladas?.cantidad, monto: null },
                     ].map((item) => (
-                      <div key={item.etiqueta} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/70">
-                        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{item.etiqueta}</p>
-                        <p className="mt-1 text-2xl font-extrabold text-epn-900 dark:text-white">{formatearNumero(item.cantidad)}</p>
+                      <div key={item.etiqueta} className="rounded-xl bg-polirent-cyan/5 p-3 ring-1 ring-polirent-cyan/10 dark:bg-slate-800/70 dark:ring-polirent-cyan/10">
+                        <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">{item.etiqueta}</p>
+                        <p className="mt-1 text-2xl font-extrabold tabular-nums text-polirent-deep dark:text-polirent-lime">{formatearNumero(item.cantidad)}</p>
                         {item.monto !== null && <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{formatearMoneda(item.monto)}</p>}
                       </div>
                     ))}
@@ -378,18 +384,18 @@ export default function AdminMetricas() {
                       ['Pérdida', metricas.penalizaciones.montoPorTipo?.perdida],
                     ].map(([etiqueta, monto]) => (
                       <p key={etiqueta} className="text-slate-600 dark:text-slate-300">
-                        {etiqueta}: <span className="font-semibold text-epn-900 dark:text-white">{formatearMoneda(monto)}</span>
+                        {etiqueta}: <span className="font-semibold text-polirent-deep dark:text-polirent-lime">{formatearMoneda(monto)}</span>
                       </p>
                     ))}
                   </div>
-                  <section aria-label="Recaudación de penalizaciones" className="mt-5 border-t border-slate-200 pt-4 dark:border-slate-700">
+                  <section aria-label="Recaudación de penalizaciones" className="mt-5 border-t border-polirent-cyan/15 pt-4 dark:border-polirent-cyan/15">
                     {metricas.penalizaciones.recaudado ? (
                       <>
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
-                          <h3 className="font-semibold text-epn-900 dark:text-white">Recaudación por penalizaciones</h3>
+                          <h3 className="font-semibold text-polirent-cyan dark:text-polirent-cyan">Recaudación por penalizaciones</h3>
                           <p>
                             <span className="mr-2 text-sm text-slate-500 dark:text-slate-400">Total recaudado</span>
-                            <strong className="text-lg text-epn-900 dark:text-white">
+                            <strong className="text-lg font-bold tabular-nums text-polirent-deep dark:text-polirent-lime">
                               {formatearMoneda(metricas.penalizaciones.recaudado.total)}
                             </strong>
                           </p>
@@ -399,7 +405,7 @@ export default function AdminMetricas() {
                         </p>
                         <div className="mt-4 grid gap-4 sm:grid-cols-2">
                           <div>
-                            <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                            <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-polirent-cyan dark:text-polirent-cyan">
                               Por recurso
                             </h4>
                             {metricas.penalizaciones.recaudado.porRecurso?.length ? (
@@ -413,7 +419,7 @@ export default function AdminMetricas() {
                                       </span>
                                     </span>
                                     <span className="shrink-0 text-right">
-                                      <span className="block font-semibold text-epn-900 dark:text-white">{formatearMoneda(item.monto)}</span>
+                                      <span className="block font-semibold tabular-nums text-polirent-deep dark:text-polirent-lime">{formatearMoneda(item.monto)}</span>
                                       <span className="text-xs text-slate-500 dark:text-slate-400">{formatearPorcentaje(item.porcentaje)} %</span>
                                     </span>
                                   </li>
@@ -424,7 +430,7 @@ export default function AdminMetricas() {
                             )}
                           </div>
                           <div>
-                            <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                            <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-polirent-cyan dark:text-polirent-cyan">
                               Por tipo
                             </h4>
                             {metricas.penalizaciones.recaudado.porTipo?.length ? (
@@ -440,7 +446,7 @@ export default function AdminMetricas() {
                                       </span>
                                     </span>
                                     <span className="text-right">
-                                      <span className="block font-semibold text-epn-900 dark:text-white">{formatearMoneda(item.monto)}</span>
+                                      <span className="block font-semibold tabular-nums text-polirent-deep dark:text-polirent-lime">{formatearMoneda(item.monto)}</span>
                                       <span className="text-xs text-slate-500 dark:text-slate-400">{formatearPorcentaje(item.porcentaje)} %</span>
                                     </span>
                                   </li>
@@ -462,24 +468,24 @@ export default function AdminMetricas() {
               )}
             </section>
 
-            <section aria-labelledby="titulo-reposicion" className={`${tarjeta} p-5`}>
+            <section aria-labelledby="titulo-reposicion" className={`${tarjetaAdmin} p-5`}>
               <div className="mb-5">
-                <h2 id="titulo-reposicion" className="text-lg font-bold text-epn-900 dark:text-white">Recursos por reponer o ampliar</h2>
+                <h2 id="titulo-reposicion" className={tituloSeccionAdmin}>Recursos por reponer o ampliar</h2>
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Prioridad según pérdidas, incidentes, demanda y mantenimiento.</p>
               </div>
               {Array.isArray(metricas?.recursosParaReponer) ? (
                 metricas.recursosParaReponer.length ? (
                   <ul className="space-y-3">
                     {metricas.recursosParaReponer.map((item) => (
-                      <li key={item.recurso?._id ?? item.recurso?.nombre} className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                      <li key={item.recurso?._id ?? item.recurso?.nombre} className="rounded-xl border border-polirent-cyan/20 p-3 dark:border-polirent-cyan/15">
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="truncate font-semibold text-epn-900 dark:text-white">{item.recurso?.nombre ?? 'Recurso sin nombre'}</p>
+                            <p className="truncate font-semibold text-polirent-deep dark:text-white">{item.recurso?.nombre ?? 'Recurso sin nombre'}</p>
                             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                               {buscarEstado(item.recurso?.estado).etiqueta} · {formatearNumero(item.vecesPrestado)} préstamos · {formatearNumero(item.incidentes)} incidentes
                             </p>
                           </div>
-                          <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
+                          <span className="shrink-0 rounded-full bg-polirent-cyan/10 px-2.5 py-1 text-xs font-semibold text-polirent-deep dark:bg-polirent-cyan/10 dark:text-polirent-cyan">
                             {formatearNumero(item.ocupacion30Dias)} % de ocupación
                           </span>
                         </div>
@@ -503,18 +509,18 @@ export default function AdminMetricas() {
           </div>
 
           <div className="grid gap-6 xl:grid-cols-[1.8fr_1fr]">
-            <section className={`${tarjeta} p-4`}>
+            <section className={`${tarjetaAdmin} p-4`}>
               <Tendencia prestamos={prestamos} rango={rango} />
             </section>
-            <section className={`${tarjeta} p-4`}>
-              <h2 className="mb-4 text-lg font-bold text-epn-900 dark:text-white">Distribución por Categoría</h2>
+            <section className={`${tarjetaAdmin} p-4`}>
+              <h2 className={`mb-4 ${tituloSeccionAdmin}`}>Distribución por Categoría</h2>
               <DonutChart items={categoriaItems} />
             </section>
           </div>
 
           <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
-            <section className={`${tarjeta} p-4`}>
-              <h2 className="mb-4 text-lg font-bold text-epn-900 dark:text-white">Recursos Más Solicitados</h2>
+            <section className={`${tarjetaAdmin} p-4`}>
+              <h2 className={`mb-4 ${tituloSeccionAdmin}`}>Recursos Más Solicitados</h2>
               {recursosMasSolicitados.length ? (
                 <div className="space-y-4">
                   {recursosMasSolicitados.map((recurso, indice) => {
@@ -524,11 +530,11 @@ export default function AdminMetricas() {
                         <span className="w-7 text-sm font-bold text-slate-500 dark:text-slate-400">{indice + 1}.</span>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-3">
-                            <p className="truncate text-sm font-semibold text-epn-900 dark:text-white">{recurso.recurso}</p>
+                            <p className="truncate text-sm font-semibold text-polirent-deep dark:text-white">{recurso.recurso}</p>
                             <span className="text-xs font-medium text-slate-500 dark:text-slate-300">{recurso.vecesPrestado} préstamos</span>
                           </div>
                           <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
-                            <div className="h-full rounded-full bg-gradient-to-r from-blue-500 via-violet-500 to-emerald-500" style={{ width: `${(recurso.vecesPrestado / maximo) * 100}%` }} />
+                            <div className="h-full rounded-full bg-gradient-to-r from-polirent-deep via-polirent-cyan to-polirent-pink" style={{ width: `${(recurso.vecesPrestado / maximo) * 100}%` }} />
                           </div>
                         </div>
                       </div>
@@ -540,8 +546,8 @@ export default function AdminMetricas() {
               )}
             </section>
 
-            <section className={`${tarjeta} p-4`}>
-              <h2 className="mb-4 text-lg font-bold text-epn-900 dark:text-white">Reporte Rápido</h2>
+            <section className={`${tarjetaAdmin} p-4`}>
+              <h2 className={`mb-4 ${tituloSeccionAdmin}`}>Reporte Rápido</h2>
               <div className="space-y-3">
                 {[
                   { id: 'prestamos', etiqueta: 'Reporte de préstamos', icono: '📊' },
@@ -555,11 +561,11 @@ export default function AdminMetricas() {
                     onClick={() => setTipoReporte(reporte.id)}
                     className={`flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left text-sm font-medium transition ${
                       tipoReporte === reporte.id
-                        ? 'border-brand-300 bg-brand-50 text-brand-700 dark:border-brand-700 dark:bg-brand-500/10 dark:text-brand-300'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-brand-200 hover:bg-brand-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                        ? 'border-polirent-cyan bg-polirent-cyan/10 text-polirent-deep dark:border-polirent-cyan/50 dark:bg-polirent-cyan/10 dark:text-polirent-cyan'
+                        : 'border-polirent-cyan/20 bg-polirent-surface text-slate-700 hover:border-polirent-cyan/60 hover:bg-polirent-cyan/5 dark:border-polirent-cyan/15 dark:bg-slate-800 dark:text-slate-200'
                     }`}
                   >
-                    <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-100 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">{reporte.icono}</span>
+                    <span className="grid h-8 w-8 place-items-center rounded-lg bg-polirent-cyan/15 text-polirent-deep dark:bg-polirent-cyan/10 dark:text-polirent-cyan">{reporte.icono}</span>
                     {reporte.etiqueta}
                   </button>
                 ))}
@@ -573,7 +579,7 @@ export default function AdminMetricas() {
                 type="button"
                 onClick={generarReporte}
                 disabled={generando || cargandoReportes || Boolean(errorRango)}
-                className="mt-5 w-full rounded-xl bg-brand-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-brand-500/30 transition hover:bg-brand-500 disabled:cursor-not-allowed disabled:opacity-60"
+                className={`${botonAdmin} mt-5 w-full py-3`}
               >
                 {generando ? 'Generando…' : 'Generar Reporte PDF'}
               </button>

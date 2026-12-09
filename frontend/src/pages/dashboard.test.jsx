@@ -150,6 +150,14 @@ describe('Dashboard del estudiante', () => {
     renderPanel()
 
     expect(screen.getByRole('heading', { level: 1, name: /¡Hola, Jairo!/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Recomendaciones para ti' })).toHaveClass(
+      'text-polirent-cyan',
+      'dark:text-polirent-cyan',
+    )
+    expect(screen.getByRole('heading', { level: 2, name: 'Tu perfil' })).toHaveClass('text-polirent-cyan')
+    expect(screen.getByRole('heading', { name: 'Mis solicitudes' }).closest('article')).toHaveClass(
+      'ring-polirent-cyan/25',
+    )
     expect(screen.getByRole('button', { name: 'Abrir asistente PoliRent' })).toBeInTheDocument()
     const movimientos = within(screen.getByRole('region', { name: 'Últimos movimientos' }))
     expect(await movimientos.findByText('Préstamo entregado')).toBeInTheDocument()

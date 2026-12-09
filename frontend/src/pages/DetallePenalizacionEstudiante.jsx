@@ -4,7 +4,14 @@ import Alerta from '../components/Alerta.jsx'
 import Icon from '../components/Icon.jsx'
 import DialogoComprobante from '../components/DialogoComprobante.jsx'
 import ImagenRecurso from '../components/recursos/ImagenRecurso.jsx'
-import { tarjeta } from '../components/dashboard/comunes.jsx'
+import {
+  cabeceraTablaPanel,
+  botonAccionPanel,
+  subtituloPaginaPanel,
+  tarjetaPanel,
+  tituloPaginaPanel,
+  tituloSeccionPanel,
+} from '../components/dashboard/comunes.jsx'
 import { iconos } from '../components/layout/iconos.jsx'
 import { obtenerMensajeError } from '../services/authService.js'
 import { consultarMisPenalizaciones } from '../services/penalizacionService.js'
@@ -37,7 +44,7 @@ function DatoDetalle({ etiqueta, valor }) {
   return (
     <div className="min-w-0">
       <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{etiqueta}</dt>
-      <dd className="mt-1 break-words text-sm font-medium text-epn-900 dark:text-white">{valor ?? '—'}</dd>
+      <dd className="mt-1 break-words text-sm font-medium text-polirent-deep dark:text-white">{valor ?? '—'}</dd>
     </div>
   )
 }
@@ -92,12 +99,13 @@ export default function DetallePenalizacionEstudiante() {
       <header className="space-y-2">
         <Link
           to="/penalizaciones"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-polirent-deep hover:text-polirent-cyan dark:text-slate-400 dark:hover:text-polirent-cyan"
         >
           <Icon size={18} className="rotate-180">{iconos.derecha}</Icon>
           Volver a mis penalizaciones
         </Link>
-        <h1 className="text-3xl font-extrabold tracking-tight text-epn-900 dark:text-white">Detalle de penalización</h1>
+        <h1 className={tituloPaginaPanel}>Detalle de penalización</h1>
+        <p className={subtituloPaginaPanel}>Consulta el cálculo, estado y comprobantes relacionados con esta penalización.</p>
       </header>
 
       {mensajeExito && <Alerta tipo="exito">{mensajeExito}</Alerta>}
@@ -106,8 +114,8 @@ export default function DetallePenalizacionEstudiante() {
 
       {penalizacion && (
         <>
-          <section aria-labelledby="titulo-detalle-penalizacion" className={`${tarjeta} p-5 sm:p-7`}>
-            <h2 id="titulo-detalle-penalizacion" className="text-lg font-bold text-epn-900 dark:text-white">Información completa</h2>
+          <section aria-labelledby="titulo-detalle-penalizacion" className={`${tarjetaPanel} p-5 sm:p-7`}>
+            <h2 id="titulo-detalle-penalizacion" className={tituloSeccionPanel}>Información completa</h2>
             <dl className="mt-5 grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
               <DatoDetalle etiqueta="ID" valor={penalizacion._id} />
               <DatoDetalle etiqueta="Fecha de registro" valor={formatearFechaHora(penalizacion.fechaRegistro ?? penalizacion.createdAt)} />
@@ -129,11 +137,11 @@ export default function DetallePenalizacionEstudiante() {
           </section>
 
           {penalizacion.componentes?.length > 0 && (
-            <section aria-labelledby="titulo-desglose-penalizacion" className={`${tarjeta} overflow-hidden`}>
+            <section aria-labelledby="titulo-desglose-penalizacion" className={`${tarjetaPanel} overflow-hidden`}>
               <div className="p-5 sm:p-7">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h2 id="titulo-desglose-penalizacion" className="text-lg font-bold text-epn-900 dark:text-white">Desglose por concepto</h2>
+                    <h2 id="titulo-desglose-penalizacion" className={tituloSeccionPanel}>Desglose por concepto</h2>
                     <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                       Cada concepto conserva su estado y comprobante de forma independiente.
                     </p>
@@ -142,7 +150,7 @@ export default function DetallePenalizacionEstudiante() {
                     <button
                       type="button"
                       onClick={() => setPenalizacionComprobante(penalizacion)}
-                      className="rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+                      className={botonAccionPanel}
                     >
                       Subir comprobante
                     </button>
@@ -151,7 +159,7 @@ export default function DetallePenalizacionEstudiante() {
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-left text-sm">
-                  <thead className="bg-slate-50 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  <thead className={`text-xs font-bold ${cabeceraTablaPanel}`}>
                     <tr>
                       {['Concepto', 'Descripción', 'Monto', 'Estado', 'Comprobante'].map((columna) => (
                         <th key={columna} scope="col" className="px-5 py-3">{columna}</th>
@@ -168,7 +176,7 @@ export default function DetallePenalizacionEstudiante() {
                         <td className="max-w-64 px-5 py-3">
                           {componente.comprobante?.url ? (
                             <div className="space-y-1">
-                              <a className="font-semibold text-brand-700 underline dark:text-brand-300" href={componente.comprobante.url} target="_blank" rel="noopener noreferrer">
+                              <a className="font-semibold text-polirent-deep underline dark:text-polirent-cyan" href={componente.comprobante.url} target="_blank" rel="noopener noreferrer">
                                 Ver comprobante
                               </a>
                               <p className="text-xs">Método: {componente.comprobante.metodoPago === 'transferencia' ? 'Transferencia' : 'Depósito'}</p>
@@ -191,8 +199,8 @@ export default function DetallePenalizacionEstudiante() {
             </section>
           )}
 
-          <section aria-labelledby="titulo-recurso-penalizacion" className={`${tarjeta} p-5 sm:p-7`}>
-            <h2 id="titulo-recurso-penalizacion" className="text-lg font-bold text-epn-900 dark:text-white">Recurso asociado</h2>
+          <section aria-labelledby="titulo-recurso-penalizacion" className={`${tarjetaPanel} p-5 sm:p-7`}>
+            <h2 id="titulo-recurso-penalizacion" className={tituloSeccionPanel}>Recurso asociado</h2>
             <div className="mt-5 grid gap-5 sm:grid-cols-[12rem_minmax(0,1fr)]">
               <ImagenRecurso recurso={recurso} className="h-48 w-full rounded-xl" />
               <dl className="grid content-start gap-4 sm:grid-cols-2">
@@ -202,14 +210,14 @@ export default function DetallePenalizacionEstudiante() {
             </div>
           </section>
 
-          {!penalizacion.componentes?.length && <section aria-labelledby="titulo-comprobante-penalizacion" className={`${tarjeta} p-5 sm:p-7`}>
+          {!penalizacion.componentes?.length && <section aria-labelledby="titulo-comprobante-penalizacion" className={`${tarjetaPanel} p-5 sm:p-7`}>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 id="titulo-comprobante-penalizacion" className="text-lg font-bold text-epn-900 dark:text-white">Comprobante de pago</h2>
+              <h2 id="titulo-comprobante-penalizacion" className={tituloSeccionPanel}>Comprobante de pago</h2>
               {tieneEstadoPenalizacion(penalizacion, ['pendiente', 'en_revision']) && (
                 <button
                   type="button"
                   onClick={() => setPenalizacionComprobante(penalizacion)}
-                  className="rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+                  className={botonAccionPanel}
                 >
                   Subir comprobante
                 </button>

@@ -3,24 +3,23 @@ import { useForm, useWatch } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
 import Alerta from '../Alerta.jsx'
 import { Field } from '../auth/AuthLayout.jsx'
-import { btnPrimary, inputClass } from '../auth/authStyles.jsx'
+import { inputClass } from '../auth/authStyles.jsx'
+import { botonPanel } from '../dashboard/comunes.jsx'
 import { obtenerTerminosPrestamo, solicitarPrestamo } from '../../services/prestamoService.js'
 import { obtenerMensajeError } from '../../services/authService.js'
 import { regla } from '../../utils/validaciones.js'
 import {
-  aValorInput,
   DIAS_MAX_PRESTAMO,
   fechaDevolucionISO,
-  desdeInput,
   MOTIVO_MAX,
+  normalizarFechaRetiro,
   normalizarOrtografiaTerminos,
-  sumarDias,
   validarFechaDevolucion,
   validarFechaEntrega,
-  validarHoraDevolucion,
-  validarHoraEntrega,
   validarMotivo,
 } from '../../utils/prestamos.js'
+
+const fechaRetiroParaEnviar = (fecha, hora) => normalizarFechaRetiro(fecha, hora, new Date())
 
 /* ---------- Solicitud de préstamo de un recurso disponible (HU-008) ---------- */
 export default function FormularioSolicitud({ recurso, terminosInicial = null }) {
@@ -91,10 +90,11 @@ export default function FormularioSolicitud({ recurso, terminosInicial = null })
   }) => {
     setErrorServidor('')
     try {
+      const fechaRetiroNormalizada = fechaRetiroParaEnviar(fechaRetiro, horaRetiro)
       const respuesta = await solicitarPrestamo({
         recursoId: recurso._id,
         fechaDevolucion: fechaDevolucionISO(fechaDevolucion),
-        fechaRetiro: fechaRetiro || undefined,
+        fechaRetiro: fechaRetiroNormalizada,
         horaRetiro: horaRetiro || undefined,
         horaDevolucion: horaDevolucion || undefined,
         cantidad: Number(cantidad),
@@ -113,9 +113,14 @@ export default function FormularioSolicitud({ recurso, terminosInicial = null })
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4" aria-labelledby="titulo-solicitar">
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      noValidate
+      className="space-y-5 rounded-2xl bg-polirent-cyan/5 p-4 ring-1 ring-polirent-cyan/20 sm:p-6"
+      aria-labelledby="titulo-solicitar"
+    >
       <div>
-        <h2 id="titulo-solicitar" className="text-lg font-bold text-epn-900 dark:text-white">
+        <h2 id="titulo-solicitar" className="text-lg font-bold text-polirent-cyan">
           Solicitar préstamo
         </h2>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -124,12 +129,12 @@ export default function FormularioSolicitud({ recurso, terminosInicial = null })
       </div>
       <Alerta>{errorServidor}</Alerta>
 
-      <div className="space-y-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-        <h3 className="font-semibold text-epn-900 dark:text-white">Docente de referencia</h3>
+      <div className="space-y-4 rounded-xl border border-polirent-cyan/25 bg-white/70 p-4 dark:border-polirent-cyan/20 dark:bg-slate-900/60">
+        <h3 className="font-semibold text-polirent-cyan">Docente de referencia</h3>
         <p className="text-sm text-slate-500 dark:text-slate-400">
           La asociación podrá contactarlo si se presenta algún inconveniente con la devolución del recurso.
         </p>
-        <Field id="docenteNombre" label="Nombre completo" icon="cap" error={errors.docenteNombre?.message}>
+        <Field id="docenteNombre" label="Nombre completo" icon="cap" tema="panel" error={errors.docenteNombre?.message}>
           <input
             id="docenteNombre"
             type="text"
@@ -148,7 +153,7 @@ export default function FormularioSolicitud({ recurso, terminosInicial = null })
             })}
           />
         </Field>
-        <Field id="docenteCorreo" label="Correo electrónico" icon="mail" error={errors.docenteCorreo?.message}>
+        <Field id="docenteCorreo" label="Correo electrónico" icon="mail" tema="panel" error={errors.docenteCorreo?.message}>
           <input
             id="docenteCorreo"
             type="email"
@@ -167,7 +172,7 @@ export default function FormularioSolicitud({ recurso, terminosInicial = null })
             })}
           />
         </Field>
-        <Field id="docenteTelefono" label="Teléfono" icon="phone" error={errors.docenteTelefono?.message} hint="Opcional. Ingresa entre 7 y 15 dígitos, espacios, + o -">
+        <Field id="docenteTelefono" label="Teléfono" icon="phone" tema="panel" error={errors.docenteTelefono?.message} hint="Opcional. Ingresa entre 7 y 15 dígitos, espacios, + o -">
           <input
             id="docenteTelefono"
             type="tel"
@@ -188,12 +193,10 @@ export default function FormularioSolicitud({ recurso, terminosInicial = null })
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field id="fechaRetiro" label="Fecha de retiro" icon="calendar" error={errors.fechaRetiro?.message}>
+        <Field id="fechaRetiro" label="Fecha de retiro" icon="calendar" tema="panel" error={errors.fechaRetiro?.message}>
           <input
             id="fechaRetiro"
             type="date"
-            min={aValorInput(hoy)}
-            max={aValorInput(sumarDias(hoy, DIAS_MAX_PRESTAMO))}
             aria-invalid={!!errors.fechaRetiro}
             aria-describedby={errors.fechaRetiro ? 'fechaRetiro-error' : undefined}
             className={inputClass(errors.fechaRetiro)}
@@ -202,24 +205,26 @@ export default function FormularioSolicitud({ recurso, terminosInicial = null })
             })}
           />
         </Field>
-        <Field id="horaRetiro" label="Hora de retiro" icon="clock" error={errors.horaRetiro?.message}>
+        <Field id="horaRetiro" label="Hora de retiro" icon="clock" tema="panel" error={errors.horaRetiro?.message}>
           <input
             id="horaRetiro"
             type="time"
-            min="07:00"
-            max="18:00"
             aria-invalid={!!errors.horaRetiro}
             aria-describedby={errors.horaRetiro ? 'horaRetiro-error' : undefined}
             className={inputClass(errors.horaRetiro)}
-            {...register('horaRetiro', { validate: regla(validarHoraEntrega) })}
+            {...register('horaRetiro')}
           />
         </Field>
       </div>
+      <p className="-mt-2 text-xs text-slate-500 dark:text-slate-400">
+        Si seleccionas hoy después de las 18:00 y no indicas hora, el retiro se programará para la próxima apertura disponible.
+      </p>
 
       <Field
         id="cantidad"
         label="Cantidad de unidades"
         icon="recursos"
+        tema="panel"
         error={errors.cantidad?.message}
         hint={`${cantidadMaxima} unidad(es) disponible(s)`}
       >
@@ -244,12 +249,10 @@ export default function FormularioSolicitud({ recurso, terminosInicial = null })
       </Field>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field id="fechaDevolucion" label="Fecha de devolución" icon="calendar" error={errors.fechaDevolucion?.message}>
+        <Field id="fechaDevolucion" label="Fecha de devolución" icon="calendar" tema="panel" error={errors.fechaDevolucion?.message}>
           <input
             id="fechaDevolucion"
             type="date"
-            min={fechaRetiro || aValorInput(hoy)}
-            max={aValorInput(sumarDias(fechaRetiro ? desdeInput(fechaRetiro) : hoy, DIAS_MAX_PRESTAMO))}
             aria-invalid={!!errors.fechaDevolucion}
             aria-describedby={errors.fechaDevolucion ? 'fechaDevolucion-error' : undefined}
             className={inputClass(errors.fechaDevolucion)}
@@ -264,22 +267,20 @@ export default function FormularioSolicitud({ recurso, terminosInicial = null })
             })}
           />
         </Field>
-        <Field id="horaDevolucion" label="Hora de devolución" icon="clock" error={errors.horaDevolucion?.message}>
+        <Field id="horaDevolucion" label="Hora de devolución" icon="clock" tema="panel" error={errors.horaDevolucion?.message}>
           <input
             id="horaDevolucion"
             type="time"
-            min="07:00"
-            max="18:00"
             aria-invalid={!!errors.horaDevolucion}
             aria-describedby={errors.horaDevolucion ? 'horaDevolucion-error' : undefined}
             className={inputClass(errors.horaDevolucion)}
-            {...register('horaDevolucion', { validate: regla(validarHoraDevolucion) })}
+            {...register('horaDevolucion')}
           />
         </Field>
       </div>
 
       <div>
-        <label htmlFor="motivoPrestamo" className="mb-1.5 block text-sm font-semibold text-epn-900 dark:text-slate-200">
+        <label htmlFor="motivoPrestamo" className="mb-1.5 block text-sm font-semibold text-polirent-cyan">
           Motivo <span className="font-normal text-slate-400">(opcional)</span>
         </label>
         <textarea
@@ -300,12 +301,12 @@ export default function FormularioSolicitud({ recurso, terminosInicial = null })
         </p>
       </div>
 
-      <section aria-labelledby="titulo-terminos" className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-        <h3 id="titulo-terminos" className="font-semibold text-epn-900 dark:text-white">Términos y condiciones</h3>
+      <section aria-labelledby="titulo-terminos" className="space-y-3 rounded-xl border border-polirent-cyan/25 bg-white/70 p-4 dark:border-polirent-cyan/20 dark:bg-slate-900/60">
+        <h3 id="titulo-terminos" className="font-semibold text-polirent-cyan">Términos y condiciones</h3>
         {errorTerminos ? (
           <div className="space-y-2" role="alert">
             <p className="text-sm text-red-600 dark:text-red-400">{errorTerminos}</p>
-            <button type="button" className="text-sm font-semibold text-brand-600 hover:underline dark:text-brand-400" onClick={() => setReintentosTerminos((actual) => actual + 1)}>
+            <button type="button" className="text-sm font-semibold text-polirent-deep hover:underline dark:text-polirent-cyan" onClick={() => setReintentosTerminos((actual) => actual + 1)}>
               Reintentar carga
             </button>
           </div>
@@ -323,7 +324,7 @@ export default function FormularioSolicitud({ recurso, terminosInicial = null })
                 type="checkbox"
                 aria-invalid={!!errors.aceptaTerminos}
                 aria-describedby={errors.aceptaTerminos ? 'aceptaTerminos-error' : undefined}
-                className="mt-1 accent-brand-500"
+                className="mt-1 accent-polirent-cyan"
                 {...register('aceptaTerminos', { required: 'Debes aceptar los términos y condiciones.' })}
               />
               <span>Acepto los términos y condiciones del préstamo.</span>
@@ -333,7 +334,7 @@ export default function FormularioSolicitud({ recurso, terminosInicial = null })
         )}
       </section>
 
-      <button type="submit" className={btnPrimary} disabled={isSubmitting || !terminos}>
+      <button type="submit" className={`${botonPanel} w-full`} disabled={isSubmitting || !terminos}>
         {isSubmitting ? 'Enviando solicitud…' : 'Enviar solicitud'}
       </button>
     </form>

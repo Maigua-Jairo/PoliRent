@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import PenalizacionesAdmin from '../../components/admin/PenalizacionesAdmin.jsx'
+import { subtituloPaginaAdmin, tituloPaginaAdmin } from '../../components/dashboard/comunes.jsx'
 import { obtenerMensajeError } from '../../services/authService.js'
 import { listarPenalizaciones } from '../../services/penalizacionService.js'
 
@@ -58,8 +59,8 @@ export default function AdminPenalizaciones() {
   return (
     <div className="space-y-6 motion-safe:animate-aparecer">
       <header>
-        <h1 className="text-3xl font-extrabold tracking-tight text-epn-900 dark:text-white">Gestión de penalizaciones</h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+        <h1 className={tituloPaginaAdmin}>Gestión de penalizaciones</h1>
+        <p className={subtituloPaginaAdmin}>
           Consulta, filtra y administra las penalizaciones registradas.
         </p>
       </header>
