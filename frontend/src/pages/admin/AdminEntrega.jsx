@@ -171,7 +171,7 @@ export default function AdminEntrega() {
                             aria-label={`Registrar entrega de ${nombreRecurso(prestamo.recurso)}`}
                             className={botonRegistro}
                           >
-                            Registrar entrega
+                            Registrar
                           </button>
                         </div>
                       ) : prestamo.estado === 'entregado' ? (
@@ -190,7 +190,7 @@ export default function AdminEntrega() {
                             aria-label={`Registrar devolución de ${nombreRecurso(prestamo.recurso)}`}
                             className={botonRegistro}
                           >
-                            Registrar devolución
+                            Registrar
                           </button>
                         </div>
                       ) : (
@@ -204,7 +204,7 @@ export default function AdminEntrega() {
                             <Icon size={17}>{iconos.ojo}</Icon>
                           </Link>
                           <span className="inline-flex rounded-full bg-blue-100 px-3 py-2 text-xs font-semibold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
-                            Devolución registrada
+                            Registrada
                           </span>
                         </div>
                       )}

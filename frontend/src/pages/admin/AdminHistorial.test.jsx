@@ -70,10 +70,11 @@ describe('Historial de préstamos del administrador', () => {
     expect(tabla.queryByText('Multímetro')).not.toBeInTheDocument()
   })
 
-  test('muestra el enlace al detalle de entrega o devolución', () => {
+  test('no muestra acciones de detalle en el historial', () => {
     renderAdminHistorial()
 
-    expect(screen.getByRole('link', { name: 'Ver detalle de devolución de Multímetro' }))
-      .toHaveAttribute('href', '/admin/entrega/p-devuelto')
+    const tabla = within(screen.getByRole('table'))
+    expect(tabla.queryByRole('columnheader', { name: 'Acciones' })).not.toBeInTheDocument()
+    expect(tabla.queryByRole('link', { name: /Ver detalle/ })).not.toBeInTheDocument()
   })
 })

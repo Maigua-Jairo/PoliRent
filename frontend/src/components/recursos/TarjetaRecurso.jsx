@@ -15,7 +15,9 @@ export default function TarjetaRecurso({ recurso, indice = 0 }) {
       className="group relative flex flex-col overflow-hidden rounded-2xl bg-polirent-surface shadow-sm ring-1 ring-polirent-cyan/25 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-polirent-deep/10 hover:ring-polirent-cyan/50 motion-safe:animate-aparecer dark:bg-slate-900 dark:ring-polirent-cyan/20"
       style={{ animationDelay: `${Math.min(indice, 11) * 45}ms` }}
     >
-      <ImagenRecurso recurso={recurso} className="aspect-[4/3] w-full" />
+      <div className="aspect-[4/3] w-full bg-white dark:bg-slate-800">
+        <ImagenRecurso recurso={recurso} ajusteImagen="contain" className="h-full w-full" />
+      </div>
       <div className="flex flex-1 flex-col p-5">
         <div className="flex items-center justify-between gap-2">
           <span className="rounded-md bg-polirent-cyan/10 px-2 py-0.5 text-[11px] font-bold tracking-wider text-polirent-deep uppercase ring-1 ring-polirent-cyan/25 dark:text-polirent-cyan">

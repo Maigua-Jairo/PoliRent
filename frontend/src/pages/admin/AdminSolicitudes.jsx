@@ -166,16 +166,14 @@ export default function AdminSolicitudes() {
                             </button>
                           </>
                         )}
-                        {prestamo.recurso?._id && (
-                          <Link
-                            to={`/recursos/${prestamo.recurso._id}`}
-                            aria-label={`Ver ${recurso}`}
-                            title="Ver recurso"
-                            className={accion}
-                          >
-                            <Icon size={18}>{iconos.ojo}</Icon>
-                          </Link>
-                        )}
+                        <Link
+                          to={`/admin/solicitudes/${prestamo._id}`}
+                          aria-label={`Ver solicitud de préstamo de ${recurso}`}
+                          title="Ver solicitud"
+                          className={accion}
+                        >
+                          <Icon size={18}>{iconos.ojo}</Icon>
+                        </Link>
                       </div>
                     </td>
                   </tr>

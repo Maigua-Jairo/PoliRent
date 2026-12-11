@@ -98,12 +98,16 @@ describe('Penalizaciones del administrador', () => {
     const tabla = within(screen.getByRole('table', { name: 'Listado de penalizaciones registradas' }))
     expect(tabla.getByText('Daño + Atraso')).toBeInTheDocument()
     expect(tabla.getByText('Parcial')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Registrar pago de Elena Paz por Proyector' }))
+    const botonRegistrar = screen.getByRole('button', { name: 'Registrar pago de Elena Paz por Proyector' })
+    expect(botonRegistrar).toHaveTextContent(/^Registrar$/)
+    await user.click(botonRegistrar)
     const dialogoPago = within(screen.getByRole('alertdialog'))
     expect(dialogoPago.getByText(/\$.*4,00/)).toBeInTheDocument()
     await user.click(dialogoPago.getByRole('button', { name: 'Volver' }))
 
-    await user.click(screen.getByRole('button', { name: 'Rechazar comprobante de Elena Paz por Proyector' }))
+    const botonRechazar = screen.getByRole('button', { name: 'Rechazar comprobante de Elena Paz por Proyector' })
+    expect(botonRechazar).toHaveTextContent(/^Rechazar$/)
+    await user.click(botonRechazar)
     expect(screen.getByRole('alertdialog')).toHaveTextContent('El estudiante podrá enviar uno nuevo.')
   })
 

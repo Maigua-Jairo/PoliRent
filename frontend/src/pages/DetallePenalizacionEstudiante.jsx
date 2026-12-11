@@ -4,6 +4,7 @@ import Alerta from '../components/Alerta.jsx'
 import Icon from '../components/Icon.jsx'
 import DialogoComprobante from '../components/DialogoComprobante.jsx'
 import ImagenRecurso from '../components/recursos/ImagenRecurso.jsx'
+import SelectorSeccionesPenalizacion from '../components/SelectorSeccionesPenalizacion.jsx'
 import {
   cabeceraTablaPanel,
   botonAccionPanel,
@@ -24,6 +25,12 @@ const ETIQUETAS_ESTADO = {
   anulada: 'Anulada',
   parcial: 'Parcial',
 }
+
+const SECCIONES = [
+  { id: 'detalle', etiqueta: 'Detalle' },
+  { id: 'recurso', etiqueta: 'Recurso' },
+  { id: 'comprobante', etiqueta: 'Comprobante' },
+]
 
 const formatearMoneda = (monto) =>
   new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(Number(monto) || 0)
@@ -64,6 +71,7 @@ export default function DetallePenalizacionEstudiante() {
   })
   const [penalizacionComprobante, setPenalizacionComprobante] = useState(null)
   const [mensajeExito, setMensajeExito] = useState('')
+  const [seccionActiva, setSeccionActiva] = useState('detalle')
 
   useEffect(() => {
     const controlador = new AbortController()
@@ -96,7 +104,7 @@ export default function DetallePenalizacionEstudiante() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 motion-safe:animate-aparecer">
-      <header className="space-y-2">
+      <header className="space-y-4">
         <Link
           to="/penalizaciones"
           className="inline-flex items-center gap-2 text-sm font-semibold text-polirent-deep hover:text-polirent-cyan dark:text-slate-400 dark:hover:text-polirent-cyan"
@@ -104,8 +112,20 @@ export default function DetallePenalizacionEstudiante() {
           <Icon size={18} className="rotate-180">{iconos.derecha}</Icon>
           Volver a mis penalizaciones
         </Link>
-        <h1 className={tituloPaginaPanel}>Detalle de penalización</h1>
-        <p className={subtituloPaginaPanel}>Consulta el cálculo, estado y comprobantes relacionados con esta penalización.</p>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className={tituloPaginaPanel}>Detalle de penalización</h1>
+            <p className={subtituloPaginaPanel}>Consulta el cálculo, estado y comprobantes relacionados con esta penalización.</p>
+          </div>
+          {penalizacion && (
+            <SelectorSeccionesPenalizacion
+              secciones={SECCIONES}
+              activa={seccionActiva}
+              onCambiar={setSeccionActiva}
+              idBase="penalizacion-estudiante"
+            />
+          )}
+        </div>
       </header>
 
       {mensajeExito && <Alerta tipo="exito">{mensajeExito}</Alerta>}
@@ -113,7 +133,15 @@ export default function DetallePenalizacionEstudiante() {
       {datos.error && <Alerta>{datos.error}</Alerta>}
 
       {penalizacion && (
-        <>
+        <div
+          id="penalizacion-estudiante-panel"
+          role="tabpanel"
+          aria-labelledby={`penalizacion-estudiante-tab-${seccionActiva}`}
+          tabIndex={0}
+          className="space-y-6 focus-visible:outline-2 focus-visible:outline-polirent-cyan"
+        >
+          {seccionActiva === 'detalle' && (
+            <>
           <section aria-labelledby="titulo-detalle-penalizacion" className={`${tarjetaPanel} p-5 sm:p-7`}>
             <h2 id="titulo-detalle-penalizacion" className={tituloSeccionPanel}>Información completa</h2>
             <dl className="mt-5 grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -136,69 +164,10 @@ export default function DetallePenalizacionEstudiante() {
             </dl>
           </section>
 
-          {penalizacion.componentes?.length > 0 && (
-            <section aria-labelledby="titulo-desglose-penalizacion" className={`${tarjetaPanel} overflow-hidden`}>
-              <div className="p-5 sm:p-7">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h2 id="titulo-desglose-penalizacion" className={tituloSeccionPanel}>Desglose por concepto</h2>
-                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                      Cada concepto conserva su estado y comprobante de forma independiente.
-                    </p>
-                  </div>
-                  {tieneEstadoPenalizacion(penalizacion, ['pendiente', 'en_revision']) && (
-                    <button
-                      type="button"
-                      onClick={() => setPenalizacionComprobante(penalizacion)}
-                      className={botonAccionPanel}
-                    >
-                      Subir comprobante
-                    </button>
-                  )}
-                </div>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-sm">
-                  <thead className={`text-xs font-bold ${cabeceraTablaPanel}`}>
-                    <tr>
-                      {['Concepto', 'Descripción', 'Monto', 'Estado', 'Comprobante'].map((columna) => (
-                        <th key={columna} scope="col" className="px-5 py-3">{columna}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {penalizacion.componentes.map((componente, indice) => (
-                      <tr key={componente.idOriginal ?? `${componente.tipo}-${indice}`} className="text-slate-700 dark:text-slate-300">
-                        <td className="px-5 py-3 font-semibold">{etiquetaTipoPenalizacion(componente)}</td>
-                        <td className="px-5 py-3">{componente.descripcion || '—'}</td>
-                        <td className="whitespace-nowrap px-5 py-3">{formatearMoneda(componente.monto)}</td>
-                        <td className="px-5 py-3">{ETIQUETAS_ESTADO[componente.estado] ?? componente.estado}</td>
-                        <td className="max-w-64 px-5 py-3">
-                          {componente.comprobante?.url ? (
-                            <div className="space-y-1">
-                              <a className="font-semibold text-polirent-deep underline dark:text-polirent-cyan" href={componente.comprobante.url} target="_blank" rel="noopener noreferrer">
-                                Ver comprobante
-                              </a>
-                              <p className="text-xs">Método: {componente.comprobante.metodoPago === 'transferencia' ? 'Transferencia' : 'Depósito'}</p>
-                              <p className="break-words text-xs">Referencia: {componente.comprobante.referencia || 'No indicada'}</p>
-                              <p className="text-xs">Enviado: {formatearFechaHora(componente.comprobante.subidoEn)}</p>
-                              <p className="break-words text-xs">Observaciones: {componente.comprobante.observaciones || 'No indicadas'}</p>
-                            </div>
-                          ) : '—'}
-                          {componente.motivoRechazoComprobante && (
-                            <p className="mt-1 break-words text-xs text-amber-700 dark:text-amber-300">
-                              Rechazado: {componente.motivoRechazoComprobante}
-                            </p>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
+            </>
           )}
 
+          {seccionActiva === 'recurso' && (
           <section aria-labelledby="titulo-recurso-penalizacion" className={`${tarjetaPanel} p-5 sm:p-7`}>
             <h2 id="titulo-recurso-penalizacion" className={tituloSeccionPanel}>Recurso asociado</h2>
             <div className="mt-5 grid gap-5 sm:grid-cols-[12rem_minmax(0,1fr)]">
@@ -209,8 +178,9 @@ export default function DetallePenalizacionEstudiante() {
               </dl>
             </div>
           </section>
+          )}
 
-          {!penalizacion.componentes?.length && <section aria-labelledby="titulo-comprobante-penalizacion" className={`${tarjetaPanel} p-5 sm:p-7`}>
+          {seccionActiva === 'comprobante' && <section aria-labelledby="titulo-comprobante-penalizacion" className={`${tarjetaPanel} p-5 sm:p-7`}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 id="titulo-comprobante-penalizacion" className={tituloSeccionPanel}>Comprobante de pago</h2>
               {tieneEstadoPenalizacion(penalizacion, ['pendiente', 'en_revision']) && (
@@ -223,7 +193,46 @@ export default function DetallePenalizacionEstudiante() {
                 </button>
               )}
             </div>
-            {penalizacion.comprobante?.url ? (
+            {penalizacion.componentes?.length > 0 ? (
+              <div className="mt-5 overflow-x-auto">
+                <table className="w-full min-w-[720px] text-left text-sm">
+                  <thead className={`text-xs font-bold ${cabeceraTablaPanel}`}>
+                    <tr>
+                      {['Concepto', 'Estado', 'Monto', 'Comprobante'].map((columna) => (
+                        <th key={columna} scope="col" className="px-5 py-3">{columna}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {penalizacion.componentes.map((componente, indice) => (
+                      <tr key={componente.idOriginal ?? `${componente.tipo}-${indice}`} className="text-slate-700 dark:text-slate-300">
+                        <td className="px-5 py-3 font-semibold">{etiquetaTipoPenalizacion(componente)}</td>
+                        <td className="px-5 py-3">{ETIQUETAS_ESTADO[componente.estado] ?? componente.estado}</td>
+                        <td className="whitespace-nowrap px-5 py-3">{formatearMoneda(componente.monto)}</td>
+                        <td className="max-w-64 px-5 py-3">
+                          {componente.comprobante?.url ? (
+                            <div className="space-y-1">
+                              <a className="font-semibold text-polirent-deep underline dark:text-polirent-cyan" href={componente.comprobante.url} target="_blank" rel="noopener noreferrer">
+                                Ver comprobante
+                              </a>
+                              <p className="text-xs">Método: {componente.comprobante.metodoPago === 'transferencia' ? 'Transferencia' : 'Depósito'}</p>
+                              <p className="break-words text-xs">Referencia: {componente.comprobante.referencia || 'No indicada'}</p>
+                              <p className="text-xs">Enviado: {formatearFechaHora(componente.comprobante.subidoEn)}</p>
+                              <p className="break-words text-xs">Observaciones: {componente.comprobante.observaciones || 'No indicadas'}</p>
+                            </div>
+                          ) : 'No hay comprobante registrado.'}
+                          {componente.motivoRechazoComprobante && (
+                            <p className="mt-1 break-words text-xs text-amber-700 dark:text-amber-300">
+                              Rechazado: {componente.motivoRechazoComprobante}
+                            </p>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : penalizacion.comprobante?.url ? (
               <div className="mt-5 grid gap-5 sm:grid-cols-[12rem_minmax(0,1fr)]">
                 <a
                   href={penalizacion.comprobante.url}
@@ -248,10 +257,14 @@ export default function DetallePenalizacionEstudiante() {
                 </dl>
               </div>
             ) : (
-              <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">No hay un comprobante registrado.</p>
+              <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
+                {penalizacion.motivoRechazoComprobante
+                  ? `Comprobante rechazado: ${penalizacion.motivoRechazoComprobante}`
+                  : 'No hay un comprobante registrado.'}
+              </p>
             )}
           </section>}
-        </>
+        </div>
       )}
 
       <DialogoComprobante

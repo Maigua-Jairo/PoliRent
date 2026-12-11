@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import FormularioSolicitud from '../components/prestamos/FormularioSolicitud.jsx'
+import DialogoReserva from '../components/prestamos/DialogoReserva.jsx'
 import Alerta from '../components/Alerta.jsx'
 import Icon from '../components/Icon.jsx'
 import EtiquetaEstado from '../components/recursos/EtiquetaEstado.jsx'
@@ -28,14 +29,15 @@ function Reserva({ recurso, conSesion }) {
   if (!conSesion) {
     return (
       <div className="space-y-3 text-sm text-slate-500 dark:text-slate-300">
-        <p>Para reservar este recurso inicia sesión con tu cuenta institucional o regístrate si aún no tienes una.</p>
+        <p className="font-semibold text-polirent-deep dark:text-white">¿Deseas realizar una reserva?</p>
+        <p>Inicia sesión con tu cuenta institucional o regístrate si aún no tienes una.</p>
         <div className="flex flex-wrap gap-3">
           <Link
             to="/login"
             state={{ desde: `${location.pathname}#solicitar` }}
             className="inline-flex items-center justify-center gap-2 rounded-lg border border-polirent-cyan/50 px-4 py-2 text-sm font-semibold text-polirent-deep transition-colors hover:bg-polirent-cyan/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-polirent-cyan dark:text-polirent-cyan dark:hover:bg-slate-800"
           >
-            Iniciar sesión
+            Iniciar sesión para reservar
           </Link>
           <Link
             to="/registro"
@@ -47,18 +49,10 @@ function Reserva({ recurso, conSesion }) {
       </div>
     )
   }
-  if (recurso.estado !== 'disponible') {
+  if (recurso.estado === 'mantenimiento') {
     return (
       <p className="text-sm text-slate-500 dark:text-slate-300">
-        Este recurso no está disponible en este momento
-        {recurso.estado === 'mantenimiento' ? ' porque está en mantenimiento' : ' porque está prestado'}. Vuelve a consultarlo más tarde.
-      </p>
-    )
-  }
-  if (Number(recurso.cantidadDisponible ?? recurso.cantidad ?? 1) < 1) {
-    return (
-      <p className="text-sm text-slate-500 dark:text-slate-300">
-        No quedan unidades disponibles en este momento. Vuelve a consultarlo más tarde.
+        Este recurso no está disponible en este momento porque está en mantenimiento. Vuelve a consultarlo más tarde.
       </p>
     )
   }
@@ -67,9 +61,12 @@ function Reserva({ recurso, conSesion }) {
 
 function ReservaEstudiante({ recurso }) {
   const { cargando, error, prestamos, recargar } = useMisPrestamos()
+  const [reservaAbierta, setReservaAbierta] = useState(false)
   const [terminos, setTerminos] = useState(null)
   const [errorTerminos, setErrorTerminos] = useState('')
   const [reintentosTerminos, setReintentosTerminos] = useState(0)
+  const botonReservarRef = useRef(null)
+  const cerrarReserva = useCallback(() => setReservaAbierta(false), [])
 
   useEffect(() => {
     const controlador = new AbortController()
@@ -83,11 +80,14 @@ function ReservaEstudiante({ recurso }) {
     return () => controlador.abort()
   }, [reintentosTerminos])
 
-  if (cargando || !terminos && !errorTerminos) {
-    return <p role="status" className="text-sm text-slate-500 dark:text-slate-400">Verificando tus solicitudes…</p>
-  }
-  if (errorTerminos) {
-    return (
+  const maximo = Number(terminos?.maxSolicitudesActivas) || 5
+  const activas = prestamos.filter((prestamo) => ESTADOS_ACTIVOS.includes(prestamo.estado)).length
+  let contenidoReserva
+
+  if (cargando || (!terminos && !errorTerminos)) {
+    contenidoReserva = <p role="status" className="text-sm text-slate-500 dark:text-slate-400">Verificando tus solicitudes…</p>
+  } else if (errorTerminos) {
+    contenidoReserva = (
       <div className="space-y-3" role="alert">
         <Alerta>{errorTerminos}</Alerta>
         <button
@@ -103,9 +103,8 @@ function ReservaEstudiante({ recurso }) {
         </button>
       </div>
     )
-  }
-  if (error) {
-    return (
+  } else if (error) {
+    contenidoReserva = (
       <div className="space-y-3">
         <Alerta>{`No pudimos verificar si tienes solicitudes activas. ${error || errorTerminos}`}</Alerta>
         <button type="button" onClick={recargar} className="text-sm font-semibold text-polirent-deep hover:underline dark:text-polirent-cyan">
@@ -113,13 +112,9 @@ function ReservaEstudiante({ recurso }) {
         </button>
       </div>
     )
-  }
-
-  const maximo = Number(terminos?.maxSolicitudesActivas) || 5
-  const activas = prestamos.filter((prestamo) => ESTADOS_ACTIVOS.includes(prestamo.estado)).length
-  if (activas >= maximo) {
+  } else if (activas >= maximo) {
     const prestamoActivo = prestamos.find((prestamo) => ESTADOS_ACTIVOS.includes(prestamo.estado))
-    return (
+    contenidoReserva = (
       <div className="space-y-3">
         <Alerta>{mensajeMaximoSolicitudes(maximo)}</Alerta>
         <Link
@@ -130,16 +125,36 @@ function ReservaEstudiante({ recurso }) {
         </Link>
       </div>
     )
+  } else {
+    contenidoReserva = <FormularioSolicitud recurso={recurso} terminosInicial={terminos} onCancelar={cerrarReserva} />
   }
 
   return (
     <div className="space-y-4">
-      {activas > 0 && (
-        <p className="text-sm text-slate-500 dark:text-slate-300">
-          {mensajeSolicitudesActivas(activas, maximo)}
-        </p>
+      <div className="flex flex-col gap-4 rounded-2xl border border-polirent-cyan/25 bg-polirent-cyan/5 p-5 sm:flex-row sm:items-center sm:justify-between dark:border-polirent-cyan/20 dark:bg-slate-900/60">
+        <div>
+          <h3 className="font-semibold text-polirent-deep dark:text-white">¿Deseas realizar una reserva?</h3>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            La disponibilidad se comprueba para las fechas que elijas.
+          </p>
+          {!cargando && !error && !errorTerminos && terminos && activas > 0 && (
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{mensajeSolicitudesActivas(activas, maximo)}</p>
+          )}
+        </div>
+        <button
+          ref={botonReservarRef}
+          type="button"
+          onClick={() => setReservaAbierta(true)}
+          className="inline-flex shrink-0 items-center justify-center rounded-lg bg-polirent-deep px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#01384f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-polirent-cyan dark:bg-polirent-cyan dark:text-[#012434] dark:hover:bg-[#68d2e3]"
+        >
+          Realizar reserva
+        </button>
+      </div>
+      {reservaAbierta && (
+        <DialogoReserva recurso={recurso} onCerrar={cerrarReserva} botonActivadorRef={botonReservarRef}>
+          {contenidoReserva}
+        </DialogoReserva>
       )}
-      <FormularioSolicitud recurso={recurso} terminosInicial={terminos} />
     </div>
   )
 }
@@ -271,13 +286,13 @@ export default function DetalleRecurso() {
               aria-label={`Ampliar imagen de ${recurso.nombre}`}
               className="group relative block w-full cursor-zoom-in overflow-hidden rounded-2xl text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-polirent-cyan"
             >
-              <ImagenRecurso recurso={recurso} tamanoIcono={72} className="aspect-[4/3] w-full rounded-2xl shadow-sm ring-1 ring-slate-200 transition-transform duration-300 group-hover:scale-[1.02] dark:ring-slate-800" />
+              <ImagenRecurso recurso={recurso} tamanoIcono={72} ajusteImagen="contain" className="aspect-[4/3] w-full rounded-2xl bg-white shadow-sm ring-1 ring-slate-200 transition-transform duration-300 group-hover:scale-[1.02] dark:bg-slate-800 dark:ring-slate-800" />
               <span className="absolute right-3 bottom-3 rounded-full bg-slate-950/75 px-3 py-1.5 text-xs font-semibold text-white">
                 Toca para ampliar
               </span>
             </button>
           ) : (
-            <ImagenRecurso recurso={recurso} tamanoIcono={72} className="aspect-[4/3] w-full rounded-2xl shadow-sm ring-1 ring-slate-200 dark:ring-slate-800" />
+            <ImagenRecurso recurso={recurso} tamanoIcono={72} ajusteImagen="contain" className="aspect-[4/3] w-full rounded-2xl bg-white shadow-sm ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-800" />
           )}
         </section>
         {!esAdministrador(usuario) && (

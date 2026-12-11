@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { btnSecondary } from './auth/authStyles.jsx'
 
 /* ---------- Diálogo modal de confirmación (Escape o clic fuera cancela) ---------- */
@@ -8,10 +9,14 @@ export default function DialogoConfirmacion({
   children,
   textoConfirmar = 'Confirmar',
   textoCancelar = 'Cancelar',
+  textoAnterior = 'Anterior',
+  rol = 'alertdialog',
+  excluirBarraLateral = false,
   procesando,
   confirmarDeshabilitado = false,
   tonoConfirmar = 'destructivo',
   onConfirmar,
+  onAnterior,
   onCancelar,
 }) {
   const botonCancelar = useRef(null)
@@ -25,11 +30,11 @@ export default function DialogoConfirmacion({
   }, [abierto, procesando, onCancelar])
 
   if (!abierto) return null
-  return (
-    <div className="fixed inset-0 z-[60] grid place-items-center p-4">
+  return createPortal(
+    <div className={`fixed inset-0 z-[60] grid place-items-center p-4 ${excluirBarraLateral ? 'lg:left-64' : ''}`}>
       <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={() => !procesando && onCancelar()} aria-hidden="true" />
       <div
-        role="alertdialog"
+        role={rol}
         aria-modal="true"
         aria-labelledby="dialogo-titulo"
         aria-describedby="dialogo-descripcion"
@@ -41,7 +46,12 @@ export default function DialogoConfirmacion({
         <div id="dialogo-descripcion" className="mt-2 text-sm text-slate-600 dark:text-slate-400">
           {children}
         </div>
-        <div className="mt-6 flex justify-end gap-3">
+        <div className="mt-6 flex flex-wrap justify-end gap-3">
+          {onAnterior && (
+            <button type="button" onClick={onAnterior} disabled={procesando} className={btnSecondary}>
+              {textoAnterior}
+            </button>
+          )}
           <button ref={botonCancelar} type="button" onClick={onCancelar} disabled={procesando} className={btnSecondary}>
             {textoCancelar}
           </button>
@@ -59,6 +69,7 @@ export default function DialogoConfirmacion({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

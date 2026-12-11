@@ -33,6 +33,24 @@ beforeEach(() => {
 })
 
 describe('Formulario de recursos', () => {
+  test('presenta el formulario de registro en una tarjeta modal', () => {
+    renderFormulario()
+
+    const dialogo = screen.getByRole('dialog', { name: 'Nuevo recurso' })
+    expect(dialogo).toHaveAttribute('aria-modal', 'true')
+    expect(dialogo).toHaveClass('max-w-3xl', 'shadow-2xl', 'overflow-y-auto')
+    expect(dialogo.parentElement).toHaveClass('fixed', 'inset-0', 'lg:left-64')
+  })
+
+  test('cierra el formulario modal con Escape y vuelve a la gestión', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+
+    await usuario.keyboard('{Escape}')
+
+    expect(await screen.findByText('Gestión de recursos')).toBeInTheDocument()
+  })
+
   test('limita el nombre a 30 caracteres mientras se escribe', async () => {
     const usuario = userEvent.setup()
     renderFormulario()
@@ -47,14 +65,20 @@ describe('Formulario de recursos', () => {
   test('envía precio y etiquetas normalizadas al crear un recurso', async () => {
     const usuario = userEvent.setup()
     renderFormulario()
+    await completarCamposMinimos(usuario)
+    await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
     const estado = screen.getByLabelText('Estado')
     expect(estado).toBeDisabled()
     expect(within(estado).getAllByRole('option')).toHaveLength(1)
     expect(estado).toHaveValue('disponible')
-    await completarCamposMinimos(usuario)
+    await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
     await usuario.type(screen.getByLabelText(/Descripción/), 'Recurso para prácticas')
     await usuario.type(screen.getByLabelText(/Precio de reposición por unidad/), '99.99')
     await usuario.type(screen.getByLabelText(/Etiquetas/), 'Robótica, Arduino')
+    await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await usuario.click(screen.getByRole('button', { name: 'Anterior' }))
+    expect(screen.getByLabelText(/Descripción/)).toHaveValue('Recurso para prácticas')
+    await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
     await usuario.click(screen.getByRole('button', { name: 'Registrar recurso' }))
 
     expect(crearRecurso).toHaveBeenCalledWith(expect.objectContaining({
@@ -73,14 +97,17 @@ describe('Formulario de recursos', () => {
     const usuario = userEvent.setup()
     renderFormulario()
     await completarCamposMinimos(usuario)
+    await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
     await usuario.type(screen.getByLabelText(/Descripción/), 'Corto')
     await usuario.type(screen.getByLabelText(/Precio de reposición por unidad/), '1.234')
     await usuario.type(screen.getByLabelText(/Etiquetas/), 'Robótica, robotica')
-    await usuario.click(screen.getByRole('button', { name: 'Registrar recurso' }))
+    await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
 
     expect(await screen.findByText('La descripción debe tener entre 10 y 500 caracteres, o dejarse vacía.')).toBeInTheDocument()
     expect(screen.getByText('El precio debe tener máximo 2 decimales.')).toBeInTheDocument()
     expect(screen.getByText('Las etiquetas no pueden repetirse.')).toBeInTheDocument()
+    expect(screen.getByText('Detalles').closest('li')).toHaveAttribute('aria-current', 'step')
     expect(crearRecurso).not.toHaveBeenCalled()
   })
 
@@ -89,6 +116,9 @@ describe('Formulario de recursos', () => {
     crearRecurso.mockRejectedValue({ response: { data: { msg: 'Ya existe un recurso con ese nombre' } } })
     renderFormulario()
     await completarCamposMinimos(usuario)
+    await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
     await usuario.click(screen.getByRole('button', { name: 'Registrar recurso' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Ya existe un recurso con ese nombre')
@@ -109,9 +139,12 @@ describe('Formulario de recursos', () => {
     renderFormulario('/admin/recursos/recurso-1/editar')
 
     expect(await screen.findByDisplayValue('45.25')).toBeInTheDocument()
+    await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
     expect(screen.getByLabelText(/Etiquetas/)).toHaveValue('robotica, arduino')
     await usuario.clear(screen.getByLabelText(/Precio de reposición por unidad/))
     await usuario.type(screen.getByLabelText(/Precio de reposición por unidad/), '50.5')
+    await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
     await usuario.click(screen.getByRole('button', { name: 'Guardar cambios' }))
 
     expect(actualizarRecurso).toHaveBeenCalledWith('recurso-1', expect.objectContaining({

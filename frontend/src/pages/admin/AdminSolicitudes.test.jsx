@@ -70,11 +70,11 @@ describe('Solicitudes de préstamo del administrador', () => {
     expect(filas[1].querySelector('td:nth-child(6)')).toHaveClass('text-center')
     expect(filas[2]).toHaveTextContent('Carlos')
     expect(filas[2]).toHaveTextContent('Laptop')
-    const verRecurso = tabla.getByRole('link', { name: 'Ver Laptop' })
-    expect(verRecurso.parentElement).toHaveClass('justify-center')
-    expect(verRecurso).toHaveAttribute('href', '/recursos/r1')
+    const verSolicitud = tabla.getByRole('link', { name: 'Ver solicitud de préstamo de Laptop' })
+    expect(verSolicitud.parentElement).toHaveClass('justify-center')
+    expect(verSolicitud).toHaveAttribute('href', '/admin/solicitudes/64b0000000000000000000a2')
     for (const accion of [
-      verRecurso,
+      verSolicitud,
       tabla.getByRole('button', { name: 'Aprobar solicitud de Ana Pérez para Libro de cálculo' }),
       tabla.getByRole('button', { name: 'Rechazar solicitud de Ana Pérez para Libro de cálculo' }),
     ]) {
@@ -92,6 +92,19 @@ describe('Solicitudes de préstamo del administrador', () => {
     expect(aprobarPrestamo).toHaveBeenCalledWith('64b0000000000000000000a1')
     expect(await screen.findByRole('status')).toHaveTextContent('Solicitud aprobada correctamente')
     expect(recargar).toHaveBeenCalledOnce()
+  })
+
+  test('mantiene el acceso al detalle si el recurso ya no existe', () => {
+    useDashboardAdmin.mockReturnValue({
+      cargando: false,
+      error: '',
+      prestamos: [{ _id: 'solicitud-sin-recurso', estado: 'cancelado', recurso: null }],
+      recargar,
+    })
+    renderAdminSolicitudes()
+
+    expect(screen.getByRole('link', { name: 'Ver solicitud de préstamo de Recurso eliminado' }))
+      .toHaveAttribute('href', '/admin/solicitudes/solicitud-sin-recurso')
   })
 
   test('busca por estudiante o recurso sin distinguir tildes y filtra por estado', async () => {

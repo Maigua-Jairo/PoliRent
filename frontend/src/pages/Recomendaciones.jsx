@@ -134,13 +134,6 @@ export default function Recomendaciones() {
         <p className={subtituloPaginaPanel}>Describe tu proyecto y explora recursos sugeridos para tus necesidades.</p>
       </header>
 
-      <p
-        role="note"
-        className="border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200"
-      >
-        Se debe tomar con cuidado la información proporcionada por la IA y verificarla antes de tomar una decisión.
-      </p>
-
       <div className="grid items-start gap-6 xl:grid-cols-12">
         <section aria-label="Conversación con el asistente" className={`${tarjetaPanel} flex min-w-0 flex-col xl:col-span-9`}>
           <header className="mb-3 flex items-center justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-800">
@@ -175,6 +168,12 @@ export default function Recomendaciones() {
 
           <form onSubmit={onSubmit} className="mt-auto space-y-3 border-t border-slate-200 p-4 dark:border-slate-800">
             {filtrosAbiertos && <PanelFiltros id="filtros-recomendaciones" categoria={categoria} onCategoria={setCategoria} />}
+            <p
+              role="note"
+              className="border-l-2 border-amber-400/60 pl-2 text-xs leading-relaxed text-slate-500 dark:border-amber-500/50 dark:text-slate-400"
+            >
+              La IA puede equivocarse; verifica la información y usa tu propio criterio antes de tomar decisiones.
+            </p>
             <div className="flex items-end gap-3">
               <button
                 type="button"

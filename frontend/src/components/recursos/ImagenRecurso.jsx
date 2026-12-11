@@ -2,11 +2,12 @@ import Icon from '../Icon.jsx'
 import { buscarCategoria } from '../../utils/recursos.jsx'
 
 /* ---------- Foto del recurso o, si no tiene, ilustración con el icono de su categoría ---------- */
-export default function ImagenRecurso({ recurso, className = '', tamanoIcono = 44 }) {
+export default function ImagenRecurso({ recurso, className = '', tamanoIcono = 44, ajusteImagen = 'cover' }) {
   const categoria = buscarCategoria(recurso.categoria)
 
   if (recurso.imagen) {
-    return <img src={recurso.imagen} alt={recurso.nombre} loading="lazy" className={`object-cover ${className}`} />
+    const ajuste = ajusteImagen === 'contain' ? 'object-contain' : 'object-cover'
+    return <img src={recurso.imagen} alt={recurso.nombre} loading="lazy" className={`block ${ajuste} ${className}`} />
   }
   return (
     <div

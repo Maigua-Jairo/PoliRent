@@ -7,7 +7,7 @@ export const tarjetaPanel = 'rounded-2xl bg-polirent-surface shadow-sm ring-1 ri
 export const tituloPaginaPanel = 'text-3xl font-extrabold tracking-tight text-polirent-cyan dark:text-polirent-cyan'
 export const subtituloPaginaPanel = 'mt-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400'
 export const tituloSeccionPanel = 'text-lg font-bold text-polirent-cyan dark:text-polirent-cyan'
-export const cabeceraTablaPanel = 'bg-polirent-cyan/10 text-polirent-deep dark:bg-slate-800 dark:text-slate-100'
+export const cabeceraTablaPanel = 'bg-[#e2f3f7] text-polirent-deep dark:bg-slate-800 dark:text-slate-100'
 export const botonPanel =
   'inline-flex items-center justify-center gap-2 rounded-xl bg-polirent-deep px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#01384f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-polirent-cyan disabled:cursor-not-allowed disabled:opacity-50 dark:bg-polirent-cyan dark:text-[#012434] dark:hover:bg-[#68d2e3]'
 export const botonAccionPanel =
@@ -17,7 +17,7 @@ export const tarjetaAdmin = 'rounded-2xl bg-polirent-surface shadow-sm ring-1 ri
 export const tituloPaginaAdmin = 'text-3xl font-extrabold tracking-tight text-polirent-cyan dark:text-polirent-cyan'
 export const subtituloPaginaAdmin = 'mt-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400'
 export const tituloSeccionAdmin = 'text-lg font-bold text-polirent-cyan dark:text-polirent-cyan'
-export const cabeceraTablaAdmin = 'bg-polirent-cyan/10 text-polirent-deep dark:bg-slate-800 dark:text-slate-100'
+export const cabeceraTablaAdmin = 'bg-[#e2f3f7] text-polirent-deep dark:bg-slate-800 dark:text-slate-100'
 export const botonAdmin =
   'inline-flex items-center justify-center gap-2 rounded-xl bg-polirent-deep px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#01384f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-polirent-cyan disabled:cursor-not-allowed disabled:opacity-50 dark:bg-polirent-cyan dark:text-[#012434] dark:hover:bg-[#68d2e3]'
 

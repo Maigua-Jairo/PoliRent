@@ -15,7 +15,7 @@ import { iconos } from '../components/layout/iconos.jsx'
 import DialogoComprobante from '../components/DialogoComprobante.jsx'
 import { obtenerMensajeError } from '../services/authService.js'
 import { consultarMisPenalizaciones } from '../services/penalizacionService.js'
-import { etiquetaTipoPenalizacion, tieneEstadoPenalizacion } from '../utils/penalizaciones.js'
+import { etiquetaTipoPenalizacion } from '../utils/penalizaciones.js'
 
 const ETIQUETAS_ESTADO = {
   pendiente: 'Pendiente',
@@ -33,7 +33,12 @@ const formatearFecha = (fecha) => {
   const valor = new Date(fecha)
   return Number.isNaN(valor.getTime())
     ? '—'
-    : new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeZone: 'UTC' }).format(valor)
+    : new Intl.DateTimeFormat('es-EC', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(valor)
 }
 
 export default function MisPenalizaciones() {
@@ -211,38 +216,56 @@ export default function MisPenalizaciones() {
             ) : !datos.penalizaciones.length ? (
               <p className="px-5 pb-5 text-sm text-slate-500 dark:text-slate-400">Aún no tienes penalizaciones registradas.</p>
             ) : (
-              <div className="max-h-[36rem] overflow-auto">
-                <table className="w-full min-w-[1040px] text-left text-sm">
+              <div className="max-h-[36rem] overflow-y-auto overflow-x-hidden">
+                <table className="w-full table-fixed text-left text-xs">
                   <caption className="sr-only">Historial de penalizaciones del estudiante</caption>
+                  <colgroup>
+                    <col className="w-[4%]" />
+                    <col className="w-[10%]" />
+                    <col className="w-[12%]" />
+                    <col className="w-[9%]" />
+                    <col className="w-[11%]" />
+                    <col className="w-[19%]" />
+                    <col className="w-[8%]" />
+                    <col className="w-[9%]" />
+                    <col className="w-[10%]" />
+                    <col className="w-[8%]" />
+                  </colgroup>
                   <thead className={`sticky top-0 text-xs font-bold ${cabeceraTablaPanel}`}>
                     <tr>
                       {['ID', 'Fecha', 'Recurso', 'Precio del recurso', 'Tipo', 'Descripción', 'Monto', 'Estado', 'Fecha de pago', 'Acciones'].map((columna) => (
-                        <th key={columna} scope="col" className="px-4 py-3">{columna}</th>
+                        <th
+                          key={columna}
+                          scope="col"
+                          className={`break-words px-1 py-3 ${columna === 'Acciones' ? 'whitespace-nowrap' : ''}`}
+                        >
+                          {columna}
+                        </th>
                       ))}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {datos.penalizaciones.map((penalizacion, indice) => (
                       <tr key={penalizacion._id} className="align-top text-slate-700 dark:text-slate-300">
-                        <td className="px-4 py-3">{indice + 1}</td>
-                        <td className="whitespace-nowrap px-4 py-3">{formatearFecha(penalizacion.fechaRegistro ?? penalizacion.createdAt)}</td>
-                        <td className="px-4 py-3 font-medium text-polirent-deep dark:text-white">
+                        <td className="break-words px-1 py-3">{indice + 1}</td>
+                        <td className="whitespace-nowrap px-1 py-3">{formatearFecha(penalizacion.fechaRegistro ?? penalizacion.createdAt)}</td>
+                        <td className="break-words px-1 py-3 font-medium text-polirent-deep dark:text-white">
                           {penalizacion.recurso?.nombre ?? 'Recurso eliminado'}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">
+                        <td className="break-words px-1 py-3">
                           {Number(penalizacion.recurso?.precio) > 0
                             ? formatearMoneda(penalizacion.recurso.precio)
                             : 'Sin precio registrado'}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">{etiquetaTipoPenalizacion(penalizacion)}</td>
-                        <td className="max-w-64 whitespace-normal px-4 py-3">{penalizacion.descripcion || '—'}</td>
-                        <td className="whitespace-nowrap px-4 py-3 font-semibold">{formatearMoneda(penalizacion.monto)}</td>
-                        <td className="px-4 py-3">
+                        <td className="break-words px-1 py-3">{etiquetaTipoPenalizacion(penalizacion)}</td>
+                        <td className="break-words px-1 py-3">{penalizacion.descripcion || '—'}</td>
+                        <td className="break-words px-1 py-3 font-semibold">{formatearMoneda(penalizacion.monto)}</td>
+                        <td className="break-words px-1 py-3">
                           {ETIQUETAS_ESTADO[penalizacion.estado] ?? penalizacion.estado}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">{formatearFecha(penalizacion.fechaPago)}</td>
-                        <td className="px-4 py-3">
-                          <div className="flex flex-wrap items-center gap-2">
+                        <td className="whitespace-nowrap px-1 py-3">{formatearFecha(penalizacion.fechaPago)}</td>
+                        <td className="px-1 py-3">
+                          <div className="flex justify-center">
                             <Link
                               to={`/penalizaciones/${penalizacion._id}`}
                               state={{ penalizacion }}
@@ -252,18 +275,6 @@ export default function MisPenalizaciones() {
                             >
                               <Icon size={17}>{iconos.ojo}</Icon>
                             </Link>
-                          {tieneEstadoPenalizacion(penalizacion, ['pendiente', 'en_revision']) && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setMensajeExito('')
-                                setPenalizacionComprobante(penalizacion)
-                              }}
-                              className="whitespace-nowrap rounded-lg bg-polirent-deep px-3 py-2 text-xs font-semibold text-white hover:bg-[#01384f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-polirent-cyan dark:bg-polirent-cyan dark:text-[#012434] dark:hover:bg-[#68d2e3]"
-                            >
-                              Subir comprobante
-                            </button>
-                          )}
                           </div>
                         </td>
                       </tr>

@@ -17,6 +17,7 @@ import DashboardAdmin from './pages/admin/DashboardAdmin.jsx'
 import GestionRecursos from './pages/admin/GestionRecursos.jsx'
 import FormularioRecurso from './pages/admin/FormularioRecurso.jsx'
 import AdminSolicitudes from './pages/admin/AdminSolicitudes.jsx'
+import AdminSolicitudDetalle from './pages/admin/AdminSolicitudDetalle.jsx'
 import AdminEntrega from './pages/admin/AdminEntrega.jsx'
 import AdminEntregaDetalle from './pages/admin/AdminEntregaDetalle.jsx'
 import AdminHistorial from './pages/admin/AdminHistorial.jsx'
@@ -71,6 +72,7 @@ function App() {
             <Route path="/admin/recursos/nuevo" element={<FormularioRecurso />} />
             <Route path="/admin/recursos/:id/editar" element={<FormularioRecurso />} />
             <Route path="/admin/solicitudes" element={<AdminSolicitudes />} />
+            <Route path="/admin/solicitudes/:id" element={<AdminSolicitudDetalle />} />
             <Route path="/admin/entrega" element={<AdminEntrega />} />
             <Route path="/admin/entrega/:id" element={<AdminEntregaDetalle />} />
             <Route path="/admin/historial" element={<AdminHistorial />} />

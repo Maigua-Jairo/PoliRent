@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import AdminPenalizacionDetalle from './AdminPenalizacionDetalle.jsx'
 import { listarPenalizaciones } from '../../services/penalizacionService.js'
@@ -69,12 +70,17 @@ beforeEach(() => {
 
 describe('Detalle de penalización del administrador', () => {
   test('muestra los campos de la penalización y el detalle con foto del recurso', async () => {
+    const user = userEvent.setup()
     renderDetalle({
       pathname: '/admin/penalizaciones/pen-1',
       state: { penalizacion },
     })
 
     expect(await screen.findByRole('heading', { name: 'Detalle de penalización' })).toBeInTheDocument()
+    const pestanas = screen.getByRole('tablist', { name: 'Secciones de la penalización' })
+    expect(within(pestanas).getAllByRole('tab')).toHaveLength(4)
+    expect(within(pestanas).getAllByRole('tab').map((pestana) => pestana.textContent))
+      .toEqual(['Detalle', 'Recurso', 'Comprobante', 'Préstamo'])
     expect(screen.getByText('pen-1')).toBeInTheDocument()
     expect(screen.getByText('Ana Pérez')).toBeInTheDocument()
     expect(screen.getByText('ana@epn.edu.ec')).toBeInTheDocument()
@@ -86,27 +92,60 @@ describe('Detalle de penalización del administrador', () => {
     expect(screen.getByText('Se comprobó la devolución a tiempo')).toBeInTheDocument()
     expect(screen.getByText('La imagen no es legible')).toBeInTheDocument()
     expect(screen.getByText('Última revisión')).toBeInTheDocument()
+
+    await user.click(within(pestanas).getByRole('tab', { name: 'Recurso' }))
+    const imagenRecurso = await screen.findByRole('img', { name: 'Cámara' })
+    expect(imagenRecurso).toHaveAttribute('src', recurso.imagen)
+    expect(imagenRecurso).toHaveClass('h-48', 'w-full', 'object-cover')
+    expect(screen.getByText('Cámara para trabajos audiovisuales')).toBeInTheDocument()
+    expect(screen.getByText('Mantenimiento')).toBeInTheDocument()
+
+    await user.click(within(pestanas).getByRole('tab', { name: 'Comprobante' }))
     expect(screen.getByRole('heading', { name: 'Comprobante de pago' })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Comprobante de pago de Ana Pérez' }))
-      .toHaveAttribute('src', penalizacion.comprobante.url)
+    const imagenComprobante = screen.getByRole('img', { name: 'Comprobante de pago de Ana Pérez' })
+    expect(imagenComprobante).toHaveAttribute('src', penalizacion.comprobante.url)
+    expect(imagenComprobante).toHaveClass('h-48', 'w-full', 'object-cover')
     expect(screen.getByText('TRX-123')).toBeInTheDocument()
     expect(screen.getByText('Transferencia')).toBeInTheDocument()
     expect(screen.getByText('Transferencia realizada')).toBeInTheDocument()
+
+    await user.click(within(pestanas).getByRole('tab', { name: 'Préstamo' }))
     expect(screen.getByRole('heading', { name: 'Préstamo asociado' })).toBeInTheDocument()
     expect(screen.getByText('prestamo-1')).toBeInTheDocument()
     expect(screen.getByText('María Docente')).toBeInTheDocument()
-    expect(await screen.findByRole('img', { name: 'Cámara' })).toHaveAttribute('src', recurso.imagen)
-    expect(screen.getByText('Cámara para trabajos audiovisuales')).toBeInTheDocument()
-    expect(screen.getByText('Mantenimiento')).toBeInTheDocument()
     expect(obtenerRecurso).toHaveBeenCalledWith('rec-1', { signal: expect.any(AbortSignal) })
     expect(listarPenalizaciones).not.toHaveBeenCalled()
   })
 
   test('carga la penalización desde el servicio al abrir un enlace directo', async () => {
+    const user = userEvent.setup()
     renderDetalle({ pathname: '/admin/penalizaciones/pen-1' })
 
     expect(await screen.findByText('Ana Pérez')).toBeInTheDocument()
     expect(listarPenalizaciones).toHaveBeenCalledWith({}, { signal: expect.any(AbortSignal) })
+    await user.click(screen.getByRole('tab', { name: 'Recurso' }))
     expect(await screen.findByRole('img', { name: 'Cámara' })).toBeInTheDocument()
+  })
+
+  test('no muestra el desglose por concepto para una penalización compuesta', async () => {
+    const compuesta = {
+      ...penalizacion,
+      tipo: 'compuesta',
+      estado: 'parcial',
+      componentes: [
+        { tipo: 'danio', monto: 5, estado: 'pagada', descripcion: 'Daño reportado' },
+        { tipo: 'atraso', monto: 7.5, estado: 'pendiente', descripcion: 'Atraso registrado' },
+      ],
+    }
+
+    renderDetalle({
+      pathname: '/admin/penalizaciones/pen-1',
+      state: { penalizacion: compuesta },
+    })
+
+    expect(await screen.findByText('Ana Pérez')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Desglose por concepto' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Daño reportado')).not.toBeInTheDocument()
+    expect(screen.queryByText('Atraso registrado')).not.toBeInTheDocument()
   })
 })

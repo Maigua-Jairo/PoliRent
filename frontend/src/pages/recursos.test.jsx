@@ -56,6 +56,19 @@ describe('Catálogo público (HU-006/007)', () => {
     expect(tarjeta).toHaveTextContent('$25,00')
   })
 
+  test('muestra la imagen completa dentro de una proporción fija en el catálogo', async () => {
+    recursoService.listarRecursos.mockResolvedValue({
+      total: 1,
+      recursos: [{ ...RECURSOS[0], imagen: 'https://ejemplo.test/arduino.jpg' }],
+    })
+    renderEn('/recursos')
+
+    const imagen = await screen.findByRole('img', { name: 'Kit Arduino Uno' })
+    expect(imagen).toHaveAttribute('src', 'https://ejemplo.test/arduino.jpg')
+    expect(imagen).toHaveClass('object-contain', 'h-full', 'w-full')
+    expect(imagen.parentElement).toHaveClass('aspect-[4/3]')
+  })
+
   test('filtra por categoría (también desde la URL)', async () => {
     renderEn('/recursos?categoria=academico')
     await screen.findByText('2 recursos encontrados')
@@ -130,7 +143,7 @@ describe('Gestión de recursos (HU-003)', () => {
     recursoService.crearRecurso.mockResolvedValue({ msg: 'Recurso registrado correctamente' })
     renderEn('/admin/recursos/nuevo')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Registrar recurso' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
     expect(await screen.findByText('El nombre es obligatorio.')).toBeInTheDocument()
     expect(screen.getByText('Selecciona una categoría.')).toBeInTheDocument()
     expect(recursoService.crearRecurso).not.toHaveBeenCalled()
@@ -138,6 +151,9 @@ describe('Gestión de recursos (HU-003)', () => {
     const imagen = new File(['x'], 'kit.png', { type: 'image/png' })
     await userEvent.type(screen.getByLabelText('Nombre'), 'Multímetro digital')
     await userEvent.selectOptions(screen.getByLabelText('Categoría'), 'tecnico')
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
     await userEvent.upload(screen.getByLabelText('Seleccionar imagen'), imagen)
     await userEvent.click(screen.getByRole('button', { name: 'Registrar recurso' }))
 
@@ -152,6 +168,11 @@ describe('Gestión de recursos (HU-003)', () => {
   test('rechaza imágenes que no son JPG, PNG o WEBP', async () => {
     sesion('administrador')
     renderEn('/admin/recursos/nuevo')
+    await userEvent.type(screen.getByLabelText('Nombre'), 'Multímetro digital')
+    await userEvent.selectOptions(screen.getByLabelText('Categoría'), 'tecnico')
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
     const pdf = new File(['x'], 'manual.pdf', { type: 'application/pdf' })
     await userEvent.upload(screen.getByLabelText('Seleccionar imagen'), pdf, { applyAccept: false })
     await userEvent.click(screen.getByRole('button', { name: 'Registrar recurso' }))

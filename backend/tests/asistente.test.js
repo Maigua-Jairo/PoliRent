@@ -235,7 +235,7 @@ describe('Asistente: penalizaciones, horario y deuda', () => {
         expect(responderDeuda('como reservo un proyector', {totalAdeudado: 5, totalAtrasoEnCurso: 0})).toBeNull()
     })
 
-    test('POST /api/asistente responde la deuda real del estudiante sin llamar a Gemini', async () => {
+    test('POST /api/asistente responde cuantas penalizaciones tiene el estudiante con datos reales sin llamar a Gemini', async () => {
         process.env.GEMINI_API_KEY = 'clave-de-prueba'
         global.fetch = jest.fn()
         jest.spyOn(Usuario, 'findById').mockReturnValue({select: () => Promise.resolve(ESTUDIANTE)})
@@ -245,7 +245,7 @@ describe('Asistente: penalizaciones, horario y deuda', () => {
             {monto: 5, estado: 'en_revision'}
         ]))
         jest.spyOn(Prestamo, 'find').mockReturnValue(consulta([]))
-        const res = await preguntar({mensaje: '¿Cuánto debo?'}, crearTokenJWT(ESTUDIANTE._id, 'estudiante'))
+        const res = await preguntar({mensaje: '¿Cuántas penalizaciones tengo?'}, crearTokenJWT(ESTUDIANTE._id, 'estudiante'))
         expect(res.status).toBe(200)
         expect(res.body).toMatchObject({tipo: 'ayuda', motor: 'local', recomendaciones: [], prestamoActivo: null})
         expect(res.body.respuesta).toMatch(/Tienes \$20\.00 en penalizaciones pendientes/)

@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import Alerta from '../Alerta.jsx'
 import DialogoConfirmacion from '../DialogoConfirmacion.jsx'
+import IndicadorPasos from '../IndicadorPasos.jsx'
 import { registrarEntrega } from '../../services/prestamoService.js'
 import { obtenerMensajeError } from '../../services/authService.js'
 import { TAMANO_MAXIMO_IMAGEN, TIPOS_IMAGEN } from '../../utils/recursos.jsx'
@@ -11,6 +12,7 @@ const CONDICIONES_ENTREGA = [
   { valor: 'danado', etiqueta: 'Dañado' },
   { valor: 'incompleto', etiqueta: 'Incompleto' },
 ]
+const PASOS_MOVIMIENTO = ['Condición', 'Responsable', 'Observaciones', 'Evidencia']
 
 export default function DialogoEntrega({ prestamo, onCerrar, onResultado, onRecargar }) {
   const [responsable, setResponsable] = useState('')
@@ -19,6 +21,7 @@ export default function DialogoEntrega({ prestamo, onCerrar, onResultado, onReca
   const [evidencia, setEvidencia] = useState(null)
   const [error, setError] = useState('')
   const [procesando, setProcesando] = useState(false)
+  const [paso, setPaso] = useState(1)
 
   const cerrar = useCallback(() => {
     setResponsable('')
@@ -26,6 +29,7 @@ export default function DialogoEntrega({ prestamo, onCerrar, onResultado, onReca
     setCondicion('bueno')
     setEvidencia(null)
     setError('')
+    setPaso(1)
     onCerrar()
   }, [onCerrar])
 
@@ -51,25 +55,41 @@ export default function DialogoEntrega({ prestamo, onCerrar, onResultado, onReca
     setError('')
   }
 
+  const avanzarPaso = () => {
+    if (paso === 2) {
+      const nombreResponsable = responsable.trim()
+      if (!nombreResponsable) {
+        setError('El responsable es obligatorio.')
+        return
+      }
+      if (nombreResponsable.length < 3 || nombreResponsable.length > 100) {
+        setError('El responsable debe tener entre 3 y 100 caracteres.')
+        return
+      }
+    }
+    if (paso === 3) {
+      const detalle = observaciones.trim()
+      if (!detalle) {
+        setError('Las observaciones son obligatorias.')
+        return
+      }
+      if (detalle.length > LIMITE_OBSERVACIONES) {
+        setError(`Las observaciones no deben superar los ${LIMITE_OBSERVACIONES} caracteres.`)
+        return
+      }
+    }
+    setError('')
+    setPaso((actual) => actual + 1)
+  }
+
   const confirmar = async () => {
+    if (paso < PASOS_MOVIMIENTO.length) {
+      avanzarPaso()
+      return
+    }
+
     const nombreResponsable = responsable.trim()
     const detalle = observaciones.trim()
-    if (!nombreResponsable) {
-      setError('El responsable es obligatorio.')
-      return
-    }
-    if (nombreResponsable.length < 3 || nombreResponsable.length > 100) {
-      setError('El responsable debe tener entre 3 y 100 caracteres.')
-      return
-    }
-    if (!detalle) {
-      setError('Las observaciones son obligatorias.')
-      return
-    }
-    if (detalle.length > LIMITE_OBSERVACIONES) {
-      setError(`Las observaciones no deben superar los ${LIMITE_OBSERVACIONES} caracteres.`)
-      return
-    }
     if (!evidencia) {
       setError('Adjunta una foto de evidencia de la entrega.')
       return
@@ -98,10 +118,18 @@ export default function DialogoEntrega({ prestamo, onCerrar, onResultado, onReca
     <DialogoConfirmacion
       abierto={Boolean(prestamo)}
       titulo="Registrar entrega"
-      textoConfirmar="Registrar entrega"
+      rol="dialog"
+      excluirBarraLateral
+      textoConfirmar={paso === PASOS_MOVIMIENTO.length ? 'Registrar entrega' : 'Siguiente'}
       textoCancelar="Cancelar"
+      textoAnterior="Anterior"
       procesando={procesando}
+      tonoConfirmar="principal"
       onConfirmar={confirmar}
+      onAnterior={paso > 1 ? () => {
+        setError('')
+        setPaso((actual) => actual - 1)
+      } : undefined}
       onCancelar={cerrar}
     >
       <div className="space-y-4">
@@ -109,15 +137,19 @@ export default function DialogoEntrega({ prestamo, onCerrar, onResultado, onReca
           Registrar la entrega de <strong className="text-slate-800 dark:text-slate-100">{prestamo?.recurso?.nombre ?? 'este recurso'}</strong>
           {' '}a {prestamo?.usuario?.nombres ?? 'el estudiante'}.
         </p>
+        <IndicadorPasos pasos={PASOS_MOVIMIENTO} actual={paso} />
         <Alerta>{error}</Alerta>
-        <div>
+        <div hidden={paso !== 1} className="space-y-4">
           <label htmlFor="condicion-entrega" className="mb-1.5 block font-semibold text-polirent-deep dark:text-slate-100">
             Condición del recurso al entregarlo <span className="text-red-600">*</span>
           </label>
           <select
             id="condicion-entrega"
             value={condicion}
-            onChange={(event) => setCondicion(event.target.value)}
+            onChange={(event) => {
+              setCondicion(event.target.value)
+              setError('')
+            }}
             className="w-full rounded-lg border border-polirent-cyan/35 bg-white px-3 py-2 text-sm text-polirent-deep focus:border-polirent-cyan focus:ring-4 focus:ring-polirent-cyan/20 focus:outline-none dark:border-polirent-cyan/25 dark:bg-slate-800 dark:text-slate-100"
           >
             {CONDICIONES_ENTREGA.map((opcion) => (
@@ -125,7 +157,7 @@ export default function DialogoEntrega({ prestamo, onCerrar, onResultado, onReca
             ))}
           </select>
         </div>
-        <div>
+        <div hidden={paso !== 2} className="space-y-4">
           <label htmlFor="responsable-entrega" className="mb-1.5 block font-semibold text-polirent-deep dark:text-slate-100">
             Responsable <span className="text-red-600">*</span>
           </label>
@@ -135,12 +167,15 @@ export default function DialogoEntrega({ prestamo, onCerrar, onResultado, onReca
             value={responsable}
             maxLength={100}
             required
-            onChange={(event) => setResponsable(event.target.value)}
+            onChange={(event) => {
+              setResponsable(event.target.value)
+              setError('')
+            }}
             placeholder="Por defecto, tu nombre de administrador"
             className="w-full rounded-lg border border-polirent-cyan/35 bg-white px-3 py-2 text-sm text-polirent-deep focus:border-polirent-cyan focus:ring-4 focus:ring-polirent-cyan/20 focus:outline-none dark:border-polirent-cyan/25 dark:bg-slate-800 dark:text-slate-100"
           />
         </div>
-        <div>
+        <div hidden={paso !== 3} className="space-y-4">
           <label htmlFor="observaciones-entrega" className="mb-1.5 block font-semibold text-polirent-deep dark:text-slate-100">
             Observaciones <span className="text-red-600">*</span>
           </label>
@@ -150,12 +185,15 @@ export default function DialogoEntrega({ prestamo, onCerrar, onResultado, onReca
             value={observaciones}
             maxLength={LIMITE_OBSERVACIONES}
             required
-            onChange={(event) => setObservaciones(event.target.value)}
+            onChange={(event) => {
+              setObservaciones(event.target.value)
+              setError('')
+            }}
             className="w-full resize-y rounded-lg border border-polirent-cyan/35 bg-white px-3 py-2 text-sm text-polirent-deep focus:border-polirent-cyan focus:ring-4 focus:ring-polirent-cyan/20 focus:outline-none dark:border-polirent-cyan/25 dark:bg-slate-800 dark:text-slate-100"
           />
           <p className="mt-1 text-right text-xs text-slate-400">{observaciones.length}/{LIMITE_OBSERVACIONES}</p>
         </div>
-        <div>
+        <div hidden={paso !== 4} className="space-y-4">
           <label htmlFor="evidencia-entrega" className="mb-1.5 block font-semibold text-polirent-deep dark:text-slate-100">
             Foto de evidencia <span className="text-red-600">*</span>
           </label>

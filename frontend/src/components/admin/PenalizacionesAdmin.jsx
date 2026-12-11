@@ -300,7 +300,7 @@ export default function PenalizacionesAdmin({
                             aria-label={`Registrar pago de ${nombreUsuario(usuario)} por ${recurso?.nombre ?? 'el recurso'}`}
                             className="rounded-lg bg-polirent-deep px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#01384f] focus-visible:outline-2 focus-visible:outline-polirent-cyan disabled:opacity-50 dark:bg-polirent-cyan dark:text-[#012434] dark:hover:bg-[#68d2e3]"
                           >
-                            Registrar pago
+                           Registrar
                           </button>
                           {tieneEstadoPenalizacion(penalizacion, ['en_revision']) && (
                             <button
@@ -310,7 +310,7 @@ export default function PenalizacionesAdmin({
                               aria-label={`Rechazar comprobante de ${nombreUsuario(usuario)} por ${recurso?.nombre ?? 'el recurso'}`}
                               className="rounded-lg border border-amber-200 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-50 focus-visible:outline-2 focus-visible:outline-amber-600 disabled:opacity-50 dark:border-amber-500/40 dark:text-amber-300 dark:hover:bg-amber-500/10"
                             >
-                              Rechazar comprobante
+                             Rechazar
                             </button>
                           )}
                         </div>

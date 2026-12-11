@@ -76,9 +76,12 @@ describe('Recomendaciones inteligentes (HU-009)', () => {
       'text-slate-500',
       'dark:text-slate-400',
     )
-    expect(screen.getByRole('note')).toHaveTextContent(
-      'Se debe tomar con cuidado la información proporcionada por la IA y verificarla antes de tomar una decisión.',
+    const aviso = screen.getByRole('note')
+    const campoConsulta = screen.getByLabelText('Describe tu proyecto')
+    expect(aviso).toHaveTextContent(
+      'La IA puede equivocarse; verifica la información y usa tu propio criterio antes de tomar decisiones.',
     )
+    expect(aviso.nextElementSibling).toContainElement(campoConsulta)
     expect(screen.getByText(/¡Hola, Jairo!/)).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Describe tu proyecto'), 'Proyecto de visión por computadora')
     await userEvent.click(screen.getByRole('button', { name: 'Enviar consulta' }))

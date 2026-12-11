@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import useDashboardAdmin from '../../hooks/useDashboardAdmin.js'
 import FiltrosTablaAdmin from '../../components/admin/FiltrosTablaAdmin.jsx'
 import {
@@ -9,8 +8,6 @@ import {
   tituloPaginaAdmin,
 } from '../../components/dashboard/comunes.jsx'
 import { ESTADOS_PRESTAMO, filtrarPrestamosAdmin } from '../../utils/prestamos.js'
-import Icon from '../../components/Icon.jsx'
-import { iconos } from '../../components/layout/iconos.jsx'
 
 const ESTADOS_HISTORIAL = ESTADOS_PRESTAMO.map((estado) =>
   estado.valor === 'pendiente' ? { ...estado, etiqueta: 'Pendiente' } : estado,
@@ -61,23 +58,22 @@ export default function AdminHistorial() {
                 <th scope="col" className="break-words px-2 py-3 text-center font-semibold sm:px-4">Estado</th>
                 <th scope="col" className="break-words px-2 py-3 font-semibold sm:px-4">Solicitado</th>
                 <th scope="col" className="break-words px-2 py-3 font-semibold sm:px-4">Devolución</th>
-                <th scope="col" className="px-2 py-3 text-center font-semibold sm:px-4">Acciones</th>
               </tr>
             </thead>
             <tbody>
               {cargando && (
                 <tr>
-                  <td colSpan="7" className="px-4 py-6 text-center text-slate-500 dark:text-slate-400">Cargando historial…</td>
+                  <td colSpan="6" className="px-4 py-6 text-center text-slate-500 dark:text-slate-400">Cargando historial…</td>
                 </tr>
               )}
               {!cargando && error && (
                 <tr>
-                  <td colSpan="7" className="px-4 py-6 text-center text-red-600 dark:text-red-400">{error}</td>
+                  <td colSpan="6" className="px-4 py-6 text-center text-red-600 dark:text-red-400">{error}</td>
                 </tr>
               )}
               {!cargando && !error && filas.length === 0 && (
                 <tr>
-                  <td colSpan="7" className="px-4 py-6 text-center text-slate-500 dark:text-slate-400">
+                  <td colSpan="6" className="px-4 py-6 text-center text-slate-500 dark:text-slate-400">
                     {busqueda || estado ? 'No hay registros que coincidan con los filtros.' : 'Aún no hay registros en el historial.'}
                   </td>
                 </tr>
@@ -97,20 +93,6 @@ export default function AdminHistorial() {
                     {prestamo.fechaDevolucionProgramada ?? prestamo.fechaDevolucion
                       ? new Date(prestamo.fechaDevolucionProgramada ?? prestamo.fechaDevolucion).toLocaleDateString('es-EC')
                       : '—'}
-                  </td>
-                  <td className="px-2 py-3 text-center sm:px-4">
-                    {['aprobado', 'entregado', 'devuelto'].includes(prestamo.estado) ? (
-                      <Link
-                        to={`/admin/entrega/${prestamo._id}`}
-                        state={{ prestamo, tipoMovimiento: prestamo.estado === 'devuelto' || prestamo.estado === 'entregado' ? 'devolucion' : 'entrega' }}
-                        aria-label={`Ver detalle de ${prestamo.estado === 'devuelto' || prestamo.estado === 'entregado' ? 'devolución' : 'entrega'} de ${nombreRecurso(prestamo.recurso)}`}
-                        className="inline-grid h-9 w-9 place-items-center rounded-lg border border-polirent-cyan/35 text-polirent-deep transition-colors hover:border-polirent-cyan hover:bg-polirent-cyan/10 dark:border-polirent-cyan/25 dark:text-polirent-cyan dark:hover:bg-polirent-cyan/10"
-                      >
-                        <Icon size={17}>{iconos.ojo}</Icon>
-                      </Link>
-                    ) : (
-                      <span className="text-slate-400">—</span>
-                    )}
                   </td>
                 </tr>
               ))}
