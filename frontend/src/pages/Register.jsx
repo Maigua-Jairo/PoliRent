@@ -6,9 +6,9 @@ import { btnPrimary, icons, inputClass } from '../components/auth/authStyles.jsx
 import PasswordInput from '../components/auth/PasswordInput.jsx'
 import Alerta from '../components/Alerta.jsx'
 import Icon from '../components/Icon.jsx'
+import useFacultades from '../hooks/useFacultades.js'
 import {
   DOMINIO_INSTITUCIONAL,
-  FACULTADES,
   regla,
   validarCedula,
   validarConfirmacion,
@@ -31,20 +31,10 @@ const INICIAL = {
   confirmarContrasena: '',
 }
 
-const REGLAS = {
-  nombres: { validate: regla((v) => validarNombre(v, 'El nombre')) },
-  apellidos: { validate: regla((v) => validarNombre(v, 'El apellido')) },
-  cedula: { validate: regla(validarCedula) },
-  correo: { validate: regla(validarCorreoEPN) },
-  telefono: { validate: regla(validarTelefono) },
-  facultad: { validate: regla(validarFacultad) },
-  contrasena: { validate: regla(validarContrasena) },
-  confirmarContrasena: { validate: regla(validarConfirmacion('contrasena')) },
-}
-
 export default function Register() {
   const navigate = useNavigate()
   const [errorServidor, setErrorServidor] = useState('')
+  const { facultades, cargando: cargandoFacultades, error: errorFacultades, reintentar } = useFacultades()
   const {
     register,
     handleSubmit,
@@ -74,13 +64,26 @@ export default function Register() {
     }
   }
 
+  const reglasCampo = (name) => ({
+    validate: regla((v) => {
+      if (name === 'nombres') return validarNombre(v, 'El nombre')
+      if (name === 'apellidos') return validarNombre(v, 'El apellido')
+      if (name === 'cedula') return validarCedula(v)
+      if (name === 'correo') return validarCorreoEPN(v)
+      if (name === 'telefono') return validarTelefono(v)
+      if (name === 'facultad') return validarFacultad(v, facultades)
+      if (name === 'contrasena') return validarContrasena(v)
+      return validarConfirmacion('contrasena')(v, getValues())
+    }),
+  })
+
   // Props comunes: registro en el formulario + accesibilidad + estilo según error
   const campo = (name) => ({
     id: name,
     'aria-invalid': !!errors[name],
     'aria-describedby': errors[name] ? `${name}-error` : undefined,
     className: inputClass(errors[name]),
-    ...register(name, REGLAS[name]),
+    ...register(name, reglasCampo(name)),
   })
 
   // Cédula y teléfono solo aceptan 10 dígitos
@@ -98,11 +101,12 @@ export default function Register() {
   }
 
   // Revalida la confirmación cuando cambia la contraseña principal
-  const contrasena = register('contrasena', REGLAS.contrasena)
+  const contrasena = register('contrasena', reglasCampo('contrasena'))
   const onChangeContrasena = async (e) => {
     await contrasena.onChange(e)
     if (getValues('confirmarContrasena')) trigger('confirmarContrasena')
   }
+  const confirmacion = register('confirmarContrasena', reglasCampo('confirmarContrasena'))
 
   return (
     <AuthLayout
@@ -124,12 +128,21 @@ export default function Register() {
       >
         <Alerta className="sm:col-span-2">{errorServidor}</Alerta>
 
+        {errorFacultades && (
+          <div className="sm:col-span-2">
+            <Alerta>{errorFacultades}</Alerta>
+            <button type="button" onClick={reintentar} className="mt-2 text-sm font-semibold text-brand-600 hover:underline">
+              Reintentar carga de facultades
+            </button>
+          </div>
+        )}
+
         <Field id="nombres" label="Nombres" icon="user" error={errors.nombres?.message}>
-          <input {...campo('nombres')} type="text" autoComplete="given-name" placeholder="Juan Carlos" />
+          <input {...campo('nombres')} type="text" maxLength={50} autoComplete="given-name" placeholder="Juan Carlos" />
         </Field>
 
         <Field id="apellidos" label="Apellidos" icon="user" error={errors.apellidos?.message}>
-          <input {...campo('apellidos')} type="text" autoComplete="family-name" placeholder="Pérez López" />
+          <input {...campo('apellidos')} type="text" maxLength={50} autoComplete="family-name" placeholder="Pérez López" />
         </Field>
 
         <Field id="cedula" label="Cédula" icon="id" error={errors.cedula?.message}>
@@ -148,19 +161,29 @@ export default function Register() {
             error={errors.correo?.message}
             hint={`Solo se aceptan correos ${DOMINIO_INSTITUCIONAL}`}
           >
-            <input {...campo('correo')} type="email" autoComplete="email" placeholder={`usuario${DOMINIO_INSTITUCIONAL}`} />
+            <input
+              {...campo('correo')}
+              type="email"
+              maxLength={100}
+              autoComplete="email"
+              placeholder={`usuario${DOMINIO_INSTITUCIONAL}`}
+            />
           </Field>
         </div>
 
         <div className="sm:col-span-2">
           <Field id="facultad" label="Facultad" icon="cap" error={errors.facultad?.message}>
-            <select {...campo('facultad')} className={inputClass(errors.facultad, true, true)}>
+            <select
+              {...campo('facultad')}
+              disabled={cargandoFacultades || !facultades.length}
+              className={inputClass(errors.facultad, true, true)}
+            >
               <option value="" disabled>
-                Selecciona tu facultad
+                {cargandoFacultades ? 'Cargando facultades…' : 'Selecciona tu facultad'}
               </option>
-              {FACULTADES.map((f) => (
-                <option key={f} value={f}>
-                  {f}
+              {facultades.map((facultad) => (
+                <option key={facultad.codigo} value={facultad.codigo}>
+                  {facultad.nombre}
                 </option>
               ))}
             </select>
@@ -175,7 +198,7 @@ export default function Register() {
           label="Contraseña"
           icon="lock"
           error={errors.contrasena?.message}
-          hint="Mín. 8 caracteres, con mayúscula, minúscula y número."
+          hint="Mín. 8 y máx. 72 caracteres, con mayúscula, minúscula y número."
         >
           <PasswordInput
             id="contrasena"
@@ -183,6 +206,7 @@ export default function Register() {
             placeholder="••••••••"
             error={errors.contrasena?.message}
             {...contrasena}
+            maxLength={72}
             onChange={onChangeContrasena}
           />
         </Field>
@@ -193,11 +217,16 @@ export default function Register() {
             autoComplete="new-password"
             placeholder="••••••••"
             error={errors.confirmarContrasena?.message}
-            {...register('confirmarContrasena', REGLAS.confirmarContrasena)}
+            {...confirmacion}
+            maxLength={72}
           />
         </Field>
 
-        <button type="submit" className={`${btnPrimary} mt-2 sm:col-span-2`} disabled={isSubmitting}>
+        <button
+          type="submit"
+          className={`${btnPrimary} mt-2 sm:col-span-2`}
+          disabled={isSubmitting || cargandoFacultades || !facultades.length}
+        >
           {isSubmitting ? 'Creando cuenta…' : 'Crear cuenta'}
         </button>
       </form>

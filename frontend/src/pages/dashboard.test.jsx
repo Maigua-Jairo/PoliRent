@@ -124,11 +124,40 @@ describe('Dashboard del estudiante', () => {
     expect(screen.getByText('Tu solicitud fue aprobada')).toBeInTheDocument()
   })
 
+  test('diferencia visualmente recordatorios, vencimientos, cancelaciones y penalizaciones', async () => {
+    notificacionService.listarNotificaciones.mockResolvedValue({
+      notificaciones: [
+        { _id: 'n1', tipo: 'recordatorio', leida: false, mensaje: 'Recuerda devolver el proyector', createdAt: '2026-11-11T12:00:00Z' },
+        { _id: 'n2', tipo: 'vencido', leida: false, mensaje: 'Tu préstamo venció', createdAt: '2026-11-11T11:00:00Z' },
+        { _id: 'n3', tipo: 'cancelado', leida: false, mensaje: 'Ana canceló una solicitud', createdAt: '2026-11-11T10:00:00Z' },
+        { _id: 'n4', tipo: 'penalizacion', leida: false, mensaje: 'Se registró una penalización', createdAt: '2026-11-11T09:00:00Z' },
+      ],
+      noLeidas: 4,
+    })
+    useAuthStore.getState().iniciarSesion({ token: 'jwt', usuario })
+    renderPanel()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Notificaciones' }))
+
+    expect(screen.getByText('Recordatorio de devolución')).toBeInTheDocument()
+    expect(screen.getByText('Préstamo vencido')).toBeInTheDocument()
+    expect(screen.getByText('Solicitud cancelada')).toBeInTheDocument()
+    expect(screen.getByText('Penalización')).toBeInTheDocument()
+  })
+
   test('muestra el saludo, los movimientos y las recomendaciones con su reserva', async () => {
     useAuthStore.getState().iniciarSesion({ token: 'jwt', usuario })
     renderPanel()
 
     expect(screen.getByRole('heading', { level: 1, name: /¡Hola, Jairo!/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Recomendaciones para ti' })).toHaveClass(
+      'text-polirent-cyan',
+      'dark:text-polirent-cyan',
+    )
+    expect(screen.getByRole('heading', { level: 2, name: 'Tu perfil' })).toHaveClass('text-polirent-cyan')
+    expect(screen.getByRole('heading', { name: 'Mis solicitudes' }).closest('article')).toHaveClass(
+      'ring-polirent-cyan/25',
+    )
     expect(screen.getByRole('button', { name: 'Abrir asistente PoliRent' })).toBeInTheDocument()
     const movimientos = within(screen.getByRole('region', { name: 'Últimos movimientos' }))
     expect(await movimientos.findByText('Préstamo entregado')).toBeInTheDocument()
@@ -218,6 +247,26 @@ describe('Dashboard del estudiante', () => {
       { mensaje: '¿Qué recursos sirven para electrónica?', historial: [] },
     )
     expect(await screen.findByText('Encontré recursos relacionados con tu consulta:')).toBeInTheDocument()
+    expect(screen.getByText('Recomendación')).toBeInTheDocument()
+  })
+
+  test('el chat flotante no muestra el modal de carga de recomendaciones', async () => {
+    let resolver
+    asistenteService.conversarConAsistente.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolver = resolve
+      }),
+    )
+    useAuthStore.getState().iniciarSesion({ token: 'jwt', usuario })
+    renderPanel()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir asistente PoliRent' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Escribe una pregunta o describe tu proyecto' }), 'Necesito ayuda con mi proyecto')
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar mensaje' }))
+
+    expect(await screen.findByText('Consultando al asistente…')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Buscando recursos para ti' })).not.toBeInTheDocument()
+    await act(async () => resolver({ tipo: 'ayuda', respuesta: 'Aquí tienes ayuda.' }))
   })
 
   test('envía consultas cortas con el historial y muestra los enlaces de ayuda del backend', async () => {
@@ -239,6 +288,9 @@ describe('Dashboard del estudiante', () => {
     renderPanel()
 
     await user.click(screen.getByRole('button', { name: 'Abrir asistente PoliRent' }))
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'Usa criterio crítico con las respuestas de la inteligencia artificial y valida la información antes de tomar una decisión.',
+    )
     const entrada = screen.getByRole('textbox', { name: 'Escribe una pregunta o describe tu proyecto' })
     await user.type(entrada, 'hola')
     await user.click(screen.getByRole('button', { name: 'Enviar mensaje' }))

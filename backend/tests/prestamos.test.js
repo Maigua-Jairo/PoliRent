@@ -1,5 +1,6 @@
 import {jest} from '@jest/globals'
 import request from 'supertest'
+import {v2 as cloudinary} from 'cloudinary'
 import app from '../src/server.js'
 import Usuario from '../src/models/Usuario.js'
 import Recurso from '../src/models/Recurso.js'
@@ -9,6 +10,7 @@ import Notificacion from '../src/models/Notificacion.js'
 import {crearTokenJWT} from '../src/helpers/jwtHelper.js'
 import {minutosDelDia} from '../src/helpers/politicasHelper.js'
 import {consulta, documento} from './ayudantes.js'
+import {simularPerdidas} from './ayudantes.js'
 
 // HU-003 / HU-007: solicitud con terminos y docente de referencia, entrega y devolucion con penalizaciones (sin base de datos)
 
@@ -43,13 +45,16 @@ afterEach(() => {
     process.env.VALIDAR_HORARIO = 'false'
     delete process.env.HORARIO_INICIO
     delete process.env.HORARIO_FIN
+    delete process.env.CLOUDINARY_CLOUD_NAME
+    delete process.env.CLOUDINARY_API_KEY
+    delete process.env.CLOUDINARY_API_SECRET
 })
 
 describe('POST /api/prestamos (solicitud)', () => {
     const valida = () => ({
         recursoId: ID_RECURSO,
         fechaDevolucion: enDias(3),
-        motivo: 'Exposicion',
+        motivoPrestamo: 'Exposicion',
         aceptaTerminos: true,
         docenteReferencia: {nombre: '  Carlos Ruiz ', correo: 'Carlos.Ruiz@epn.edu.ec', telefono: '0991234567'}
     })
@@ -58,7 +63,9 @@ describe('POST /api/prestamos (solicitud)', () => {
     beforeEach(() => {
         sesion(ESTUDIANTE)
         jest.spyOn(Recurso, 'findById').mockResolvedValue({_id: ID_RECURSO, nombre: 'Proyector Epson', estado: 'disponible'})
-        jest.spyOn(Prestamo, 'findOne').mockReturnValue(consulta(null))
+        // regla de maximo de solicitudes activas: 0 activas
+        jest.spyOn(Prestamo, 'countDocuments').mockResolvedValue(0)
+        jest.spyOn(Prestamo, 'find').mockReturnValue(consulta([]))
         jest.spyOn(Penalizacion, 'find').mockReturnValue(consulta([]))
         jest.spyOn(Prestamo, 'create').mockImplementation(async (datos) => ({_id: 'nuevo', estado: 'pendiente', ...datos}))
     })
@@ -85,7 +92,8 @@ describe('POST /api/prestamos (solicitud)', () => {
         process.env.VALIDAR_HORARIO = 'true'
         const res = await solicitar({...valida(), fechaDevolucion: `${enDias(3)}T20:00:00-05:00`})
         expect(res.status).toBe(400)
-        expect(res.body.msg).toBe('La entrega y la devolucion solo se registran entre las 07:00 y las 18:00 (hora de Ecuador)')
+        // el mensaje ahora nombra el campo (antes: el mensaje general del horario)
+        expect(res.body.msg).toBe('La hora de devolucion debe estar entre las 07:00 y las 18:00 (hora de Ecuador)')
     })
 
     test('con el horario activo acepta solo la fecha (se toma a las 18:00)', async () => {
@@ -95,11 +103,14 @@ describe('POST /api/prestamos (solicitud)', () => {
     })
 
     test('bloquea al estudiante con penalizaciones pendientes y muestra el monto', async () => {
-        Penalizacion.find.mockReturnValue(consulta([{monto: 10}, {monto: 2.5}]))
+        Penalizacion.find.mockReturnValue(consulta([
+            {monto: 10, estado: 'pendiente'},
+            {monto: 2.5, estado: 'en_revision'}
+        ]))
         const res = await solicitar(valida())
         expect(res.status).toBe(400)
-        expect(res.body.msg).toBe('Tienes penalizaciones pendientes por $12.50. Regularizalas con la asociacion antes de solicitar otro recurso')
-        expect(Penalizacion.find).toHaveBeenCalledWith({usuario: ESTUDIANTE._id, estado: {$in: ['pendiente', 'en_revision']}})
+        expect(res.body.msg).toBe('Tienes penalizaciones pendientes por $12.50, de las cuales $2.50 estan en revision. Podras solicitar otro recurso cuando el administrador confirme el pago')
+        expect(Penalizacion.find).toHaveBeenCalledWith({usuario: ESTUDIANTE._id, estado: {$in: ['pendiente', 'en_revision', 'parcial']}})
         expect(Prestamo.create).not.toHaveBeenCalled()
     })
 
@@ -128,24 +139,41 @@ describe('Entrega y devolucion', () => {
         _id: ID_PRESTAMO, usuario: ESTUDIANTE._id, recurso: ID_RECURSO, estado: 'entregado',
         fechaDevolucion: new Date(Date.now() + DIA), codigoQR: 'a'.repeat(32), ...cambios
     })
-    const devolver = (cuerpo = {}) => request(app).put(`/api/prestamos/${ID_PRESTAMO}/devolver`).set('Authorization', token(ADMIN)).send(cuerpo)
-    const entregar = (cuerpo = {}) => request(app).put(`/api/prestamos/${ID_PRESTAMO}/entregar`).set('Authorization', token(ADMIN)).send(cuerpo)
+    const movimientoMultipart = (ruta, cuerpo = {}, conEvidencia = true) => {
+        let req = request(app).put(ruta).set('Authorization', token(ADMIN))
+            .field('responsable', cuerpo.responsable ?? 'Luis Paz')
+            .field('observaciones', cuerpo.observaciones ?? 'Registro obligatorio del movimiento')
+            .field('condicion', cuerpo.condicion ?? 'bueno')
+        if(conEvidencia) req = req.attach('evidencia', Buffer.from('imagen'), {filename: 'evidencia.png', contentType: 'image/png'})
+        return req
+    }
+    const devolver = (cuerpo = {}, conEvidencia = true) =>
+        movimientoMultipart(`/api/prestamos/${ID_PRESTAMO}/devolver`, cuerpo, conEvidencia)
+    const entregar = (cuerpo = {}, conEvidencia = true) =>
+        movimientoMultipart(`/api/prestamos/${ID_PRESTAMO}/entregar`, cuerpo, conEvidencia)
 
     beforeEach(() => {
         sesion(ADMIN)
+        process.env.CLOUDINARY_CLOUD_NAME = 'nube'
+        process.env.CLOUDINARY_API_KEY = 'clave'
+        process.env.CLOUDINARY_API_SECRET = 'secreto'
+        jest.spyOn(cloudinary.uploader, 'upload_stream').mockImplementation((opciones, cb) => ({
+            end: () => cb(null, {secure_url: 'https://res.cloudinary.com/evidencia.png', public_id: 'polirent/evidencias/evidencia'})
+        }))
         prestamo = nuevoPrestamo()
         recurso = documento({_id: ID_RECURSO, nombre: 'Proyector Epson', estado: 'prestado', precio: 100})
         jest.spyOn(Prestamo, 'findById').mockImplementation(() => consulta(prestamo))
         jest.spyOn(Prestamo, 'findOne').mockImplementation(() => consulta(prestamo))
         jest.spyOn(Recurso, 'findById').mockImplementation(() => consulta(recurso))
         jest.spyOn(Penalizacion, 'insertMany').mockImplementation(async (lista) => lista.map((p, i) => ({_id: `pen${i}`, estado: 'pendiente', ...p})))
+        simularPerdidas(Recurso, () => recurso)
     })
 
     test('devolucion en buen estado y a tiempo: recurso disponible y sin penalizaciones', async () => {
         const res = await devolver()
         expect(res.status).toBe(200)
         expect(res.body).toMatchObject({accion: 'devolucion', recurso: {estado: 'disponible'}, penalizaciones: [], totalPenalizado: 0, advertencias: []})
-        expect(res.body.prestamo.devolucion).toMatchObject({responsableNombre: 'Luis Paz', condicion: 'bueno', evidencia: null})
+        expect(res.body.prestamo.devolucion).toMatchObject({recibidoPor: 'Luis Paz', condicion: 'bueno', evidencia: {url: expect.any(String)}})
         expect(prestamo.codigoQR).toBeUndefined()
         expect(Penalizacion.insertMany).not.toHaveBeenCalled()
     })
@@ -154,20 +182,27 @@ describe('Entrega y devolucion', () => {
         prestamo = nuevoPrestamo({fechaDevolucion: new Date(Date.now() - 2 * DIA + 60000)})
         const res = await devolver({responsable: 'Maria Lopez', observaciones: 'Llego tarde'})
         expect(res.status).toBe(200)
-        expect(res.body.penalizaciones).toEqual([expect.objectContaining({tipo: 'atraso', monto: 10, dias: 2, usuario: ESTUDIANTE._id, registradaPor: ADMIN._id})])
+        // la respuesta usa el formato de GET /api/penalizaciones (diasAtraso); registradaPor se comprueba en lo que se guarda
+        expect(res.body.penalizaciones).toEqual([expect.objectContaining({tipo: 'atraso', monto: 10, diasAtraso: 2, usuario: ESTUDIANTE._id})])
+        expect(Penalizacion.insertMany.mock.calls[0][0]).toEqual([expect.objectContaining({dias: 2, registradaPor: ADMIN._id})])
         expect(res.body.totalPenalizado).toBe(10)
-        expect(res.body.prestamo.devolucion).toMatchObject({responsableNombre: 'Maria Lopez', observaciones: 'Llego tarde'})
+        expect(res.body.prestamo.devolucion).toMatchObject({recibidoPor: 'Maria Lopez', observaciones: 'Llego tarde'})
         expect(Notificacion.create).toHaveBeenCalledWith(expect.objectContaining({tipo: 'penalizacion', mensaje: expect.stringContaining('$10.00')}))
     })
 
     test('devolver danado sin evidencia responde 400', async () => {
-        const res = await devolver({condicion: 'danado'})
+        const res = await devolver({condicion: 'danado'}, false)
         expect(res.status).toBe(400)
-        expect(res.body.msg).toBe('Adjunta una foto de evidencia del estado del recurso')
+        expect(res.body.msg).toBe('Adjunta una foto de evidencia del movimiento')
     })
 
     test('devolver incompleto con evidencia sin Cloudinary responde 503', async () => {
+        delete process.env.CLOUDINARY_CLOUD_NAME
+        delete process.env.CLOUDINARY_API_KEY
+        delete process.env.CLOUDINARY_API_SECRET
         const res = await request(app).put(`/api/prestamos/${ID_PRESTAMO}/devolver`).set('Authorization', token(ADMIN))
+            .field('responsable', 'Luis Paz')
+            .field('observaciones', 'Recurso incompleto')
             .field('condicion', 'incompleto')
             .attach('evidencia', Buffer.from('imagen'), {filename: 'foto.png', contentType: 'image/png'})
         expect(res.status).toBe(503)
@@ -187,13 +222,21 @@ describe('Entrega y devolucion', () => {
         expect(res.body.msg).toBe('La condicion debe ser: bueno, danado, incompleto, perdido')
     })
 
-    test('perdido: penalizacion del 100 % y recurso en mantenimiento', async () => {
-        prestamo = nuevoPrestamo({fechaDevolucion: new Date(Date.now() - 5 * DIA)})
+    test('perdido y con atraso: suma ambas penalizaciones y deja el recurso en mantenimiento', async () => {
+        prestamo = nuevoPrestamo({fechaDevolucion: new Date(Date.now() - DIA)})
         const res = await devolver({condicion: 'perdido'})
         expect(res.status).toBe(200)
         expect(res.body.recurso.estado).toBe('mantenimiento')
-        expect(res.body.penalizaciones).toEqual([expect.objectContaining({tipo: 'perdida', monto: 100})])
-        expect(res.body.totalPenalizado).toBe(100)
+        expect(res.body.penalizaciones).toHaveLength(1)
+        expect(res.body.penalizaciones[0]).toMatchObject({tipo: 'compuesta', estado: 'pendiente'})
+        expect(res.body.penalizaciones[0].componentes).toEqual(expect.arrayContaining([
+            expect.objectContaining({tipo: 'perdida', monto: 100}),
+            expect.objectContaining({tipo: 'atraso', monto: expect.any(Number)})
+        ]))
+        expect(Penalizacion.insertMany.mock.calls[0][0]).toHaveLength(1)
+        const montoAtraso = res.body.penalizaciones[0].componentes.find(p => p.tipo === 'atraso').monto
+        expect(montoAtraso).toBeGreaterThan(0)
+        expect(res.body.totalPenalizado).toBe(100 + montoAtraso)
     })
 
     test('fuera del horario no se registra la devolucion', async () => {
@@ -238,7 +281,7 @@ describe('Entrega y devolucion', () => {
         const res = await entregar({observaciones: 'Con cable HDMI'})
         expect(res.status).toBe(200)
         expect(res.body).toMatchObject({accion: 'entrega', recurso: {estado: 'prestado'}})
-        expect(res.body.prestamo.entrega).toMatchObject({responsableNombre: 'Luis Paz', observaciones: 'Con cable HDMI', condicion: 'bueno', evidencia: null})
+        expect(res.body.prestamo.entrega).toMatchObject({entregadoPor: 'Luis Paz', observaciones: 'Con cable HDMI', condicion: 'bueno', evidencia: {url: expect.any(String)}})
         expect(res.body.penalizaciones).toBeUndefined()
     })
 

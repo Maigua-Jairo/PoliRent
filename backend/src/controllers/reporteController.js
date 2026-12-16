@@ -3,7 +3,8 @@ import Recurso from '../models/Recurso.js'
 import Usuario from '../models/Usuario.js'
 import Penalizacion from '../models/Penalizacion.js'
 import {aCSV, rangoFechas} from '../helpers/reporteHelper.js'
-import {recursosParaReponer, resumenPenalizaciones} from '../helpers/metricasHelper.js'
+import {recursosParaReponer, resumenPenalizaciones, recaudado, unidadesInventario} from '../helpers/metricasHelper.js'
+import {componentesDe, montoEnEstados, coincideEstado} from '../helpers/penalizacionCompuestaHelper.js'
 
 const redondear = (x) => Math.round(x * 100) / 100
 // suma de las penalizaciones agrupadas por la clave indicada (prestamo o recurso)
@@ -37,14 +38,15 @@ const responderReporte = (res, formato, nombreArchivo, columnas, filas, cuerpoJS
 const metricas = async (req, res) => {
     try{
         const [recursos, prestamos, estudiantes, penalizaciones] = await Promise.all([
-            Recurso.find().select('nombre categoria estado').lean(),
-            Prestamo.find().select('recurso estado createdAt fechaEntrega fechaDevolucion fechaDevolucionReal devolucion.condicion').lean(),
+            Recurso.find().select('nombre categoria estado cantidad cantidadPerdida').lean(),
+            Prestamo.find().select('recurso estado cantidad createdAt fechaEntrega fechaDevolucion fechaDevolucionReal devolucion.condicion devolucion.cantidadPerdida').lean(),
             Usuario.countDocuments({rol: 'estudiante'}),
-            Penalizacion.find().select('tipo estado monto').lean()
+            Penalizacion.find().select('tipo estado monto recurso componentes').lean()
         ])
         const nombres = new Map(recursos.map(r => [String(r._id), r]))
         const usados = prestamos.filter(p => USADOS.includes(p.estado))
         const ahora = Date.now()
+        const unidades = unidadesInventario(recursos)
 
         const usoPorRecurso = contar(usados, p => String(p.recurso))
         const masPrestados = Object.entries(usoPorRecurso)
@@ -68,7 +70,10 @@ const metricas = async (req, res) => {
             recursos: {
                 total: recursos.length,
                 porEstado: contar(recursos, r => r.estado),
-                porCategoria: contar(recursos, r => r.categoria)
+                porCategoria: contar(recursos, r => r.categoria),
+                // unidades perdidas (suma de cantidadPerdida); unidades.porEstado + perdidos = unidades.total
+                perdidos: unidades.perdidas,
+                unidades
             },
             prestamos: {
                 total: prestamos.length,
@@ -80,7 +85,8 @@ const metricas = async (req, res) => {
             },
             usoPorCategoria: contar(usados, p => nombres.get(String(p.recurso))?.categoria ?? 'sin_categoria'),
             masPrestados,
-            penalizaciones: resumenPenalizaciones(penalizaciones),
+            // recaudado: solo penalizaciones pagadas, por recurso y por tipo (porcentajes que suman 100)
+            penalizaciones: {...resumenPenalizaciones(penalizaciones), recaudado: recaudado(penalizaciones, nombres)},
             // recursos con alta demanda, danos, perdidas o en mantenimiento: candidatos a reponer o ampliar inventario
             recursosParaReponer: recursosParaReponer(recursos, prestamos, new Date(ahora))
         })
@@ -103,9 +109,12 @@ const reportePrestamos = async (req, res) => {
             .sort({createdAt: -1})
         // una sola consulta para las penalizaciones de todos los prestamos del reporte
         const penalizaciones = prestamos.length
-            ? await Penalizacion.find({prestamo: {$in: prestamos.map(p => p._id)}}).select('prestamo monto estado').lean()
+            ? await Penalizacion.find({prestamo: {$in: prestamos.map(p => p._id)}}).select('prestamo monto estado componentes').lean()
             : []
-        const penalizadoPorPrestamo = sumarPor(penalizaciones.filter(p => p.estado !== 'anulada'), 'prestamo')
+        const componentesVigentes = penalizaciones.flatMap(p => componentesDe(p)
+            .filter(componente => componente.estado !== 'anulada')
+            .map(componente => ({prestamo: p.prestamo, monto: componente.monto})))
+        const penalizadoPorPrestamo = sumarPor(componentesVigentes, 'prestamo')
         const filas = prestamos.map(p => ({
             estudiante: p.usuario ? `${p.usuario.nombres} ${p.usuario.apellidos}` : 'Usuario eliminado',
             cedula: p.usuario?.cedula ?? '',
@@ -114,10 +123,14 @@ const reportePrestamos = async (req, res) => {
             recurso: p.recurso?.nombre ?? 'Recurso eliminado',
             categoria: p.recurso?.categoria ?? '',
             estado: p.estado,
-            motivo: p.motivo,
+            motivoPrestamo: p.motivo,
             solicitadoEl: p.createdAt,
-            fechaEntrega: p.fechaEntrega,
-            fechaDevolucion: p.fechaDevolucion,
+            cantidad: p.cantidad ?? 1,
+            fechaRetiroProgramada: p.fechaRetiroProgramada ?? p.fechaEntregaProgramada ?? null,
+            // alias del nombre anterior (mismo valor)
+            fechaEntregaProgramada: p.fechaRetiroProgramada ?? p.fechaEntregaProgramada ?? null,
+            fechaEntregaReal: p.fechaEntrega,
+            fechaDevolucionProgramada: p.fechaDevolucion,
             fechaDevolucionReal: p.fechaDevolucionReal,
             docente: p.docenteReferencia?.nombre ?? '',
             correoDocente: p.docenteReferencia?.correo ?? '',
@@ -132,8 +145,9 @@ const reportePrestamos = async (req, res) => {
         const columnas = [
             {titulo: 'Estudiante', campo: 'estudiante'}, {titulo: 'Cedula', campo: 'cedula'}, {titulo: 'Correo', campo: 'correo'},
             {titulo: 'Facultad', campo: 'facultad'}, {titulo: 'Recurso', campo: 'recurso'}, {titulo: 'Categoria', campo: 'categoria'},
-            {titulo: 'Estado', campo: 'estado'}, {titulo: 'Motivo', campo: 'motivo'}, {titulo: 'Solicitado el', campo: 'solicitadoEl'},
-            {titulo: 'Entrega', campo: 'fechaEntrega'}, {titulo: 'Devolucion prevista', campo: 'fechaDevolucion'},
+            {titulo: 'Estado', campo: 'estado'}, {titulo: 'Motivo del prestamo', campo: 'motivoPrestamo'}, {titulo: 'Solicitado el', campo: 'solicitadoEl'},
+            {titulo: 'Cantidad', campo: 'cantidad'}, {titulo: 'Retiro programado', campo: 'fechaRetiroProgramada'}, {titulo: 'Entrega real', campo: 'fechaEntregaReal'},
+            {titulo: 'Devolucion prevista', campo: 'fechaDevolucionProgramada'},
             {titulo: 'Devolucion real', campo: 'fechaDevolucionReal'},
             {titulo: 'Docente de referencia', campo: 'docente'}, {titulo: 'Correo del docente', campo: 'correoDocente'},
             {titulo: 'Telefono del docente', campo: 'telefonoDocente'}, {titulo: 'Entregado por', campo: 'entregadoPor'},
@@ -157,19 +171,23 @@ const reporteRecursos = async (req, res) => {
         const rango = rangoFechas(desde, hasta)
         if(rango) filtro.createdAt = rango
         const [recursos, prestamos] = await Promise.all([
-            Recurso.find().select('nombre categoria estado precio').sort({nombre: 1}).lean(),
+            Recurso.find().select('nombre categoria estado precio cantidad cantidadPerdida').sort({nombre: 1}).lean(),
             Prestamo.find(filtro).select('recurso estado fechaEntrega devolucion.condicion').lean()
         ])
         const penalizaciones = prestamos.length
-            ? await Penalizacion.find({prestamo: {$in: prestamos.map(p => p._id)}, estado: {$ne: 'anulada'}}).select('recurso monto').lean()
+            ? await Penalizacion.find({prestamo: {$in: prestamos.map(p => p._id)}}).select('recurso monto estado componentes').lean()
             : []
-        const penalizadoPorRecurso = sumarPor(penalizaciones, 'recurso')
+        const componentesVigentes = penalizaciones.flatMap(p => componentesDe(p)
+            .filter(componente => componente.estado !== 'anulada')
+            .map(componente => ({recurso: p.recurso, monto: componente.monto})))
+        const penalizadoPorRecurso = sumarPor(componentesVigentes, 'recurso')
         const filas = recursos.map(r => {
             const suyos = prestamos.filter(p => String(p.recurso) === String(r._id))
             const entregas = suyos.filter(p => USADOS.includes(p.estado))
             const ultima = entregas.map(p => p.fechaEntrega).filter(Boolean).sort((a, b) => new Date(b) - new Date(a))[0] ?? null
             return {
                 recurso: r.nombre, categoria: r.categoria, estado: r.estado, precio: r.precio ?? 0,
+                cantidad: r.cantidad ?? 1, unidadesPerdidas: r.cantidadPerdida ?? 0,
                 solicitudes: suyos.length, vecesPrestado: entregas.length, ultimaEntrega: ultima,
                 incidentes: suyos.filter(p => p.estado === 'devuelto' && p.devolucion?.condicion && p.devolucion.condicion !== 'bueno').length,
                 penalizado: penalizadoPorRecurso.get(String(r._id)) ?? 0
@@ -179,7 +197,9 @@ const reporteRecursos = async (req, res) => {
             {titulo: 'Recurso', campo: 'recurso'}, {titulo: 'Categoria', campo: 'categoria'}, {titulo: 'Estado actual', campo: 'estado'},
             {titulo: 'Precio', campo: 'precio'}, {titulo: 'Solicitudes', campo: 'solicitudes'}, {titulo: 'Veces prestado', campo: 'vecesPrestado'},
             {titulo: 'Ultima entrega', campo: 'ultimaEntrega'}, {titulo: 'Devoluciones con incidente', campo: 'incidentes'},
-            {titulo: 'Penalizado', campo: 'penalizado'}
+            {titulo: 'Penalizado', campo: 'penalizado'},
+            // al final para no mover las columnas anteriores
+            {titulo: 'Unidades', campo: 'cantidad'}, {titulo: 'Unidades perdidas', campo: 'unidadesPerdidas'}
         ]
         responderReporte(res, formato, 'reporte-recursos', columnas, filas, {
             desde: desde ?? null, hasta: hasta ?? null, total: filas.length, recursos: filas
@@ -198,23 +218,35 @@ const reportePenalizaciones = async (req, res) => {
         const filtro = {}
         const rango = rangoFechas(desde, hasta)
         if(rango) filtro.createdAt = rango
-        if(estado) filtro.estado = estado
         const penalizaciones = await Penalizacion.find(filtro)
             .populate('usuario', 'nombres apellidos cedula correo')
             .populate('recurso', 'nombre')
             .sort({createdAt: -1})
             .lean()
-        const filas = penalizaciones.map(p => ({
+        const filtradas = estado ? penalizaciones.filter(p => coincideEstado(p, estado)) : penalizaciones
+        const textoTipo = (p) => {
+            const tipos = [...new Set(componentesDe(p).map(componente => TIPOS_TEXTO[componente.tipo] ?? componente.tipo))]
+            return tipos.join(' + ')
+        }
+        const filas = filtradas.map(p => ({
             estudiante: p.usuario ? `${p.usuario.nombres} ${p.usuario.apellidos}` : 'Usuario eliminado',
             cedula: p.usuario?.cedula ?? '',
             correo: p.usuario?.correo ?? '',
             recurso: p.recurso?.nombre ?? 'Recurso eliminado',
-            tipo: TIPOS_TEXTO[p.tipo] ?? p.tipo,
+            tipo: textoTipo(p),
             monto: p.monto,
-            dias: p.dias ?? '',
+            montoPendiente: montoEnEstados(p, ['pendiente', 'en_revision']),
+            desglose: componentesDe(p).map(componente => ({
+                tipo: TIPOS_TEXTO[componente.tipo] ?? componente.tipo,
+                monto: componente.monto,
+                estado: componente.estado,
+                descripcion: componente.descripcion ?? ''
+            })),
+            diasAtraso: p.dias ?? '',
             estado: p.estado,
             registradaEl: p.createdAt,
-            fechaPago: p.fechaPago,
+            fechaRegistro: p.createdAt,
+            fechaPago: p.fechaPago ?? null,
             motivoAnulacion: p.motivoAnulacion ?? '',
             comprobante: p.comprobante?.url ?? '',
             referencia: p.comprobante?.referencia ?? '',
@@ -223,13 +255,13 @@ const reportePenalizaciones = async (req, res) => {
         const columnas = [
             {titulo: 'Estudiante', campo: 'estudiante'}, {titulo: 'Cedula', campo: 'cedula'}, {titulo: 'Correo', campo: 'correo'},
             {titulo: 'Recurso', campo: 'recurso'}, {titulo: 'Tipo', campo: 'tipo'}, {titulo: 'Monto', campo: 'monto'},
-            {titulo: 'Dias', campo: 'dias'}, {titulo: 'Estado', campo: 'estado'}, {titulo: 'Registrada el', campo: 'registradaEl'},
-            {titulo: 'Fecha de pago', campo: 'fechaPago'}, {titulo: 'Motivo de anulacion', campo: 'motivoAnulacion'},
+            {titulo: 'Dias de atraso', campo: 'diasAtraso'}, {titulo: 'Estado', campo: 'estado'}, {titulo: 'Registrada el', campo: 'registradaEl'},
+            {titulo: 'Pagada el', campo: 'fechaPago'}, {titulo: 'Motivo de anulacion', campo: 'motivoAnulacion'},
             {titulo: 'Comprobante (URL)', campo: 'comprobante'}, {titulo: 'Referencia', campo: 'referencia'}, {titulo: 'Revisada el', campo: 'fechaRevision'}
         ]
         responderReporte(res, formato, 'reporte-penalizaciones', columnas, filas, {
             desde: desde ?? null, hasta: hasta ?? null, estado: estado ?? null, total: filas.length,
-            totalMonto: redondear(penalizaciones.filter(p => p.estado !== 'anulada').reduce((s, p) => s + (Number(p.monto) || 0), 0)),
+            totalMonto: redondear(filtradas.reduce((total, p) => total + montoEnEstados(p, ['pendiente', 'en_revision', 'pagada']), 0)),
             penalizaciones: filas
         })
     }catch(error){

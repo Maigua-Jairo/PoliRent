@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import Icon from '../Icon.jsx'
 import { iconos } from '../layout/iconos.jsx'
 import { buscarEstadoPrestamo, formatearFechaHora } from '../../utils/prestamos.js'
-import { CabeceraSeccion, EnlaceVer, Esqueleto, tarjeta } from './comunes.jsx'
+import { CabeceraSeccion, EnlaceVer, Esqueleto, tarjetaPanel } from './comunes.jsx'
 
 const ICONO_ESTADO = {
   pendiente: iconos.reloj,
@@ -41,7 +41,7 @@ export default function UltimosMovimientos({ prestamos, cargando, limite = 4 }) 
                 <Icon size={18} stroke={2.4}>{ICONO_ESTADO[p.estado] ?? iconos.reloj}</Icon>
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold text-epn-900 dark:text-white">{estado.movimiento}</span>
+                <span className="block text-sm font-bold text-polirent-cyan">{estado.movimiento}</span>
                 <span className="block truncate text-xs text-slate-600 dark:text-slate-300">{p.recurso?.nombre ?? 'Recurso eliminado'}</span>
                 <span className="block text-xs text-slate-400 dark:text-slate-500">{formatearFechaHora(p.updatedAt ?? p.createdAt)}</span>
               </span>
@@ -64,7 +64,7 @@ export default function UltimosMovimientos({ prestamos, cargando, limite = 4 }) 
   }
 
   return (
-    <section id="movimientos" aria-labelledby="titulo-movimientos" className={`${tarjeta} scroll-mt-24 space-y-2 p-5`}>
+    <section id="movimientos" aria-labelledby="titulo-movimientos" className={`${tarjetaPanel} scroll-mt-24 space-y-2 p-5`}>
       <CabeceraSeccion
         id="titulo-movimientos"
         titulo="Últimos movimientos"

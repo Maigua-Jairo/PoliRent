@@ -82,12 +82,15 @@ describe('Dashboard del administrador (HU-003)', () => {
       solicitudes.getByRole('button', { name: 'Rechazar solicitud de Carlos Méndez para Multímetro digital' }),
       solicitudes.getByRole('link', { name: 'Ver Multímetro digital' }),
     ]) {
-      expect(accion).toHaveClass('h-9', 'w-9', 'text-brand-600/70', 'hover:bg-brand-500/10')
+      expect(accion).toHaveClass('h-9', 'w-9', 'text-polirent-deep/80', 'hover:bg-polirent-cyan/10')
       expect(accion.querySelector('svg')).toHaveAttribute('stroke-width', '2')
     }
 
     const resumen = within(screen.getByRole('region', { name: 'Resumen' }))
-    expect(resumen.getByText('Total de herramientas').closest('article')).toHaveTextContent('3')
+    const tarjetaTotal = resumen.getByText('Total de herramientas').closest('article')
+    expect(tarjetaTotal).toHaveTextContent('3')
+    expect(tarjetaTotal).toHaveClass('bg-polirent-surface', 'ring-polirent-cyan/25', 'dark:bg-slate-900')
+    expect(tarjetaTotal.querySelector('p.mt-1')).toHaveClass('text-polirent-deep', 'dark:text-polirent-lime', 'tabular-nums')
     expect(resumen.getByText('Préstamos activos').closest('article')).toHaveTextContent('1')
     expect(resumen.getByText('Solicitudes pendientes').closest('article')).toHaveTextContent('1')
     expect(screen.queryByText('Usuarios registrados')).not.toBeInTheDocument()
@@ -113,10 +116,11 @@ describe('Dashboard del administrador (HU-003)', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: /Rechazar solicitud de Carlos Méndez/ }))
     const dialogo = within(screen.getByRole('alertdialog'))
-    await userEvent.type(dialogo.getByLabelText(/Motivo/), 'Sin stock')
+    const motivo = 'El recurso no está disponible para esta solicitud'
+    await userEvent.type(dialogo.getByLabelText(/Motivo/), motivo)
     await userEvent.click(dialogo.getByRole('button', { name: 'Sí, rechazar' }))
 
-    expect(prestamoService.rechazarPrestamo).toHaveBeenCalledWith('64b0000000000000000000a1', 'Sin stock')
+    expect(prestamoService.rechazarPrestamo).toHaveBeenCalledWith('64b0000000000000000000a1', motivo)
     expect(await screen.findByText('Solicitud rechazada correctamente')).toBeInTheDocument()
   })
 
@@ -125,7 +129,10 @@ describe('Dashboard del administrador (HU-003)', () => {
     const navegacion = within(screen.getByRole('navigation', { name: 'Principal' }))
 
     expect(navegacion.getByRole('link', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page')
-    expect(navegacion.getByRole('link', { name: 'Herramientas' })).toHaveAttribute('href', '/admin/recursos')
+    expect(navegacion.getByRole('link', { name: 'Recursos' })).toHaveAttribute('href', '/admin/recursos')
+    for (const titulo of ['Gestión de Recursos', 'Solicitudes', 'Reportes', 'Cuenta']) {
+      expect(navegacion.queryByText(titulo)).not.toBeInTheDocument()
+    }
     expect(navegacion.getByRole('link', { name: 'Penalizaciones' })).toHaveAttribute('href', '/admin/penalizaciones')
     expect(navegacion.queryByRole('link', { name: 'Categorías' })).not.toBeInTheDocument()
     expect(navegacion.queryByRole('link', { name: 'Configuración' })).not.toBeInTheDocument()

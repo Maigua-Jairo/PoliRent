@@ -1,11 +1,13 @@
 import { Schema, model } from "mongoose"
 
 const TIPOS_PENALIZACION = ['atraso', 'danio', 'perdida']
+const TIPOS_PENALIZACION_AGRUPADA = [...TIPOS_PENALIZACION, 'compuesta']
 // pendiente -> en_revision (el estudiante subio el comprobante) -> pagada (el administrador lo aprobo).
 // Desde en_revision el administrador puede rechazar el comprobante y vuelve a pendiente
-const ESTADOS_PENALIZACION = ['pendiente', 'en_revision', 'pagada', 'anulada']
+const ESTADOS_COMPONENTE = ['pendiente', 'en_revision', 'pagada', 'anulada']
+const ESTADOS_PENALIZACION = [...ESTADOS_COMPONENTE, 'parcial']
 // estados que siguen contando como deuda (bloquean nuevas solicitudes)
-const ESTADOS_DEUDA = ['pendiente', 'en_revision']
+const ESTADOS_DEUDA = ['pendiente', 'en_revision', 'parcial']
 
 // foto del comprobante de pago que sube el estudiante (publicId solo para reemplazarla o borrarla en cloudinary)
 const ComprobanteSchema = new Schema({
@@ -13,8 +15,27 @@ const ComprobanteSchema = new Schema({
     publicId: String,
     subidoEn: Date,
     referencia: {type: String, trim: true},
+    metodoPago: {type: String, enum: ['deposito', 'transferencia'], default: 'deposito'},
     observaciones: {type: String, trim: true}
 },{_id: false})
+
+const ComponentePenalizacionSchema = new Schema({
+    idOriginal: String,
+    tipo: {type: String, enum: TIPOS_PENALIZACION, required: true},
+    monto: {type: Number, min: 0, required: true},
+    dias: Number,
+    horas: Number,
+    descripcion: {type: String, trim: true, default: ''},
+    estado: {type: String, enum: ESTADOS_COMPONENTE, default: 'pendiente'},
+    fechaPago: Date,
+    motivoAnulacion: {type: String, trim: true},
+    registradaPor: {type: Schema.Types.ObjectId, ref: 'Usuario'},
+    comprobante: ComprobanteSchema,
+    motivoRechazoComprobante: {type: String, trim: true},
+    revisadaPor: {type: Schema.Types.ObjectId, ref: 'Usuario'},
+    fechaRevision: Date,
+    createdAt: Date
+})
 
 // penalizacion generada al registrar la devolucion de un prestamo (monto en dolares)
 const PenalizacionSchema = new Schema({
@@ -34,7 +55,7 @@ const PenalizacionSchema = new Schema({
     },
     tipo:{
         type: String,
-        enum: TIPOS_PENALIZACION,
+        enum: TIPOS_PENALIZACION_AGRUPADA,
         required: true
     },
     monto:{
@@ -44,6 +65,9 @@ const PenalizacionSchema = new Schema({
     },
     // solo para el atraso: dias o fraccion de dia
     dias: Number,
+    // solo para el atraso de un prestamo del mismo dia (cobro por hora o fraccion)
+    horas: Number,
+    componentes: {type: [ComponentePenalizacionSchema], default: undefined},
     descripcion:{
         type: String,
         trim: true,
@@ -83,5 +107,5 @@ const PenalizacionSchema = new Schema({
     optimisticConcurrency: true
 })
 
-export {TIPOS_PENALIZACION, ESTADOS_PENALIZACION, ESTADOS_DEUDA}
+export {TIPOS_PENALIZACION, TIPOS_PENALIZACION_AGRUPADA, ESTADOS_COMPONENTE, ESTADOS_PENALIZACION, ESTADOS_DEUDA}
 export default model('Penalizacion', PenalizacionSchema)

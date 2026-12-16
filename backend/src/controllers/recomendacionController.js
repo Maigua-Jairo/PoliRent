@@ -1,6 +1,13 @@
 import Recurso from '../models/Recurso.js'
 import Prestamo from '../models/Prestamo.js'
 import {recomendarRecursos, puntajesColaborativos} from '../helpers/recomendacionHelper.js'
+import {agregarDisponibilidad} from '../helpers/disponibilidadHelper.js'
+
+// recursos que se pueden recomendar: no en mantenimiento y con alguna unidad libre en este momento
+const recursosRecomendables = async () => {
+    const candidatos = await Recurso.find({estado: {$ne: 'mantenimiento'}}).lean()
+    return (await agregarDisponibilidad(candidatos)).filter(r => r.estado !== 'mantenimiento' && r.cantidadDisponible > 0)
+}
 
 const datosRecurso = (r) => ({
     _id: r._id,
@@ -9,7 +16,9 @@ const datosRecurso = (r) => ({
     categoria: r.categoria,
     etiquetas: r.etiquetas ?? [],
     estado: r.estado,
-    imagen: r.imagen
+    imagen: r.imagen,
+    cantidad: r.cantidad ?? 1,
+    ...(r.cantidadDisponible !== undefined ? {cantidadDisponible: r.cantidadDisponible} : {})
 })
 
 // HU-009: recomendar recursos segun el contexto del proyecto, los recursos ya seleccionados y el historial de prestamos
@@ -17,7 +26,7 @@ const recomendar = async (req, res) => {
     const {contexto, recursosSeleccionados = [], limite = 5} = req.body
     try{
         const [disponibles, seleccionados, prestamos] = await Promise.all([
-            Recurso.find({estado: 'disponible'}).lean(),
+            recursosRecomendables(),
             recursosSeleccionados.length ? Recurso.find({_id: {$in: recursosSeleccionados}}).lean() : [],
             Prestamo.find({estado: {$in: ['entregado', 'devuelto']}}).select('usuario recurso').lean()
         ])
@@ -50,4 +59,4 @@ const recomendar = async (req, res) => {
     }
 }
 
-export {recomendar, datosRecurso}
+export {recomendar, datosRecurso, recursosRecomendables}

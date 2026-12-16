@@ -7,7 +7,7 @@ import { esAdministrador, rutaInicio } from '../../store/authStore.js'
 import useCerrarSesion from '../../hooks/useCerrarSesion.js'
 
 const opcion =
-  'flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'
+  'flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-slate-700 hover:bg-polirent-cyan/10 hover:text-polirent-deep dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-polirent-cyan'
 
 /* ---------- Menú desplegable del usuario (avatar con iniciales) ---------- */
 export default function MenuUsuario({ usuario }) {
@@ -36,11 +36,11 @@ export default function MenuUsuario({ usuario }) {
         onClick={() => setAbierto((v) => !v)}
         aria-expanded={abierto}
         aria-haspopup="menu"
-        className="flex items-center gap-3 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
+        className="flex items-center gap-3 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-polirent-cyan/10 dark:hover:bg-slate-800"
       >
         <Avatar usuario={usuario} />
         <span className="hidden min-w-0 flex-col leading-tight sm:flex">
-          <span className="truncate text-sm font-bold text-epn-900 dark:text-white">
+          <span className="truncate text-sm font-bold text-polirent-deep dark:text-white">
             {usuario?.nombres?.split(' ')[0]} {usuario?.apellidos?.split(' ')[0]}
           </span>
           <span className="max-w-48 truncate text-xs text-slate-500 dark:text-slate-400">
@@ -48,14 +48,14 @@ export default function MenuUsuario({ usuario }) {
             {usuario?.facultad ? ` · ${usuario.facultad}` : ''}
           </span>
         </span>
-        <Icon size={16} className="hidden text-slate-500 sm:block">
+        <Icon size={16} className="hidden text-polirent-cyan sm:block">
           {iconos.abajo}
         </Icon>
       </button>
       {abierto && (
         <div
           role="menu"
-          className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-xl bg-white py-1 shadow-xl ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-700"
+          className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-xl bg-polirent-surface py-1 shadow-xl ring-1 ring-polirent-cyan/25 dark:bg-slate-900 dark:ring-polirent-cyan/20"
         >
           <Link to={rutaInicio(usuario)} role="menuitem" onClick={cerrar} className={opcion}>
             <Icon size={16}>{iconos.gestion}</Icon> Mi panel

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import PenalizacionesAdmin from '../../components/admin/PenalizacionesAdmin.jsx'
+import { subtituloPaginaAdmin, tituloPaginaAdmin } from '../../components/dashboard/comunes.jsx'
 import { obtenerMensajeError } from '../../services/authService.js'
 import { listarPenalizaciones } from '../../services/penalizacionService.js'
 
@@ -11,13 +12,15 @@ export default function AdminPenalizaciones() {
     penalizaciones: [],
     total: 0,
     totalPendiente: 0,
+    totalEnRevision: 0,
   })
+  const [estadoConsulta, setEstadoConsulta] = useState('')
 
   useEffect(() => {
     const controlador = new AbortController()
     const { signal } = controlador
 
-    listarPenalizaciones({}, { signal })
+    listarPenalizaciones(estadoConsulta ? { estado: estadoConsulta } : {}, { signal })
       .then((respuesta) => {
         if (!signal.aborted) {
           setDatos({
@@ -26,6 +29,7 @@ export default function AdminPenalizaciones() {
             penalizaciones: respuesta.penalizaciones ?? [],
             total: respuesta.total ?? respuesta.penalizaciones?.length ?? 0,
             totalPendiente: respuesta.totalPendiente ?? 0,
+            totalEnRevision: respuesta.totalEnRevision ?? 0,
           })
         }
       })
@@ -40,23 +44,28 @@ export default function AdminPenalizaciones() {
       })
 
     return () => controlador.abort()
-  }, [version])
+  }, [version, estadoConsulta])
 
   const recargar = useCallback(() => {
     setDatos((actuales) => ({ ...actuales, cargando: true, error: '' }))
     setVersion((actual) => actual + 1)
   }, [])
 
+  const cambiarEstado = useCallback((estado) => {
+    setDatos((actuales) => ({ ...actuales, cargando: true, error: '' }))
+    setEstadoConsulta(estado)
+  }, [])
+
   return (
     <div className="space-y-6 motion-safe:animate-aparecer">
       <header>
-        <h1 className="text-3xl font-extrabold tracking-tight text-epn-900 dark:text-white">Gestión de penalizaciones</h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+        <h1 className={tituloPaginaAdmin}>Gestión de penalizaciones</h1>
+        <p className={subtituloPaginaAdmin}>
           Consulta, filtra y administra las penalizaciones registradas.
         </p>
       </header>
 
-      <PenalizacionesAdmin {...datos} onActualizar={recargar} />
+      <PenalizacionesAdmin {...datos} onActualizar={recargar} onCambiarEstado={cambiarEstado} />
     </div>
   )
 }

@@ -41,8 +41,14 @@ export const filtrarPrestamosAdmin = (prestamos, { busqueda = '', estado = '', e
 
 export const ESTADOS_ACTIVOS = ['pendiente', 'aprobado', 'entregado']
 // Mismas reglas que cancelarPrestamo en backend/src/controllers/prestamoController.js
-export const ESTADOS_CANCELABLES = ['pendiente', 'aprobado']
+export const ESTADOS_CANCELABLES = ['pendiente']
 export const puedeCancelar = (prestamo) => ESTADOS_CANCELABLES.includes(prestamo?.estado)
+export const mensajeSolicitudesActivas = (activas, maximo) => {
+  const disponibles = Math.max(0, maximo - activas)
+  return `Tienes ${activas} de ${maximo} solicitudes activas; puedes pedir ${disponibles} recurso${disponibles === 1 ? '' : 's'} más.`
+}
+export const mensajeMaximoSolicitudes = (maximo) =>
+  `Alcanzaste el máximo de ${maximo} solicitudes activas; cancela una solicitud pendiente, espera una respuesta o devuelve un recurso antes de solicitar otro.`
 // Mismo límite que solicitarPrestamo en backend/src/controllers/prestamoController.js
 export const mensajePrestamoActivo = (prestamo) => {
   const recurso = prestamo?.recurso?.nombre ? ` (${prestamo.recurso.nombre})` : ''
@@ -92,10 +98,31 @@ const DIA = 24 * 60 * 60 * 1000
 export const DIAS_MAX_PRESTAMO = 30
 export const MOTIVO_MAX = 300
 
-const inicioDelDia = (fecha) => new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate())
+const CORRECCIONES_ORTOGRAFICAS_TERMINOS = [
+  [/\bprestamo\b/gi, 'préstamo'],
+  [/\bprestamos\b/gi, 'préstamos'],
+  [/\bdevolucion\b/gi, 'devolución'],
+  [/\bpenalizacion\b/gi, 'penalización'],
+  [/\bpenalizaciones\b/gi, 'penalizaciones'],
+  [/\bdanado\b/gi, 'dañado'],
+  [/\bdanio\b/gi, 'daño'],
+  [/\bperdida\b/gi, 'pérdida'],
+  [/\basociacion\b/gi, 'asociación'],
+  [/\bpagaras\b/gi, 'pagarás'],
+  [/\bpodras\b/gi, 'podrás'],
+  [/\bmaximo\b/gi, 'máximo'],
+  [/\bdias\b/gi, 'días'],
+  [/\bdia\b/gi, 'día'],
+]
+
+export const normalizarOrtografiaTerminos = (texto = '') =>
+  CORRECCIONES_ORTOGRAFICAS_TERMINOS.reduce(
+    (resultado, [expresion, reemplazo]) => resultado.replace(expresion, reemplazo),
+    String(texto),
+  )
 
 /* 'YYYY-MM-DD' (valor de <input type="date">) en hora local */
-const desdeInput = (valor) => {
+export const desdeInput = (valor) => {
   const [anio, mes, dia] = valor.split('-').map(Number)
   return new Date(anio, mes - 1, dia)
 }
@@ -105,28 +132,57 @@ export const aValorInput = (fecha) =>
 
 export const sumarDias = (fecha, dias) => new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate() + dias)
 
-export const validarFechaDevolucion = (valor, hoy) => {
+export const normalizarFechaRetiro = (fecha, hora = '', ahora = new Date()) => {
+  const cierre = new Date(ahora)
+  cierre.setHours(18, 0, 0, 0)
+  return fecha === aValorInput(ahora) && !hora && ahora > cierre ? undefined : fecha || undefined
+}
+
+export const validarFechaDevolucion = (valor, hoyOMarca, horaRetiro = '', horaDevolucion = '') => {
   if (!valor) return 'Elige la fecha de devolución.'
   const fecha = desdeInput(valor)
   if (Number.isNaN(fecha.getTime())) return 'La fecha de devolución no es válida.'
-  if (fecha <= inicioDelDia(hoy)) return 'La fecha de devolución debe ser posterior a hoy.'
-  if (fecha > sumarDias(hoy, DIAS_MAX_PRESTAMO)) return `El préstamo no puede superar los ${DIAS_MAX_PRESTAMO} días.`
+
+  if (typeof hoyOMarca === 'string') {
+    if (horaRetiro && horaDevolucion
+      && valor === hoyOMarca
+      && horaDevolucion <= horaRetiro) {
+      return 'La hora de devolución debe ser posterior a la hora de entrega.'
+    }
+  }
   return ''
+}
+
+export const validarFechaEntrega = (valor) => {
+  if (!valor) return ''
+  const fecha = desdeInput(valor)
+  if (Number.isNaN(fecha.getTime())) return 'La fecha de retiro no es válida.'
+  return ''
+}
+
+export const obtenerProgramacionEntrega = (fecha = '', hora = '', ahora = new Date()) => {
+  if (fecha || hora) return { fecha, hora }
+  const apertura = new Date(ahora)
+  apertura.setHours(7, 0, 0, 0)
+  const cierre = new Date(ahora)
+  cierre.setHours(18, 0, 0, 0)
+  if (ahora < apertura) return { fecha: aValorInput(ahora), hora: '07:00' }
+  if (ahora <= cierre) return { fecha: aValorInput(ahora), hora: '' }
+  return { fecha: aValorInput(sumarDias(ahora, 1)), hora: '07:00' }
 }
 
 export const validarMotivo = (valor = '') =>
   valor.length > MOTIVO_MAX ? `El motivo no debe superar los ${MOTIVO_MAX} caracteres.` : ''
 
 /* El día elegido con la hora actual: así el día 30 cae justo en el límite que acepta el backend */
-export const fechaDevolucionISO = (valor, ahora = new Date()) => {
-  const fecha = desdeInput(valor)
-  fecha.setHours(ahora.getHours(), ahora.getMinutes(), ahora.getSeconds(), 0)
-  return fecha.toISOString()
+export const fechaDevolucionISO = (valor, _ahora = new Date()) => {
+  return valor
 }
 
 /* Préstamos en curso que deben devolverse en los próximos `dias` días (o ya vencidos) */
 export const devolucionesProximas = (prestamos, ahora, dias = 3) =>
-  prestamos.filter((p) => p.estado === 'entregado' && new Date(p.fechaDevolucion) - ahora <= dias * DIA)
+  prestamos.filter((p) => p.estado === 'entregado'
+    && new Date(p.fechaDevolucionProgramada ?? p.fechaDevolucion) - ahora <= dias * DIA)
 
 /* Días que faltan para la devolución (negativo si ya venció) */
 export const diasRestantes = (fecha, ahora) => Math.ceil((new Date(fecha) - ahora) / DIA)

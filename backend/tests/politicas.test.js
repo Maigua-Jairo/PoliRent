@@ -107,13 +107,13 @@ describe('Penalizaciones de una devolucion', () => {
 
     test('bueno con atraso: solo atraso', () => {
         const r = calcular('bueno', tarde(2))
-        expect(r.penalizaciones).toEqual([{tipo: 'atraso', monto: 10, dias: 2, descripcion: expect.any(String)}])
+        expect(r.penalizaciones).toEqual([{tipo: 'atraso', monto: 10, dias: 2, porcentaje: 10, etiqueta: 'atraso', formula: expect.stringContaining('= $10.00'), descripcion: expect.any(String)}])
         expect(r.total).toBe(10)
     })
 
     test('danado sin atraso: 20 %', () => {
         const r = calcular('danado', aTiempo)
-        expect(r.penalizaciones).toEqual([{tipo: 'danio', monto: 20, descripcion: 'Recurso devuelto danado'}])
+        expect(r.penalizaciones).toEqual([{tipo: 'danio', monto: 20, porcentaje: 20, etiqueta: 'dano', formula: '$100.00 x 1 unidad(es) x 20 % = $20.00', descripcion: 'Recurso devuelto danado'}])
     })
 
     test('danado con atraso: dano + atraso', () => {
@@ -122,21 +122,41 @@ describe('Penalizaciones de una devolucion', () => {
         expect(r.total).toBe(35)
     })
 
-    test('danado con mucho atraso: el total se recorta al precio', () => {
+    test('danado con mucho atraso: el atraso y el dano se suman aunque superen el precio', () => {
         const r = calcular('danado', tarde(25))
-        expect(r.penalizaciones.map(p => [p.tipo, p.monto])).toEqual([['danio', 20], ['atraso', 80]])
-        expect(r.total).toBe(100)
+        expect(r.penalizaciones.map(p => [p.tipo, p.monto])).toEqual([['danio', 20], ['atraso', 100]])
+        expect(r.total).toBe(120)
     })
 
     test('incompleto: 20 %', () => {
         const r = calcular('incompleto', aTiempo, 45)
-        expect(r.penalizaciones).toEqual([{tipo: 'danio', monto: 9, descripcion: 'Recurso devuelto incompleto'}])
+        expect(r.penalizaciones).toEqual([{tipo: 'danio', monto: 9, porcentaje: 20, etiqueta: 'incompleto', formula: '$45.00 x 1 unidad(es) x 20 % = $9.00', descripcion: 'Recurso devuelto incompleto'}])
     })
 
-    test('perdido: 100 % y no se suma atraso', () => {
-        const r = calcular('perdido', tarde(5), 250)
-        expect(r.penalizaciones).toEqual([{tipo: 'perdida', monto: 250, descripcion: 'Recurso perdido'}])
+    test('perdido a tiempo: 100 %', () => {
+        const r = calcular('perdido', aTiempo, 250)
+        expect(r.penalizaciones).toEqual([{tipo: 'perdida', monto: 250, porcentaje: 100, etiqueta: 'perdida', formula: '$250.00 x 1 unidad(es) x 100 % = $250.00', descripcion: 'Recurso perdido'}])
         expect(r.total).toBe(250)
+    })
+
+    test.each([
+        ['danado', 'danio', 149.99, 30, 3, 33],
+        ['incompleto', 'danio', 149.99, 30, 3, 33],
+        ['perdido', 'perdida', 6.5, 6.5, 0.13, 6.63]
+    ])('%s y una hora de atraso: suma ambas penalizaciones', (condicion, tipoCondicion, precio, montoCondicion, montoAtraso, total) => {
+        const fechaRetiro = ecuador('2026-11-10T10:15:00')
+        const fechaDevolucionProgramada = ecuador('2026-11-10T14:00:00')
+        const fechaDevolucionReal = ecuador('2026-11-10T14:01:00')
+        const r = calcularPenalizaciones({
+            precio, fechaRetiro, fechaDevolucion: fechaDevolucionProgramada,
+            fechaDevolucionReal, condicion
+        })
+
+        expect(r.penalizaciones.map(p => [p.tipo, p.monto])).toEqual([
+            [tipoCondicion, montoCondicion],
+            ['atraso', montoAtraso]
+        ])
+        expect(r.total).toBe(total)
     })
 
     test('sin precio no genera penalizaciones', () => {
@@ -162,9 +182,15 @@ describe('Terminos y condiciones', () => {
         expect(t.condiciones).toEqual(expect.arrayContaining([
             'Si el recurso se devuelve danado o incompleto, pagaras el 20 % de su precio.',
             'Si pierdes el recurso, debes reponerlo completo o pagar el 100 % de su precio.',
-            'La entrega y la devolucion solo se realizan entre las 07:00 y las 18:00 (hora de Ecuador).',
-            'Mientras tengas penalizaciones pendientes no podras solicitar nuevos recursos.'
+            'La entrega y la devolucion solo se realizan entre las 07:00 y las 18:00 (hora de Ecuador), de lunes a viernes: no se atiende los fines de semana.',
+            'Si el retiro y la devolucion son el mismo dia, el atraso se cobra por hora o fraccion: 2 % del precio por hora, hasta el 5 % el primer dia.',
+            'Mientras tengas penalizaciones pendientes no podras solicitar nuevos recursos.',
+            'Puedes tener como maximo 5 solicitudes activas (pendientes, aprobadas o entregadas) al mismo tiempo.'
         ]))
-        expect(t.condiciones).toHaveLength(6)
+        expect(t.condiciones).toHaveLength(10)
+        expect(t.condiciones).toContain(
+            'Si coinciden el atraso y una devolucion danada, incompleta o perdida, sus penalizaciones se suman; el tope del atraso no limita el monto por la condicion.'
+        )
+        expect(t.maxSolicitudesActivas).toBe(5)
     })
 })

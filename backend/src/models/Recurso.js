@@ -39,8 +39,22 @@ const RecursoSchema = new Schema({
         type: String,
         default: null
     },
-    // precio de reposicion en dolares: base para calcular las penalizaciones por atraso, dano o perdida
+    // precio de reposicion POR UNIDAD en dolares: base para calcular las penalizaciones por atraso, dano o perdida
     precio:{
+        type: Number,
+        min: 0,
+        default: 0
+    },
+    // unidades del recurso en el inventario (los recursos antiguos sin el campo valen 1).
+    // Las unidades libres se calculan con los prestamos activos (helpers/disponibilidadHelper.js), no se guardan
+    // 0 solo cuando se perdieron todas las unidades (el recurso queda en mantenimiento hasta reponerlo)
+    cantidad:{
+        type: Number,
+        min: 0,
+        default: 1
+    },
+    // unidades perdidas acumuladas (se descuentan de cantidad al registrar una perdida; los recursos antiguos cuentan 0)
+    cantidadPerdida:{
         type: Number,
         min: 0,
         default: 0

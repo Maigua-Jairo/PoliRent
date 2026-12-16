@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import Icon from '../Icon.jsx'
 import { icons } from '../auth/authStyles.jsx'
-import { CabeceraSeccion, Esqueleto, tarjeta } from '../dashboard/comunes.jsx'
+import { CabeceraSeccion, Esqueleto, tarjetaAdmin } from '../dashboard/comunes.jsx'
 import { solicitudesPorDia } from '../../utils/estadisticas.js'
 
 const RANGOS = [7, 14, 30]
@@ -42,18 +42,19 @@ export default function GraficoSolicitudes({ prestamos, ahora, cargando }) {
   const totalPeriodo = serie.reduce((suma, p) => suma + p.total, 0)
 
   return (
-    <section aria-labelledby="titulo-grafico-solicitudes" className={`${tarjeta} p-5`}>
+    <section aria-labelledby="titulo-grafico-solicitudes" className={`${tarjetaAdmin} p-5`}>
       <CabeceraSeccion
         id="titulo-grafico-solicitudes"
         titulo="Solicitudes por día"
         subtitulo={cargando ? undefined : `${totalPeriodo} en los últimos ${dias} días`}
+        tema="admin"
         enlace={
           <div className="relative">
             <select
               value={dias}
               onChange={(e) => setDias(Number(e.target.value))}
               aria-label="Rango de días"
-              className="appearance-none rounded-lg border border-slate-200 bg-white py-1.5 pr-8 pl-3 text-xs font-semibold text-slate-700 focus:border-brand-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="appearance-none rounded-lg border border-polirent-cyan/30 bg-white py-1.5 pr-8 pl-3 text-xs font-semibold text-polirent-deep focus:border-polirent-cyan focus:outline-none dark:border-polirent-cyan/30 dark:bg-slate-800 dark:text-slate-100"
             >
               {RANGOS.map((r) => (
                 <option key={r} value={r}>
@@ -61,7 +62,7 @@ export default function GraficoSolicitudes({ prestamos, ahora, cargando }) {
                 </option>
               ))}
             </select>
-            <Icon size={14} className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400">
+            <Icon size={14} className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-polirent-deep dark:text-polirent-cyan">
               {icons.chevron}
             </Icon>
           </div>
@@ -76,7 +77,7 @@ export default function GraficoSolicitudes({ prestamos, ahora, cargando }) {
             {/* cuadrícula y eje Y */}
             {[0, 0.25, 0.5, 0.75, 1].map((f) => (
               <g key={f}>
-                <line x1={MARGEN.izquierda} x2={ancho - MARGEN.derecha} y1={y(maximo * f)} y2={y(maximo * f)} className="stroke-slate-200 dark:stroke-slate-800" strokeWidth="1" />
+                <line x1={MARGEN.izquierda} x2={ancho - MARGEN.derecha} y1={y(maximo * f)} y2={y(maximo * f)} className="stroke-slate-300 dark:stroke-slate-700" strokeWidth="1" />
                 <text x={MARGEN.izquierda - 8} y={y(maximo * f)} textAnchor="end" dominantBaseline="middle" className="fill-slate-500 text-[11px] dark:fill-slate-400">
                   {Math.round(maximo * f)}
                 </text>
@@ -93,7 +94,7 @@ export default function GraficoSolicitudes({ prestamos, ahora, cargando }) {
             {/* área suave y línea */}
             <path
               d={`M${x(0)},${y(0)} ${serie.map((p, i) => `L${x(i)},${y(p.total)}`).join(' ')} L${x(serie.length - 1)},${y(0)} Z`}
-              className="fill-brand-500/10"
+              className="fill-polirent-cyan/15"
             />
             <polyline
               points={serie.map((p, i) => `${x(i)},${y(p.total)}`).join(' ')}
@@ -101,7 +102,7 @@ export default function GraficoSolicitudes({ prestamos, ahora, cargando }) {
               strokeWidth="2"
               strokeLinejoin="round"
               strokeLinecap="round"
-              className="stroke-brand-500"
+              className="stroke-polirent-cyan"
             />
             {puntoActivo && (
               <line x1={x(activo)} x2={x(activo)} y1={MARGEN.arriba} y2={y(0)} className="stroke-slate-300 dark:stroke-slate-600" strokeWidth="1" strokeDasharray="4 4" />
@@ -113,7 +114,7 @@ export default function GraficoSolicitudes({ prestamos, ahora, cargando }) {
                 cy={y(p.total)}
                 r={activo === i ? 6 : 4}
                 strokeWidth="2"
-                className="fill-brand-500 stroke-white dark:stroke-slate-900"
+                className="fill-polirent-cyan stroke-white dark:stroke-slate-900"
               />
             ))}
             {/* zonas de contacto más grandes que los puntos */}

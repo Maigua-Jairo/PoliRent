@@ -52,7 +52,8 @@ describe('Asistente: motor local', () => {
         ['como me registro', 'registro'],
         ['olvide mi contraseña', 'olvide_clave'],
         ['como cancelo mi solicitud', 'cancelar'],
-        ['por que no puedo pedir otro recurso', 'prestamo_unico'],
+        // la regla "un prestamo a la vez" se reemplazo por un maximo de solicitudes activas
+        ['por que no puedo pedir otro recurso', 'maximo_solicitudes'],
         ['¿Qué es PoliRent?', 'que_es']
     ])('"%s" es ayuda (%s)', (mensaje, id) => {
         const r = local(mensaje)
@@ -110,13 +111,24 @@ describe('POST /api/asistente', () => {
         expect(res.body.recomendaciones[0]).toMatchObject({recurso: {nombre: 'Kit Arduino Uno', categoria: 'tecnico'}, relevancia: 100, razon: expect.any(String)})
     })
 
-    test('a un estudiante con un prestamo activo le recuerda la regla de un prestamo a la vez', async () => {
+    // antes recordaba "un prestamo a la vez" con cualquier prestamo activo; ahora solo al llegar al maximo de solicitudes
+    test('a un estudiante en el maximo de solicitudes activas le recuerda el limite', async () => {
         jest.spyOn(Usuario, 'findById').mockReturnValue({select: () => Promise.resolve(ESTUDIANTE)})
         simularActivo({_id: 'p1', estado: 'entregado', recurso: {_id: 'r1', nombre: 'Laptop Dell'}})
+        jest.spyOn(Prestamo, 'countDocuments').mockResolvedValue(5)
         const res = await preguntar({mensaje: 'necesito algo para una exposicion'}, crearTokenJWT(ESTUDIANTE._id, 'estudiante'))
         expect(res.body.tipo).toBe('recomendacion')
         expect(res.body.prestamoActivo).toMatchObject({estado: 'entregado', recurso: {nombre: 'Laptop Dell'}})
-        expect(res.body.respuesta).toMatch(/préstamo en curso \(Laptop Dell\)/)
+        expect(res.body.respuesta).toMatch(/ya tienes 5 solicitudes activas, el máximo permitido \(5\)/)
+    })
+
+    test('con un prestamo activo pero bajo el maximo no agrega el aviso', async () => {
+        jest.spyOn(Usuario, 'findById').mockReturnValue({select: () => Promise.resolve(ESTUDIANTE)})
+        simularActivo({_id: 'p1', estado: 'entregado', recurso: {_id: 'r1', nombre: 'Laptop Dell'}})
+        jest.spyOn(Prestamo, 'countDocuments').mockResolvedValue(1)
+        const res = await preguntar({mensaje: 'necesito algo para una exposicion'}, crearTokenJWT(ESTUDIANTE._id, 'estudiante'))
+        expect(res.body.tipo).toBe('recomendacion')
+        expect(res.body.respuesta).not.toMatch(/máximo permitido/)
     })
 
     test('un token invalido responde 401 como el resto de rutas', async () => {
@@ -206,7 +218,7 @@ describe('Asistente: penalizaciones, horario y deuda', () => {
     test('responderDeuda con deuda y atraso en curso', () => {
         const r = responderDeuda('cuanto debo?', {totalAdeudado: 12.5, totalAtrasoEnCurso: 3})
         expect(r).toMatchObject({tipo: 'ayuda', preguntaFrecuente: 'deuda', seguro: true, recomendaciones: []})
-        expect(r.respuesta).toMatch(/^Tienes \$12\.50 en penalizaciones pendientes; además, tu atraso actual acumula \$3\.00/)
+        expect(r.respuesta).toBe('Tienes penalizaciones pendientes por $12.50. En revisión: $0.00. Además, tu atraso actual acumula $3.00. Debes realizar el pago para solicitar otro recurso.')
     })
 
     test('responderDeuda sin deuda', () => {
@@ -223,17 +235,21 @@ describe('Asistente: penalizaciones, horario y deuda', () => {
         expect(responderDeuda('como reservo un proyector', {totalAdeudado: 5, totalAtrasoEnCurso: 0})).toBeNull()
     })
 
-    test('POST /api/asistente responde la deuda real del estudiante sin llamar a Gemini', async () => {
+    test('POST /api/asistente responde cuantas penalizaciones tiene el estudiante con datos reales sin llamar a Gemini', async () => {
         process.env.GEMINI_API_KEY = 'clave-de-prueba'
         global.fetch = jest.fn()
         jest.spyOn(Usuario, 'findById').mockReturnValue({select: () => Promise.resolve(ESTUDIANTE)})
         simularActivo(null)
-        jest.spyOn(Penalizacion, 'find').mockReturnValue(consulta([{monto: 20}, {monto: 5}]))
+        jest.spyOn(Penalizacion, 'find').mockReturnValue(consulta([
+            {monto: 20, estado: 'pendiente', tipo: 'atraso', recurso: {nombre: 'Proyector'}},
+            {monto: 5, estado: 'en_revision', tipo: 'danio', descripcion: 'Recurso devuelto danado', recurso: {nombre: 'Esfero'}}
+        ]))
         jest.spyOn(Prestamo, 'find').mockReturnValue(consulta([]))
-        const res = await preguntar({mensaje: '¿Cuánto debo?'}, crearTokenJWT(ESTUDIANTE._id, 'estudiante'))
+        const res = await preguntar({mensaje: '¿Cuántas penalizaciones tengo?'}, crearTokenJWT(ESTUDIANTE._id, 'estudiante'))
         expect(res.status).toBe(200)
         expect(res.body).toMatchObject({tipo: 'ayuda', motor: 'local', recomendaciones: [], prestamoActivo: null})
-        expect(res.body.respuesta).toMatch(/Tienes \$25\.00 en penalizaciones pendientes/)
+        expect(res.body.respuesta).toMatch(/^Tienes 1 penalización pendiente por \$20\.00: Proyector \(atraso\) \$20\.00\./)
+        expect(res.body.respuesta).toMatch(/En revisión: \$5\.00 \(comprobante enviado/)
         expect(global.fetch).not.toHaveBeenCalled()
     })
 
@@ -248,7 +264,7 @@ describe('Asistente: penalizaciones, horario y deuda', () => {
         global.fetch = jest.fn().mockResolvedValue(respuestaGemini({tipo: 'recomendacion', respuesta: 'Te sirve el proyector.', recursos: [CATALOGO[0]._id]}))
         jest.spyOn(Usuario, 'findById').mockReturnValue({select: () => Promise.resolve(ESTUDIANTE)})
         simularActivo(null)
-        jest.spyOn(Penalizacion, 'find').mockReturnValue(consulta([{monto: 9}]))
+        jest.spyOn(Penalizacion, 'find').mockReturnValue(consulta([{monto: 9, estado: 'pendiente'}]))
         jest.spyOn(Prestamo, 'find').mockReturnValue(consulta([]))
         const res = await preguntar({mensaje: 'tengo que exponer mi tesis'}, crearTokenJWT(ESTUDIANTE._id, 'estudiante'))
         expect(res.body.motor).toBe('gemini')

@@ -7,7 +7,7 @@ export default function BienvenidaAdmin({ usuario }) {
   return (
     <section
       aria-labelledby="titulo-bienvenida-admin"
-      className="relative h-full overflow-hidden rounded-2xl bg-linear-to-br from-epn-950 via-epn-900 to-epn-800 px-6 py-7 text-white shadow-lg sm:px-8 dark:from-slate-900 dark:via-epn-950 dark:to-epn-900 dark:ring-1 dark:ring-slate-800"
+      className="relative h-full overflow-hidden rounded-2xl bg-linear-to-br from-polirent-deep via-[#01384f] to-[#012b3a] px-6 py-7 text-white shadow-lg shadow-polirent-deep/20 ring-1 ring-polirent-cyan/20 sm:px-8 dark:from-[#012b3a] dark:via-[#012434] dark:to-[#011c29] dark:ring-polirent-cyan/25"
     >
       <svg
         className="pointer-events-none absolute right-0 bottom-0 h-3/4 w-full text-white/5 sm:w-3/4"
@@ -19,15 +19,16 @@ export default function BienvenidaAdmin({ usuario }) {
         <path d="M0 100 70 55l30 12 60-52 25 15 20-12 55 40 60 15v27z" />
         <path d="M60 100 140 48l40 20 50-30 90 62z" opacity="0.6" />
       </svg>
-      <div className="pointer-events-none absolute -top-24 -right-16 h-64 w-64 rounded-full bg-brand-500/25 blur-3xl" aria-hidden="true" />
+      <div className="pointer-events-none absolute -top-24 -right-16 h-64 w-64 rounded-full bg-polirent-cyan/30 blur-3xl" aria-hidden="true" />
+      <div className="pointer-events-none absolute -right-12 bottom-0 h-36 w-36 rounded-full bg-polirent-pink/15 blur-3xl" aria-hidden="true" />
 
       <div className="relative flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
         <div className="max-w-xl">
-          <p className="text-xs font-bold tracking-widest text-slate-300 uppercase">Panel de administración</p>
-          <h1 id="titulo-bienvenida-admin" className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">
+          <p className="text-xs font-bold tracking-widest text-polirent-cyan uppercase">Panel de administración</p>
+          <h1 id="titulo-bienvenida-admin" className="mt-2 text-3xl font-extrabold tracking-tight text-polirent-cyan sm:text-4xl">
             ¡Hola, {nombre}!
           </h1>
-          <p className="mt-3 text-sm leading-relaxed text-slate-200 sm:text-base">
+          <p className="mt-3 text-sm leading-relaxed text-slate-300 sm:text-base">
             Aquí puedes gestionar los recursos, las solicitudes y el uso de la plataforma de forma eficiente y segura.
           </p>
           <a

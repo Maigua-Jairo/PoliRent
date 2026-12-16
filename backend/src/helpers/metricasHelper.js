@@ -1,5 +1,6 @@
 // Metricas de reposicion e inventario (funciones puras, sin base de datos)
 import {MS_DIA} from './politicasHelper.js'
+import {componentesDe, montoEnEstados} from './penalizacionCompuestaHelper.js'
 
 const USADOS = ['entregado', 'devuelto']
 const DIAS_OCUPACION = 30
@@ -52,10 +53,14 @@ const recursosParaReponer = (recursos, prestamos, ahora = new Date(), limite = 1
             const suyos = porRecurso.get(String(r._id)) ?? []
             const devueltos = suyos.filter(p => p.estado === 'devuelto')
             const danos = devueltos.filter(p => CONDICIONES_DANO.includes(condicionDe(p))).length
-            const perdidas = devueltos.filter(p => condicionDe(p) === 'perdido').length
+            const perdidasPrestamos = devueltos.filter(p => condicionDe(p) === 'perdido')
+            // unidades a reponer: cantidadPerdida del recurso; para perdidas anteriores a ese campo, las unidades de esos prestamos
+            const unidadesPerdidas = Number(r.cantidadPerdida) > 0
+                ? Number(r.cantidadPerdida)
+                : perdidasPrestamos.reduce((s, p) => s + (p.devolucion?.cantidadPerdida ?? p.cantidad ?? 1), 0)
             const ocupacion30Dias = ocupacion(suyos, ahora)
             const razones = []
-            if(perdidas > 0) razones.push('perdido')
+            if(unidadesPerdidas > 0) razones.push('perdido')
             if(danos > 0) razones.push('danos_frecuentes')
             if(ocupacion30Dias >= UMBRAL_ALTA_DEMANDA) razones.push('alta_demanda')
             if(r.estado === 'mantenimiento') razones.push('en_mantenimiento')
@@ -64,6 +69,7 @@ const recursosParaReponer = (recursos, prestamos, ahora = new Date(), limite = 1
                 vecesPrestado: suyos.filter(p => USADOS.includes(p.estado)).length,
                 ocupacion30Dias,
                 incidentes: devueltos.filter(p => condicionDe(p) && condicionDe(p) !== 'bueno').length,
+                unidadesPerdidas,
                 razones,
                 urgencia: razones.reduce((s, razon) => s + PESO_RAZON[razon], 0)
             }
@@ -77,21 +83,88 @@ const recursosParaReponer = (recursos, prestamos, ahora = new Date(), limite = 1
 
 // resumen de penalizaciones por estado y monto por tipo (las anuladas no suman monto por tipo)
 const resumenPenalizaciones = (penalizaciones) => {
-    const deEstado = (estado) => penalizaciones.filter(p => p.estado === estado)
-    const monto = (lista) => redondear2(lista.reduce((s, p) => s + (Number(p.monto) || 0), 0))
-    const vigentes = penalizaciones.filter(p => p.estado !== 'anulada')
+    const deEstado = (estado) => penalizaciones.filter(p => componentesDe(p).some(c => c.estado === estado))
+    const monto = (lista, estados = null) => redondear2(lista.reduce((total, p) => total + componentesDe(p)
+        .filter(c => estados ? estados.includes(c.estado) : c.estado !== 'anulada')
+        .reduce((s, c) => s + (Number(c.monto) || 0), 0), 0))
+    const montoPorTipo = (tipo) => redondear2(penalizaciones.reduce((total, p) => total + componentesDe(p)
+        .filter(c => c.tipo === tipo && c.estado !== 'anulada')
+        .reduce((s, c) => s + (Number(c.monto) || 0), 0), 0))
     return {
-        pendientes: {cantidad: deEstado('pendiente').length, monto: monto(deEstado('pendiente'))},
+        pendientes: {cantidad: deEstado('pendiente').length, monto: monto(penalizaciones, ['pendiente'])},
         // comprobante subido, a la espera de que el administrador lo revise
-        enRevision: {cantidad: deEstado('en_revision').length, monto: monto(deEstado('en_revision'))},
-        pagadas: {cantidad: deEstado('pagada').length, monto: monto(deEstado('pagada'))},
+        enRevision: {cantidad: deEstado('en_revision').length, monto: monto(penalizaciones, ['en_revision'])},
+        pagadas: {cantidad: deEstado('pagada').length, monto: monto(penalizaciones, ['pagada'])},
         anuladas: {cantidad: deEstado('anulada').length},
+        parciales: {cantidad: penalizaciones.filter(p => p.estado === 'parcial').length},
         montoPorTipo: {
-            atraso: monto(vigentes.filter(p => p.tipo === 'atraso')),
-            danio: monto(vigentes.filter(p => p.tipo === 'danio')),
-            perdida: monto(vigentes.filter(p => p.tipo === 'perdida'))
+            atraso: montoPorTipo('atraso'),
+            danio: montoPorTipo('danio'),
+            perdida: montoPorTipo('perdida')
         }
     }
 }
 
-export {ocupacion, recursosParaReponer, resumenPenalizaciones, UMBRAL_ALTA_DEMANDA, DIAS_OCUPACION}
+// porcentajes con 1 decimal que suman exactamente 100 (metodo del mayor residuo)
+const porcentajes = (montos) => {
+    const total = montos.reduce((s, m) => s + m, 0)
+    if(total <= 0) return montos.map(() => 0)
+    const decimas = montos.map(m => m / total * 1000)
+    const base = decimas.map(Math.floor)
+    let faltan = 1000 - base.reduce((s, d) => s + d, 0)
+    const orden = decimas.map((d, i) => [d - base[i], i]).sort((a, b) => b[0] - a[0])
+    for(const [, i] of orden){
+        if(faltan <= 0) break
+        base[i] += 1
+        faltan -= 1
+    }
+    return base.map(d => d / 10)
+}
+
+// agrupa las pagadas por `clave`, ordena de mayor a menor monto y agrega el porcentaje del total recaudado
+const agruparRecaudo = (pagadas, clave, describir) => {
+    const grupos = new Map()
+    for(const p of pagadas){
+        const k = clave(p)
+        const g = grupos.get(k) ?? {cantidad: 0, monto: 0}
+        g.cantidad += 1
+        g.monto = redondear2(g.monto + (Number(p.monto) || 0))
+        grupos.set(k, g)
+    }
+    const lista = [...grupos.entries()]
+        .map(([k, g]) => ({...describir(k), cantidad: g.cantidad, monto: g.monto}))
+        .sort((a, b) => b.monto - a.monto || b.cantidad - a.cantidad)
+    const pct = porcentajes(lista.map(g => g.monto))
+    return lista.map((g, i) => ({...g, porcentaje: pct[i]}))
+}
+
+// dinero recaudado (solo penalizaciones pagadas) en total, por recurso y por tipo.
+// `recursos`: Map id -> {nombre}. Ej.: de $100 recaudados, $25 (25 %) fueron por el balon de voley
+const recaudado = (penalizaciones, recursos = new Map()) => {
+    const gruposPagados = penalizaciones
+        .map(p => ({...p, monto: montoEnEstados(p, ['pagada'])}))
+        .filter(p => p.monto > 0)
+    const pagadasPorTipo = penalizaciones.flatMap(p => componentesDe(p)
+        .filter(componente => componente.estado === 'pagada')
+        .map(componente => ({...componente, recurso: p.recurso})))
+    return {
+        total: redondear2(gruposPagados.reduce((s, p) => s + p.monto, 0)),
+        porRecurso: agruparRecaudo(gruposPagados, p => String(p.recurso?._id ?? p.recurso ?? ''), (id) => ({
+            recurso: id || null,
+            nombre: recursos.get(id)?.nombre ?? 'Recurso eliminado'
+        })),
+        porTipo: agruparRecaudo(pagadasPorTipo, p => p.tipo, (tipo) => ({tipo}))
+    }
+}
+
+// unidades del inventario: por estado del recurso (cantidad actual) mas las perdidas; porEstado + perdidas = total
+const unidadesInventario = (recursos) => {
+    const cantidad = (r) => Number.isInteger(r.cantidad) && r.cantidad >= 0 ? r.cantidad : 1
+    const porEstado = {}
+    for(const r of recursos) porEstado[r.estado] = (porEstado[r.estado] ?? 0) + cantidad(r)
+    const perdidas = recursos.reduce((s, r) => s + (Number(r.cantidadPerdida) || 0), 0)
+    const actuales = Object.values(porEstado).reduce((s, n) => s + n, 0)
+    return {total: actuales + perdidas, porEstado, perdidas}
+}
+
+export {ocupacion, recursosParaReponer, unidadesInventario, resumenPenalizaciones, recaudado, porcentajes, UMBRAL_ALTA_DEMANDA, DIAS_OCUPACION}

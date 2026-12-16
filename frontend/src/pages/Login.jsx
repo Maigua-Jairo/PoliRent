@@ -5,7 +5,7 @@ import AuthLayout, { Field } from '../components/auth/AuthLayout.jsx'
 import { btnPrimary, inputClass } from '../components/auth/authStyles.jsx'
 import PasswordInput from '../components/auth/PasswordInput.jsx'
 import Alerta from '../components/Alerta.jsx'
-import { DOMINIO_INSTITUCIONAL, regla, validarCorreoEPN } from '../utils/validaciones.js'
+import { regla, validarContrasenaLogin, validarCorreoLogin } from '../utils/validaciones.js'
 import { iniciarSesion, obtenerMensajeError } from '../services/authService.js'
 import { rutaInicio, useAuthStore } from '../store/authStore.js'
 
@@ -41,7 +41,7 @@ export default function Login() {
   return (
     <AuthLayout
       title="Iniciar sesión"
-      subtitle="Ingresa con tu cuenta institucional para gestionar tus préstamos."
+      subtitle="Ingresa con tu cuenta de PoliRent para gestionar tus préstamos."
       footer={
         <>
           ¿Aún no tienes cuenta?{' '}
@@ -59,16 +59,16 @@ export default function Login() {
         {!errorServidor && <Alerta tipo="exito">{mensajeExito}</Alerta>}
         <Alerta>{errorServidor}</Alerta>
 
-        <Field id="correo" label="Correo institucional" icon="mail" error={errors.correo?.message}>
+        <Field id="correo" label="Correo electrónico" icon="mail" error={errors.correo?.message}>
           <input
             id="correo"
             type="email"
             autoComplete="email"
-            placeholder={`usuario${DOMINIO_INSTITUCIONAL}`}
+            placeholder="usuario@ejemplo.com"
             aria-invalid={!!errors.correo}
             aria-describedby={errors.correo ? 'correo-error' : undefined}
             className={inputClass(errors.correo)}
-            {...register('correo', { validate: regla(validarCorreoEPN) })}
+            {...register('correo', { validate: regla(validarCorreoLogin) })}
           />
         </Field>
 
@@ -78,7 +78,8 @@ export default function Login() {
             autoComplete="current-password"
             placeholder="••••••••"
             error={errors.contrasena?.message}
-            {...register('contrasena', { required: 'La contraseña es obligatoria.' })}
+            {...register('contrasena', { validate: regla(validarContrasenaLogin) })}
+            maxLength={72}
           />
         </Field>
 

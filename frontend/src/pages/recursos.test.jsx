@@ -17,8 +17,8 @@ vi.mock('../services/recursoService.js', async (importOriginal) => ({
 }))
 
 const RECURSOS = [
-  { _id: 'a1', nombre: 'Kit Arduino Uno', descripcion: 'Placa y sensores', categoria: 'tecnico', estado: 'disponible', imagen: '' },
-  { _id: 'b2', nombre: 'Balón de fútbol', descripcion: '', categoria: 'recreativo', estado: 'prestado', imagen: '' },
+  { _id: 'a1', nombre: 'Kit Arduino Uno', descripcion: 'Placa y sensores', categoria: 'tecnico', estado: 'disponible', precio: 99.99, imagen: '' },
+  { _id: 'b2', nombre: 'Balón de fútbol', descripcion: '', categoria: 'recreativo', estado: 'prestado', precio: 25, imagen: '' },
 ]
 
 const renderEn = (ruta) =>
@@ -52,6 +52,21 @@ describe('Catálogo público (HU-006/007)', () => {
     const tarjeta = screen.getByRole('link', { name: 'Balón de fútbol' }).closest('article')
     expect(tarjeta).toHaveTextContent('Recreativo')
     expect(tarjeta).toHaveTextContent('Prestado')
+    expect(tarjeta).toHaveTextContent('Precio:')
+    expect(tarjeta).toHaveTextContent('$25,00')
+  })
+
+  test('muestra la imagen completa dentro de una proporción fija en el catálogo', async () => {
+    recursoService.listarRecursos.mockResolvedValue({
+      total: 1,
+      recursos: [{ ...RECURSOS[0], imagen: 'https://ejemplo.test/arduino.jpg' }],
+    })
+    renderEn('/recursos')
+
+    const imagen = await screen.findByRole('img', { name: 'Kit Arduino Uno' })
+    expect(imagen).toHaveAttribute('src', 'https://ejemplo.test/arduino.jpg')
+    expect(imagen).toHaveClass('object-contain', 'h-full', 'w-full')
+    expect(imagen.parentElement).toHaveClass('aspect-[4/3]')
   })
 
   test('filtra por categoría (también desde la URL)', async () => {
@@ -128,7 +143,7 @@ describe('Gestión de recursos (HU-003)', () => {
     recursoService.crearRecurso.mockResolvedValue({ msg: 'Recurso registrado correctamente' })
     renderEn('/admin/recursos/nuevo')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Registrar recurso' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
     expect(await screen.findByText('El nombre es obligatorio.')).toBeInTheDocument()
     expect(screen.getByText('Selecciona una categoría.')).toBeInTheDocument()
     expect(recursoService.crearRecurso).not.toHaveBeenCalled()
@@ -136,6 +151,9 @@ describe('Gestión de recursos (HU-003)', () => {
     const imagen = new File(['x'], 'kit.png', { type: 'image/png' })
     await userEvent.type(screen.getByLabelText('Nombre'), 'Multímetro digital')
     await userEvent.selectOptions(screen.getByLabelText('Categoría'), 'tecnico')
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
     await userEvent.upload(screen.getByLabelText('Seleccionar imagen'), imagen)
     await userEvent.click(screen.getByRole('button', { name: 'Registrar recurso' }))
 
@@ -150,6 +168,11 @@ describe('Gestión de recursos (HU-003)', () => {
   test('rechaza imágenes que no son JPG, PNG o WEBP', async () => {
     sesion('administrador')
     renderEn('/admin/recursos/nuevo')
+    await userEvent.type(screen.getByLabelText('Nombre'), 'Multímetro digital')
+    await userEvent.selectOptions(screen.getByLabelText('Categoría'), 'tecnico')
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
     const pdf = new File(['x'], 'manual.pdf', { type: 'application/pdf' })
     await userEvent.upload(screen.getByLabelText('Seleccionar imagen'), pdf, { applyAccept: false })
     await userEvent.click(screen.getByRole('button', { name: 'Registrar recurso' }))

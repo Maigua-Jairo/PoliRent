@@ -20,7 +20,9 @@ axiosClient.interceptors.response.use(
   (response) => response,
   (error) => {
     const conToken = Boolean(error.config?.headers?.Authorization)
-    if (error.response?.status === 401 && conToken) useAuthStore.getState().cerrarSesion()
+    const ruta = error.config?.url?.split('?')[0]?.replace(/\/+$/, '')
+    const esLogin = ruta?.endsWith('/api/login')
+    if (error.response?.status === 401 && conToken && !esLogin) useAuthStore.getState().cerrarSesion()
     return Promise.reject(error)
   },
 )

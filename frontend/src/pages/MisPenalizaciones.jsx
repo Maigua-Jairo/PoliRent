@@ -1,21 +1,28 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import Alerta from '../components/Alerta.jsx'
+import Icon from '../components/Icon.jsx'
 import { TarjetaResumen } from '../components/dashboard/Resumen.jsx'
-import { Esqueleto, tarjeta } from '../components/dashboard/comunes.jsx'
+import {
+  cabeceraTablaPanel,
+  Esqueleto,
+  subtituloPaginaPanel,
+  tarjetaPanel,
+  tituloPaginaPanel,
+  tituloSeccionPanel,
+} from '../components/dashboard/comunes.jsx'
 import { iconos } from '../components/layout/iconos.jsx'
+import DialogoComprobante from '../components/DialogoComprobante.jsx'
 import { obtenerMensajeError } from '../services/authService.js'
 import { consultarMisPenalizaciones } from '../services/penalizacionService.js'
-
-const ETIQUETAS_TIPO = {
-  atraso: 'Atraso',
-  danio: 'Daño',
-  perdida: 'Pérdida',
-}
+import { etiquetaTipoPenalizacion } from '../utils/penalizaciones.js'
 
 const ETIQUETAS_ESTADO = {
   pendiente: 'Pendiente',
+  en_revision: 'En revisión',
   pagada: 'Pagada',
   anulada: 'Anulada',
+  parcial: 'Parcial',
 }
 
 const formatearMoneda = (monto) =>
@@ -26,7 +33,12 @@ const formatearFecha = (fecha) => {
   const valor = new Date(fecha)
   return Number.isNaN(valor.getTime())
     ? '—'
-    : new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeZone: 'UTC' }).format(valor)
+    : new Intl.DateTimeFormat('es-EC', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(valor)
 }
 
 export default function MisPenalizaciones() {
@@ -36,10 +48,13 @@ export default function MisPenalizaciones() {
     error: '',
     total: 0,
     totalAdeudado: 0,
+    totalEnRevision: 0,
     totalAtrasoEnCurso: 0,
     atrasoEnCurso: [],
     penalizaciones: [],
   })
+  const [penalizacionComprobante, setPenalizacionComprobante] = useState(null)
+  const [mensajeExito, setMensajeExito] = useState('')
 
   useEffect(() => {
     const controlador = new AbortController()
@@ -53,6 +68,7 @@ export default function MisPenalizaciones() {
             error: '',
             total: respuesta.total ?? respuesta.penalizaciones?.length ?? 0,
             totalAdeudado: respuesta.totalAdeudado ?? 0,
+            totalEnRevision: respuesta.totalEnRevision ?? 0,
             totalAtrasoEnCurso: respuesta.totalAtrasoEnCurso ?? 0,
             atrasoEnCurso: respuesta.atrasoEnCurso ?? [],
             penalizaciones: respuesta.penalizaciones ?? [],
@@ -81,34 +97,43 @@ export default function MisPenalizaciones() {
     {
       titulo: 'Total adeudado',
       valor: formatearMoneda(datos.totalAdeudado),
-      detalle: 'penalizaciones pendientes',
+      detalle: 'pendientes y en revisión',
       icono: iconos.bolsa,
-      tono: 'bg-red-500 shadow-red-500/30',
+      tono: 'bg-polirent-deep text-white shadow-polirent-deep/30',
     },
     {
       titulo: 'Atraso en curso',
       valor: formatearMoneda(datos.totalAtrasoEnCurso),
       detalle: `${datos.atrasoEnCurso.length} ${datos.atrasoEnCurso.length === 1 ? 'préstamo vencido' : 'préstamos vencidos'}`,
       icono: iconos.reloj,
-      tono: 'bg-amber-500 shadow-amber-500/30',
+      tono: 'bg-polirent-cyan text-[#012434] shadow-polirent-cyan/30',
     },
     {
       titulo: 'Penalizaciones registradas',
       valor: datos.total,
       detalle: 'en tu historial',
       icono: iconos.historial,
-      tono: 'bg-brand-500 shadow-brand-500/30',
+      tono: 'bg-polirent-pink text-polirent-deep shadow-polirent-pink/30',
+    },
+    {
+      titulo: 'En revisión',
+      valor: formatearMoneda(datos.totalEnRevision),
+      detalle: 'comprobantes pendientes de verificación',
+      icono: iconos.reloj,
+      tono: 'bg-polirent-lime text-polirent-deep shadow-polirent-lime/30',
     },
   ]
 
   return (
     <div className="space-y-6 motion-safe:animate-aparecer">
       <header>
-        <h1 className="text-3xl font-extrabold tracking-tight text-epn-900 dark:text-white">Mis penalizaciones</h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+        <h1 className={tituloPaginaPanel}>Mis penalizaciones</h1>
+        <p className={subtituloPaginaPanel}>
           Revisa tus saldos pendientes, atrasos en curso y el historial de penalizaciones.
         </p>
       </header>
+
+      {mensajeExito && <Alerta tipo="exito">{mensajeExito}</Alerta>}
 
       {datos.error ? (
         <div className="space-y-3">
@@ -116,22 +141,22 @@ export default function MisPenalizaciones() {
           <button
             type="button"
             onClick={reintentar}
-            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-brand-600"
+            className="rounded-lg bg-polirent-deep px-4 py-2 text-sm font-semibold text-white hover:bg-[#01384f] focus-visible:outline-2 focus-visible:outline-polirent-cyan dark:bg-polirent-cyan dark:text-[#012434] dark:hover:bg-[#68d2e3]"
           >
             Reintentar
           </button>
         </div>
       ) : (
         <>
-          <section aria-label="Resumen de penalizaciones" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <section aria-label="Resumen de penalizaciones" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {metricas.map((metrica) => (
               <TarjetaResumen key={metrica.titulo} {...metrica} cargando={datos.cargando} />
             ))}
           </section>
 
-          <section aria-labelledby="titulo-atrasos-en-curso" className={`${tarjeta} overflow-hidden`}>
+          <section aria-labelledby="titulo-atrasos-en-curso" className={`${tarjetaPanel} overflow-hidden`}>
             <div className="p-5">
-              <h2 id="titulo-atrasos-en-curso" className="text-lg font-bold text-epn-900 dark:text-white">
+              <h2 id="titulo-atrasos-en-curso" className={tituloSeccionPanel}>
                 Atrasos en curso
               </h2>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -149,9 +174,9 @@ export default function MisPenalizaciones() {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[560px] text-left text-sm">
                   <caption className="sr-only">Préstamos con atraso y monto acumulado</caption>
-                  <thead className="bg-slate-50 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  <thead className={`text-xs font-bold ${cabeceraTablaPanel}`}>
                     <tr>
-                      {['Recurso', 'Días de atraso', 'Monto acumulado'].map((columna) => (
+                      {['Recurso', 'Precio del recurso', 'Días de atraso', 'Monto acumulado'].map((columna) => (
                         <th key={columna} scope="col" className="px-5 py-3">{columna}</th>
                       ))}
                     </tr>
@@ -159,8 +184,13 @@ export default function MisPenalizaciones() {
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {datos.atrasoEnCurso.map((atraso) => (
                       <tr key={atraso.prestamo} className="text-slate-700 dark:text-slate-300">
-                        <td className="px-5 py-3 font-medium text-epn-900 dark:text-white">
+                        <td className="px-5 py-3 font-medium text-polirent-deep dark:text-white">
                           {atraso.recurso?.nombre ?? 'Recurso eliminado'}
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-3">
+                          {Number(atraso.recurso?.precio) > 0
+                            ? formatearMoneda(atraso.recurso.precio)
+                            : 'Sin precio registrado'}
                         </td>
                         <td className="px-5 py-3">{atraso.diasAtraso}</td>
                         <td className="px-5 py-3 font-semibold">{formatearMoneda(atraso.montoAcumulado)}</td>
@@ -172,9 +202,9 @@ export default function MisPenalizaciones() {
             )}
           </section>
 
-          <section aria-labelledby="titulo-historial-penalizaciones" className={`${tarjeta} overflow-hidden`}>
+          <section aria-labelledby="titulo-historial-penalizaciones" className={`${tarjetaPanel} overflow-hidden`}>
             <div className="p-5">
-              <h2 id="titulo-historial-penalizaciones" className="text-lg font-bold text-epn-900 dark:text-white">
+              <h2 id="titulo-historial-penalizaciones" className={tituloSeccionPanel}>
                 Historial de penalizaciones
               </h2>
             </div>
@@ -186,33 +216,67 @@ export default function MisPenalizaciones() {
             ) : !datos.penalizaciones.length ? (
               <p className="px-5 pb-5 text-sm text-slate-500 dark:text-slate-400">Aún no tienes penalizaciones registradas.</p>
             ) : (
-              <div className="max-h-[36rem] overflow-auto">
-                <table className="w-full min-w-[1040px] text-left text-sm">
+              <div className="max-h-[36rem] overflow-y-auto overflow-x-hidden">
+                <table className="w-full table-fixed text-left text-xs">
                   <caption className="sr-only">Historial de penalizaciones del estudiante</caption>
-                  <thead className="sticky top-0 bg-slate-50 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  <colgroup>
+                    <col className="w-[4%]" />
+                    <col className="w-[10%]" />
+                    <col className="w-[12%]" />
+                    <col className="w-[9%]" />
+                    <col className="w-[11%]" />
+                    <col className="w-[19%]" />
+                    <col className="w-[8%]" />
+                    <col className="w-[9%]" />
+                    <col className="w-[10%]" />
+                    <col className="w-[8%]" />
+                  </colgroup>
+                  <thead className={`sticky top-0 text-xs font-bold ${cabeceraTablaPanel}`}>
                     <tr>
-                      {['ID', 'Fecha', 'Recurso', 'Tipo', 'Días', 'Descripción', 'Monto', 'Estado', 'Fecha de pago', 'Motivo de anulación'].map((columna) => (
-                        <th key={columna} scope="col" className="px-4 py-3">{columna}</th>
+                      {['ID', 'Fecha', 'Recurso', 'Precio del recurso', 'Tipo', 'Descripción', 'Monto', 'Estado', 'Fecha de pago', 'Acciones'].map((columna) => (
+                        <th
+                          key={columna}
+                          scope="col"
+                          className={`break-words px-1 py-3 ${columna === 'Acciones' ? 'whitespace-nowrap' : ''}`}
+                        >
+                          {columna}
+                        </th>
                       ))}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {datos.penalizaciones.map((penalizacion, indice) => (
                       <tr key={penalizacion._id} className="align-top text-slate-700 dark:text-slate-300">
-                        <td className="px-4 py-3">{indice + 1}</td>
-                        <td className="whitespace-nowrap px-4 py-3">{formatearFecha(penalizacion.createdAt)}</td>
-                        <td className="px-4 py-3 font-medium text-epn-900 dark:text-white">
+                        <td className="break-words px-1 py-3">{indice + 1}</td>
+                        <td className="whitespace-nowrap px-1 py-3">{formatearFecha(penalizacion.fechaRegistro ?? penalizacion.createdAt)}</td>
+                        <td className="break-words px-1 py-3 font-medium text-polirent-deep dark:text-white">
                           {penalizacion.recurso?.nombre ?? 'Recurso eliminado'}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">{ETIQUETAS_TIPO[penalizacion.tipo] ?? penalizacion.tipo}</td>
-                        <td className="px-4 py-3">{penalizacion.dias ?? '—'}</td>
-                        <td className="max-w-64 whitespace-normal px-4 py-3">{penalizacion.descripcion || '—'}</td>
-                        <td className="whitespace-nowrap px-4 py-3 font-semibold">{formatearMoneda(penalizacion.monto)}</td>
-                        <td className="px-4 py-3">
+                        <td className="break-words px-1 py-3">
+                          {Number(penalizacion.recurso?.precio) > 0
+                            ? formatearMoneda(penalizacion.recurso.precio)
+                            : 'Sin precio registrado'}
+                        </td>
+                        <td className="break-words px-1 py-3">{etiquetaTipoPenalizacion(penalizacion)}</td>
+                        <td className="break-words px-1 py-3">{penalizacion.descripcion || '—'}</td>
+                        <td className="break-words px-1 py-3 font-semibold">{formatearMoneda(penalizacion.monto)}</td>
+                        <td className="break-words px-1 py-3">
                           {ETIQUETAS_ESTADO[penalizacion.estado] ?? penalizacion.estado}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">{formatearFecha(penalizacion.fechaPago)}</td>
-                        <td className="max-w-56 whitespace-normal px-4 py-3">{penalizacion.motivoAnulacion || '—'}</td>
+                        <td className="whitespace-nowrap px-1 py-3">{formatearFecha(penalizacion.fechaPago)}</td>
+                        <td className="px-1 py-3">
+                          <div className="flex justify-center">
+                            <Link
+                              to={`/penalizaciones/${penalizacion._id}`}
+                              state={{ penalizacion }}
+                              aria-label={`Ver detalle de la penalización de ${penalizacion.recurso?.nombre ?? 'el recurso'}`}
+                              title="Ver detalle"
+                              className="inline-grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-polirent-cyan/30 text-polirent-deep transition-colors hover:bg-polirent-cyan/10 hover:text-polirent-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-polirent-cyan dark:border-polirent-cyan/20 dark:text-slate-300 dark:hover:bg-polirent-cyan/10 dark:hover:text-polirent-cyan"
+                            >
+                              <Icon size={17}>{iconos.ojo}</Icon>
+                            </Link>
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -222,6 +286,16 @@ export default function MisPenalizaciones() {
           </section>
         </>
       )}
+      <DialogoComprobante
+        penalizacion={penalizacionComprobante}
+        onCerrar={() => setPenalizacionComprobante(null)}
+        onExito={(mensaje) => {
+          setMensajeExito(mensaje || 'Comprobante enviado para revisión')
+          setPenalizacionComprobante(null)
+          setDatos((actuales) => ({ ...actuales, cargando: true, error: '' }))
+          setVersion((actual) => actual + 1)
+        }}
+      />
     </div>
   )
 }

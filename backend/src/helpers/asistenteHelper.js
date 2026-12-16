@@ -6,7 +6,8 @@
 // Si hay GEMINI_API_KEY, geminiHelper redacta la respuesta con esta misma base de conocimiento
 // y este motor queda como respaldo.
 
-import {tarifas, horario, DIAS_MAX_PRESTAMO} from './politicasHelper.js'
+import {tarifas, horario, DIAS_MAX_PRESTAMO, maxSolicitudesActivas, horasRecordatorio, maxCantidadPorSolicitud, limitesMotivoCancelacion,
+    calcularPenalizacionAtraso, calcularPenalizacionesDevolucion, resumenPenalizaciones, combinarFechaHora, fechaEcuador} from './politicasHelper.js'
 
 const TIPOS_RESPUESTA = ['ayuda', 'recomendacion', 'fuera_de_tema']
 
@@ -37,7 +38,7 @@ const PREGUNTAS_FRECUENTES = [
         titulo: '¿Cómo me registro?',
         claves: ['registr', 'crea cuent', 'cre cuent', 'cuenta nuev', 'nueva cuent', 'inscrib', 'abrir cuent'],
         respuesta: 'Pulsa "Registrarse" y completa el formulario con tus nombres, apellidos, cédula ecuatoriana, correo institucional (@epn.edu.ec), '
-            + 'teléfono (09XXXXXXXX), facultad y una contraseña de al menos 8 caracteres con mayúscula, minúscula y número. '
+            + 'teléfono (09XXXXXXXX), tu facultad (elígela de la lista) y una contraseña de al menos 8 caracteres con mayúscula, minúscula y número. '
             + 'Después inicia sesión con tu correo y contraseña. Todas las cuentas nuevas son de estudiante.',
         enlaces: [{texto: 'Registrarse', ruta: '/registro'}]
     },
@@ -77,7 +78,9 @@ const PREGUNTAS_FRECUENTES = [
         id: 'perfil',
         titulo: '¿Cómo actualizo mis datos?',
         claves: ['perfil', 'mis dato', 'actualiz dato', 'cambi dato', 'edit dato', 'telefono', 'mi cuent', 'facultad'],
-        respuesta: 'Entra a "Mi cuenta" desde el menú de tu usuario. En la pestaña "Perfil" puedes actualizar tus datos personales.',
+        respuesta: 'Entra a "Mi cuenta" desde el menú de tu usuario. En la pestaña "Perfil" puedes actualizar tus datos personales '
+            + 'y cambiar tu facultad, que eliges de la lista oficial de la EPN (ESFOT, Sistemas, Eléctrica y Electrónica, Mecánica, Civil y Ambiental, '
+            + 'Química y Agroindustria, Geología y Petróleos, Ciencias o Ciencias Administrativas).',
         enlaces: [{texto: 'Mi cuenta', ruta: '/perfil?seccion=perfil'}]
     },
     {
@@ -95,10 +98,10 @@ const PREGUNTAS_FRECUENTES = [
         // verbos muy generales: en un empate gana la pregunta mas especifica (p. ej. "cancelo mi solicitud")
         peso: 0.9,
         get respuesta() {
-            return 'Inicia sesión con tu cuenta de estudiante, busca el recurso en la sección Recursos y abre su ficha. '
-                + `Si está disponible, elige la fecha de devolución (máximo ${DIAS_MAX_PRESTAMO} días), escribe opcionalmente el motivo, indica un docente de referencia `
-                + '(nombre y correo), acepta los términos y condiciones y envía la solicitud. '
-                + 'Quedará "En revisión" hasta que la asociación la apruebe o la rechace.'
+            return 'Inicia sesión, abre la ficha del recurso en Recursos y elige cuántas unidades necesitas '
+                + `(hasta ${maxCantidadPorSolicitud()}), la fecha y hora de retiro y la de devolución (máximo ${DIAS_MAX_PRESTAMO} días, de lunes a viernes). `
+                + 'Indica un docente de referencia y acepta los términos. No puedes pedir un recurso que ya está ocupado en ese horario. '
+                + 'La solicitud queda "En revisión" hasta que la asociación responda.'
         },
         enlaces: [{texto: 'Ver recursos', ruta: '/#recursos'}]
     },
@@ -108,28 +111,59 @@ const PREGUNTAS_FRECUENTES = [
         claves: ['cuant dia', 'cuanto tiempo', 'plazo', 'fecha devoluc', 'maxim', 'durac', 'hasta cuand', 'quedarm', 'quedar con'],
         get respuesta() {
             const {fin} = horario()
-            return `Al reservar eliges la fecha de devolución: debe ser posterior a hoy y como máximo ${DIAS_MAX_PRESTAMO} días calendario después `
-                + `(si eliges solo el día, la devolución vence a las ${fin} de ese día). `
-                + `Devuelve el recurso a tiempo: cada día de atraso genera una penalización del ${tarifas().atrasoPorDia} % de su precio.`
+            const t = tarifas()
+            return `La devolución debe ser posterior al retiro y como máximo ${DIAS_MAX_PRESTAMO} días calendario después (si eliges solo el día, vence a las ${fin}). `
+                + `Cada día de atraso cuesta el ${t.atrasoPorDia} % de su precio; en un préstamo de hoy para hoy, ${t.atrasoPorHora} % por hora.`
         },
         enlaces: [{texto: 'Mis solicitudes', ruta: '/solicitudes'}]
     },
     {
-        id: 'prestamo_unico',
-        titulo: '¿Puedo pedir varios recursos a la vez?',
-        claves: ['otro recurs', 'mas de un', 'varios', 'dos recurs', 'a la vez', 'al mismo tiempo', 'no pued solicit', 'no pued reserv', 'no me dej', 'por que solo', 'solo un prest'],
-        respuesta: 'Solo puedes tener un préstamo a la vez, para que los recursos de la asociación alcancen para todos los estudiantes. '
-            + 'Mientras tengas una solicitud en revisión, aprobada o un recurso en préstamo, '
-            + 'no puedes solicitar otro: cancela la solicitud o devuelve el recurso y luego podrás reservar uno nuevo. '
-            + 'Tampoco puedes solicitar recursos mientras tengas penalizaciones pendientes o en revisión.',
+        id: 'maximo_solicitudes',
+        titulo: '¿Cuántos recursos puedo pedir a la vez?',
+        claves: ['otro recurs', 'mas de un', 'varios', 'dos recurs', 'a la vez', 'al mismo tiempo', 'no pued solicit', 'no pued reserv', 'no me dej',
+            'por que solo', 'solo un prest', 'cuant solicitud', 'cuant recurs', 'maxim solicitud', 'limit solicitud', 'solicitudes activ', 'cuant pued ped', 'cuant pued solicit'],
+        get respuesta() {
+            const maximo = maxSolicitudesActivas()
+            return `Puedes tener como máximo ${maximo} solicitudes activas a la vez (en revisión, aprobadas o en préstamo), para hoy o para otro día. `
+                + 'Al llegar al máximo, cancela una pendiente, espera la respuesta o devuelve un recurso. '
+                + 'Con penalizaciones pendientes o en revisión no puedes solicitar.'
+        },
         enlaces: [{texto: 'Mis solicitudes', ruta: '/solicitudes'}]
+    },
+    {
+        id: 'pedir_hoy',
+        titulo: '¿Puedo pedir un recurso para hoy y elegir la hora?',
+        claves: ['para hoy', 'hoy mismo', 'ped hoy', 'reserv hoy', 'solicit hoy', 'hora entreg', 'hora retir', 'hora devoluc', 'hora devolv', 'indic hora', 'elij hora', 'escoj hora', 'pongo hora', 'que hora recib'],
+        get respuesta() {
+            const {inicio, fin} = horario()
+            return 'Sí. Eliges la fecha y hora de retiro (por defecto hoy) y la de devolución, '
+                + `entre las ${inicio} y las ${fin} (hora de Ecuador), de lunes a viernes; la devolución debe ser posterior al retiro y puede ser el mismo día. `
+                + 'Puedes enviar la solicitud a cualquier hora, incluso el fin de semana para el lunes.'
+        },
+        enlaces: [{texto: 'Ver recursos', ruta: '/#recursos'}]
+    },
+    {
+        id: 'recordatorios',
+        titulo: '¿Me avisan antes de que venza mi préstamo?',
+        claves: ['recordatori', 'me avis', 'avisan', 'avisar', 'antes venc', 'antes de que venz', 'olvid devolv', 'olvid devuelv', 'record devolv'],
+        get respuesta() {
+            const horas = horasRecordatorio()
+            const lista = horas.length === 1 ? `${horas[0]}` : `${horas.slice(0, -1).join(', ')} y ${horas.at(-1)}`
+            return `Sí. Te avisamos ${lista} ${horas.length === 1 && horas[0] === 1 ? 'hora' : 'horas'} antes de la hora de devolución `
+                + 'y un aviso único si el préstamo vence sin devolverse (desde ahí se genera penalización). '
+                + 'Lo ves en la campana y, si la asociación configuró el correo, también en tu correo.'
+        },
+        enlaces: [{texto: 'Notificaciones', ruta: '/perfil?seccion=notificaciones'}]
     },
     {
         id: 'cancelar',
         titulo: '¿Cómo cancelo una solicitud?',
         claves: ['cancel', 'anul', 'ya no necesit', 'desist'],
-        respuesta: 'Entra a "Mis solicitudes", abre la solicitud y pulsa "Cancelar". Solo se pueden cancelar las solicitudes en revisión o aprobadas; '
-            + 'un recurso que ya te entregaron se devuelve en el punto de retiro.',
+        get respuesta() {
+            const {min, max} = limitesMotivoCancelacion()
+            return 'En "Mis solicitudes" abre la solicitud y pulsa "Cancelar". Solo se puede cancelar una solicitud pendiente (en revisión) '
+                + `y debes escribir el motivo de la cancelación (de ${min} a ${max} caracteres). Si ya fue aprobada, avisa a la asociación.`
+        },
         enlaces: [{texto: 'Mis solicitudes', ruta: '/solicitudes'}]
     },
     {
@@ -146,21 +180,22 @@ const PREGUNTAS_FRECUENTES = [
         claves: ['retir', 'recog', 'devolv', 'devuelv', 'devoluc', 'entreg', 'ubicac', 'carn'],
         get respuesta() {
             const {inicio, fin} = horario()
-            return `Con la solicitud aprobada acércate al punto de retiro de la asociación entre las ${inicio} y las ${fin} (hora de Ecuador) y presenta tu carné estudiantil; `
-                + 'el detalle de tu solicitud indica el lugar. La devolución se hace en el mismo punto y horario, con el recurso limpio y completo. '
-                + 'El responsable registra la entrega y la devolución en el sistema, con una foto de evidencia si hace falta.'
+            return `Con la solicitud aprobada, acércate al punto de retiro de la asociación el día y la hora que elegiste (lunes a viernes, ${inicio} a ${fin}) con tu carné. `
+                + 'La devolución es en el mismo punto y horario, con el recurso limpio y completo. '
+                + 'El responsable registra cada movimiento con una foto de evidencia.'
         },
         enlaces: [{texto: 'Mis solicitudes', ruta: '/solicitudes'}]
     },
     {
         id: 'horario',
-        titulo: '¿En qué horario se entregan y devuelven los recursos?',
-        claves: ['horario', 'que hora', 'hasta que hora', 'desde que hora', 'a partir de que hora', '7 am', '6 pm', 'entreg', 'devoluc'],
+        titulo: '¿En qué días y horario se retiran y devuelven los recursos?',
+        claves: ['horario', 'que hora', 'hasta que hora', 'desde que hora', 'a partir de que hora', '7 am', '6 pm', 'entreg', 'devoluc',
+            'sabado', 'doming', 'fin de seman', 'fines de seman', 'que dias atiend', 'atiend',
+            'devolv sabado', 'devolv doming', 'retir sabado', 'retir doming', 'entreg sabado', 'entreg doming'],
         get respuesta() {
             const {inicio, fin} = horario()
-            return `La entrega y la devolución de los recursos solo se realizan entre las ${inicio} y las ${fin} (hora de Ecuador). `
-                + `Por eso la fecha de devolución que eliges al reservar se fija a las ${fin} de ese día. `
-                + 'Fuera de ese horario el responsable no puede registrar la entrega ni la devolución.'
+            return `El retiro y la devolución solo se realizan de lunes a viernes, entre las ${inicio} y las ${fin} (hora de Ecuador): no se atiende los sábados ni los domingos. `
+                + `Si eliges solo el día de devolución, vence a las ${fin}. Puedes enviar la solicitud un fin de semana para el lunes.`
         },
         enlaces: [{texto: 'Mis solicitudes', ruta: '/solicitudes'}]
     },
@@ -170,30 +205,39 @@ const PREGUNTAS_FRECUENTES = [
         claves: ['penaliz', 'multa', 'sancion', 'dano', 'dana', 'danad', 'dane', 'devuelv tard', 'devolv tard', 'entreg tard', 'rompi', 'perdi', 'pierd', 'atras', 'retras', 'cuanto cuest perd', 'termin condicion'],
         get respuesta() {
             const t = tarifas()
-            return `Las penalizaciones son un porcentaje del precio del recurso: ${t.atrasoPorDia} % por cada día o fracción de atraso, `
-                + `${t.danio} % si lo devuelves dañado o incompleto y ${t.perdida} % si lo pierdes (o puedes reponerlo completo y la asociación anula la penalización). `
-                + `Se acumulan hasta un máximo del ${t.tope} % del precio por préstamo. Mientras tengas penalizaciones pendientes no podrás solicitar otro recurso; `
-                + 'las aceptas en los términos y condiciones al reservar.'
+            return `Atraso: ${t.atrasoPorDia} % del precio por día (tope ${t.tope} %); en un préstamo de hoy para hoy, ${t.atrasoPorHora} % por cada hora o fracción (tope ${t.atrasoPorDia} %). `
+                + `${t.danio} % si lo devuelves dañado o incompleto y ${t.perdida} % si lo pierdes, más el atraso si coincide. `
+                + 'El precio es por unidad. Con penalizaciones pendientes o en revisión no puedes solicitar otro recurso.'
         },
         enlaces: [{texto: 'Mis solicitudes', ruta: '/solicitudes'}]
+    },
+    {
+        id: 'cantidad_disponibilidad',
+        titulo: '¿Puedo pedir varias unidades y por qué un recurso no está disponible en mi horario?',
+        claves: ['cantidad', 'unidad', 'cuantas unidad', 'varias unidad', 'ocupad', 'ocupad horario', 'ocupad recurs', 'no disponibl', 'mismo horario', 'misma hora', 'otra persona', 'quien lo tien'],
+        get respuesta() {
+            return `Al reservar indicas cuántas unidades necesitas (hasta ${maxCantidadPorSolicitud()} por solicitud y no más de las que tiene el recurso). `
+                + 'Si ya está ocupado en ese horario, el sistema te dice cuántas quedan o desde cuándo vuelve a estar libre. '
+                + 'En el catálogo ves las unidades libres ahora; un recurso en mantenimiento no se puede solicitar.'
+        },
+        enlaces: [{texto: 'Ver recursos', ruta: '/#recursos'}]
     },
     {
         id: 'historial_notificaciones',
         titulo: '¿Dónde veo mi historial y mis notificaciones?',
         claves: ['historial', 'notific', 'aviso', 'campana', 'prestamos anterior', 'solicitudes anterior', 'mis prestamo'],
         respuesta: 'En "Mis solicitudes" está tu historial completo: cada solicitud con su estado y sus fechas, y puedes filtrar por estado o por fechas. '
-            + 'Las notificaciones (aprobaciones, rechazos, recordatorios y vencimientos de devolución y penalizaciones) aparecen en la campana de la barra superior '
-            + 'y, si la asociación configuró el correo, también llegan a tu correo institucional.',
+            + 'Las notificaciones (aprobaciones, rechazos, recordatorios y vencimientos de devolución, devoluciones registradas y penalizaciones) aparecen en la campana de la barra superior '
+            + 'y las importantes, si la asociación configuró el correo, también llegan a tu correo.',
         enlaces: [{texto: 'Mis solicitudes', ruta: '/solicitudes'}, {texto: 'Notificaciones', ruta: '/perfil?seccion=notificaciones'}]
     },
     {
         id: 'pagar_penalizacion',
         titulo: '¿Cómo pago una penalización y subo el comprobante?',
         claves: ['comprobant', 'pag penaliz', 'pag multa', 'pag sancion', 'como pag', 'donde pag', 'transferenc', 'deposit', 'penaliz en revision', 'rechaz comprobant', 'subi comprobant'],
-        respuesta: 'Paga el monto a la asociación estudiantil (por transferencia, depósito o en efectivo). Si pagaste por transferencia o depósito, entra a "Mis penalizaciones" '
-            + 'y sube la foto del comprobante (JPG, PNG o WEBP de hasta 2 MB) con el número de referencia. La penalización pasa de "Pendiente" a "En revisión" '
-            + 'y, cuando el administrador verifica el comprobante, queda "Pagada". Si lo rechaza, vuelve a "Pendiente" con el motivo y puedes subir otro. '
-            + 'Mientras esté pendiente o en revisión sigue contando como deuda y no puedes solicitar otro recurso.',
+        respuesta: 'Paga a la asociación (transferencia, depósito o efectivo) y, si fue transferencia o depósito, sube la foto del comprobante con la referencia en "Mis penalizaciones". '
+            + 'Pasa de "Pendiente" a "En revisión" y, cuando el administrador lo verifica, queda "Pagada". '
+            + 'Si lo rechaza, vuelve a "Pendiente" con el motivo y puedes subir otro. Mientras esté pendiente o en revisión no puedes solicitar otro recurso.',
         enlaces: [{texto: 'Mis penalizaciones', ruta: '/penalizaciones'}]
     },
     {
@@ -203,9 +247,9 @@ const PREGUNTAS_FRECUENTES = [
         claves: ['pierd recurs', 'perdi recurs', 'dan recurs', 'danad recurs', 'romp recurs', 'rompi recurs', 'que hag si pierd', 'que hag si romp', 'repon', 'robaron', 'extravi'],
         get respuesta() {
             const t = tarifas()
-            return 'Avisa cuanto antes a la asociación. Al recibirlo, el responsable registra la condición (dañado, incompleto o perdido) con una foto de evidencia '
-                + `y el recurso queda en mantenimiento. Se genera una penalización del ${t.danio} % del precio si está dañado o incompleto, o del ${t.perdida} % si lo pierdes `
-                + '(sin sumar atraso). Si repones el artículo completo, la asociación puede anular la penalización; si no, págala y sube el comprobante en "Mis penalizaciones".'
+            return 'Avisa cuanto antes a la asociación: al recibirlo se registra la condición con una foto de evidencia. '
+                + `La penalización es del ${t.danio} % del precio si está dañado o incompleto, o del ${t.perdida} % si lo pierdes, más el atraso si lo devuelves tarde. `
+                + 'Si repones el artículo, la asociación puede anularla.'
         },
         enlaces: [{texto: 'Mis penalizaciones', ruta: '/penalizaciones'}]
     },
@@ -221,9 +265,8 @@ const PREGUNTAS_FRECUENTES = [
         id: 'evidencia',
         titulo: '¿Para qué sirve la foto de evidencia en la entrega y la devolución?',
         claves: ['evidenci', 'evidenci entreg', 'evidenci devoluc', 'sirv evidenci', 'foto entreg', 'foto devoluc', 'foto devolv', 'para que la foto', 'por que la foto', 'por que me tom foto'],
-        respuesta: 'Al entregarte y al recibir el recurso, el responsable puede tomar una foto de evidencia de su estado. Es un respaldo para ti y para la asociación: '
-            + 'muestra cómo salió y cómo volvió el recurso. Si se devuelve dañado o incompleto la foto es obligatoria y respalda la penalización. '
-            + 'Revisa el recurso cuando te lo entreguen y avisa si ya tiene algún daño.',
+        respuesta: 'El responsable toma una foto de evidencia al entregarte y al recibir el recurso: muestra cómo salió y cómo volvió, y respalda cualquier penalización. '
+            + 'Revisa el recurso al recibirlo y avisa si ya tiene algún daño.',
         enlaces: [{texto: 'Mis solicitudes', ruta: '/solicitudes'}]
     },
     {
@@ -255,7 +298,7 @@ const SENALES_FUERA_DE_TEMA = ['chiste', 'resuelv', 'resolv', 'traduc', 'redact'
 
 const SALUDOS = ['hola', 'buen', 'hey', 'saludo', 'gracias', 'ok', 'vale', 'que tal']
 
-const normalizarTexto = (texto) => String(texto ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+const normalizarTexto = (texto) => String(texto ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 const palabras = (texto) => normalizarTexto(texto).split(/[^a-z0-9]+/).filter(Boolean)
 
 // una parte terminada en $ debe ser la palabra completa (o su plural): "proyecto$" no coincide con "proyector"
@@ -350,42 +393,259 @@ const responderLocal = (mensaje, recomendaciones = []) => {
 
 // el usuario pregunta cuanto debe en penalizaciones
 const SENALES_DEUDA = ['cuanto debo', 'cuanto adeudo', 'deuda', 'debo algo', 'tengo penaliz', 'tengo multa', 'tengo sancion',
-    'mis penaliz', 'mis multa', 'cuanto tengo que pag', 'cuanto me toca pag', 'saldo', 'debo dinero', 'debo plata']
+    'mis penaliz', 'mis multa', 'cuanto tengo que pag', 'cuanto me toca pag', 'saldo', 'debo dinero', 'debo plata', 'cuant penaliz', 'cuant multa']
 
 const esPreguntaDeuda = (mensaje) => tieneSenal(SENALES_DEUDA, mensaje)
 const dolares = (monto) => `$${(Number(monto) || 0).toFixed(2)}`
 
 /**
- * Respuesta a "¿cuánto debo?".
+ * Respuesta corta a "¿cuánto debo?" / "¿cuántas penalizaciones tengo?" (máximo 4 frases).
  * @param {string} mensaje
- * @param {{totalAdeudado, totalEnRevision, totalAtrasoEnCurso} | null} resumen  null si no hay sesion de estudiante
- *        (totalAdeudado incluye lo que esta en revision)
+ * @param {{totalAdeudado, totalEnRevision, totalAtrasoEnCurso, detalle?: Array<{recurso, tipo, monto, estado}>} | null} resumen
+ *        null si no hay sesion de estudiante (totalAdeudado incluye lo que esta en revision)
  * @returns {{tipo, respuesta, enlaces, recomendaciones, preguntaFrecuente, seguro} | null}  null si el mensaje no pregunta por la deuda
  */
 const responderDeuda = (mensaje, resumen) => {
     if (!esPreguntaDeuda(mensaje)) return null
     const respuesta = (texto, enlaces) => ({tipo: 'ayuda', respuesta: texto, enlaces, recomendaciones: [], preguntaFrecuente: 'deuda', seguro: true})
     if (!resumen) {
-        return respuesta('Para consultar tus penalizaciones inicia sesión con tu cuenta de estudiante. '
-            + 'Las penalizaciones se generan por atraso, daño o pérdida de un recurso.', [{texto: 'Iniciar sesión', ruta: '/login'}])
+        return respuesta('Para consultar tus penalizaciones inicia sesión con tu cuenta de estudiante.', [{texto: 'Iniciar sesión', ruta: '/login'}])
     }
     const deuda = Number(resumen.totalAdeudado) || 0
     const enRevision = Math.min(Number(resumen.totalEnRevision) || 0, deuda)
-    const pendiente = Math.round((deuda - enRevision) * 100) / 100
     const atraso = Number(resumen.totalAtrasoEnCurso) || 0
     const enlaces = [{texto: 'Mis penalizaciones', ruta: '/penalizaciones'}, {texto: 'Mis solicitudes', ruta: '/solicitudes'}]
-    const notaAtraso = atraso > 0 ? `; además, tu atraso actual acumula ${dolares(atraso)}` : ''
-    const notaRevision = `Tienes ${dolares(enRevision)} en revisión: el administrador está verificando tu comprobante`
+    const notaAtraso = atraso > 0 ? `Además, tu atraso actual acumula ${dolares(atraso)}.` : ''
+    if (deuda <= 0) {
+        return respuesta(['No tienes penalizaciones pendientes.', atraso > 0 ? `Pero tu atraso actual acumula ${dolares(atraso)}: devuelve el recurso cuanto antes.` : '']
+            .filter(Boolean).join(' '), enlaces)
+    }
+    const pendiente = Math.round((deuda - enRevision) * 100) / 100
+    const detalle = Array.isArray(resumen.detalle) ? resumen.detalle : []
+    const pendientes = detalle.filter(d => d.estado !== 'en_revision')
+    const enRevisionLista = detalle.filter(d => d.estado === 'en_revision')
+    // "Esfero (dañado) $1.00, Esfero (atraso) $0.10"; con mas de 5 conceptos, los 3 mayores y cuantos mas hay
+    const listar = (lista) => {
+        const visibles = lista.length > 5 ? [...lista].sort((a, b) => b.monto - a.monto).slice(0, 3) : lista
+        return visibles.map(d => `${d.recurso} (${d.tipo}) ${dolares(d.monto)}`).join(', ') + (lista.length > 5 ? ` y ${lista.length - 3} más` : '')
+    }
+    const cuantas = (n, estado) => `${n} ${n === 1 ? 'penalización' : 'penalizaciones'} ${estado}`
+    const notaComprobante = ' (comprobante enviado; el administrador lo está verificando)'
+    let encabezado
+    let revision = ''
     if (pendiente > 0) {
-        return respuesta(`Tienes ${dolares(pendiente)} en penalizaciones pendientes${notaAtraso}. `
-            + (enRevision > 0 ? `${notaRevision}. ` : '')
-            + 'Regularízalas con la asociación o sube el comprobante de pago en "Mis penalizaciones": mientras tengas penalizaciones pendientes no podrás solicitar otro recurso.', enlaces)
+        encabezado = pendientes.length
+            ? `Tienes ${cuantas(pendientes.length, pendientes.length === 1 ? 'pendiente' : 'pendientes')} por ${dolares(pendiente)}: ${listar(pendientes)}.`
+            : `Tienes penalizaciones pendientes por ${dolares(pendiente)}.`
+        revision = `En revisión: ${dolares(enRevision)}${enRevision > 0 ? notaComprobante : ''}.`
+    } else {
+        encabezado = enRevisionLista.length
+            ? `Tienes ${cuantas(enRevisionLista.length, 'en revisión')} por ${dolares(enRevision)}${notaComprobante}: ${listar(enRevisionLista)}.`
+            : `Tienes ${dolares(enRevision)} en revisión${notaComprobante}.`
     }
-    if (enRevision > 0) {
-        return respuesta(`${notaRevision}${notaAtraso}. Podrás solicitar otro recurso cuando confirme el pago.`, enlaces)
-    }
-    return respuesta('No tienes penalizaciones pendientes'
-        + (atraso > 0 ? `, pero tu atraso actual acumula ${dolares(atraso)}: devuelve el recurso cuanto antes para que no siga aumentando.` : '.'), enlaces)
+    const cierre = pendiente > 0
+        ? 'Debes realizar el pago para solicitar otro recurso.'
+        : 'Podrás solicitar otro recurso cuando el administrador confirme el pago.'
+    return respuesta([encabezado, revision, notaAtraso, cierre].filter(Boolean).join(' '), enlaces)
 }
 
-export {TIPOS_RESPUESTA, PREGUNTAS_FRECUENTES, RESPUESTA_FUERA_DE_TEMA, buscarPreguntaFrecuente, responderLocal, esPreguntaDeuda, responderDeuda}
+// el usuario pregunta cuanto pagaria por devolver tarde (calculo con la formula), p. ej.
+// "cuanto deberia pagar por un recurso que no entregue en la fecha establecida" o "si el 26 a las 11 tenia que entregar y lo entregue a las 13, cuanto pago"
+const PATRON_PAGO = /\b(cuant\w*|calcul\w*|formula|monto)\b.*\b(pag\w*|cobr\w*|cuest\w*|multa\w*|penaliz\w*|deb\w*)\b|\b(pag\w*|cobr\w*|multa\w*|penaliz\w*)\b.*\bcuant\w*/
+const PATRON_ATRASO = /\b(tard\w*|atras\w*|retras\w*|venc\w*|a tiempo|fecha establecida|fecha limite|fuera de (la )?fecha|despues de la hora)\b|\bno (lo |la )?(entreg|devol|devuel)\w*|\ba las \d{1,2}\b|\b\d{1,2}:\d{2}\b/
+
+const esPreguntaCalculoPenalizacion = (mensaje) => {
+    const texto = normalizarTexto(mensaje)
+    return PATRON_PAGO.test(texto) && PATRON_ATRASO.test(texto)
+}
+
+// menciones de hora en orden: "el 26 a las 11", "a las 13", "13:00", "26 a las 11:30"
+const PATRON_HORA = /(?:\b(?:el\s+|dia\s+)?(\d{1,2})\s+a\s+las\s+(\d{1,2})(?::(\d{2}))?)|(?:\ba\s+las\s+(\d{1,2})(?::(\d{2}))?)|(?:\b(\d{1,2}):(\d{2})\b)/g
+
+/** Extrae la hora programada de devolucion y la real del mensaje ({programada, real, mismoDia} o null) */
+const interpretarHoras = (mensaje, ahora = new Date()) => {
+    const texto = normalizarTexto(mensaje)
+    let desde = 0
+    const menciones = [...texto.matchAll(PATRON_HORA)].map(m => {
+        // texto entre la mencion anterior y esta: "era", "tenia", "debia"... indican la hora programada
+        const antes = texto.slice(desde, m.index)
+        desde = m.index + m[0].length
+        return {
+            dia: m[1] !== undefined ? Number(m[1]) : null,
+            hora: Number(m[2] ?? m[4] ?? m[6]),
+            minuto: Number(m[3] ?? m[5] ?? m[7] ?? 0),
+            programada: /\b(era|tenia|debia|debi|program\w*|limite|plazo|vencia|hasta|establecid\w*)\b/.test(antes),
+            real: /\b(devolvi|devolvio|devolvimos|entregue|entrego|entregamos|deje|llegue)\b/.test(antes)
+        }
+    }).filter(m => m.hora <= 23 && m.minuto <= 59 && (m.dia === null || (m.dia >= 1 && m.dia <= 31)))
+    if (menciones.length < 2) return null
+    // por defecto la primera es la programada; "lo devolvi a las 13 y era a las 11" las invierte
+    const invertidas = menciones[0].real && menciones[1].programada
+    const [primera, segunda] = invertidas ? [menciones[1], menciones[0]] : menciones
+    const [anio, mes, diaHoy] = fechaEcuador(ahora).split('-')
+    const diaProgramado = primera.dia ?? segunda.dia ?? Number(diaHoy)
+    const diaReal = segunda.dia ?? diaProgramado
+    const fecha = (dia, m) => {
+        const iso = `${anio}-${mes}-${String(dia).padStart(2, '0')}`
+        const valida = !Number.isNaN(Date.parse(iso)) && new Date(iso).toISOString().slice(0, 10) === iso
+        return valida ? combinarFechaHora(iso, `${String(m.hora).padStart(2, '0')}:${String(m.minuto).padStart(2, '0')}`) : null
+    }
+    const programada = fecha(diaProgramado, primera)
+    let real = fecha(diaReal, segunda)
+    if (!programada || !real) return null
+    // "el 30 a las 17 ... el 2 a las 9": el dia real es del mes siguiente
+    if (segunda.dia !== null && real < programada && segunda.dia < diaProgramado) {
+        const siguiente = new Date(programada.getTime())
+        siguiente.setUTCMonth(siguiente.getUTCMonth() + 1, 1)
+        const [a2, m2] = fechaEcuador(siguiente).split('-')
+        real = combinarFechaHora(`${a2}-${m2}-${String(diaReal).padStart(2, '0')}`, `${String(segunda.hora).padStart(2, '0')}:${String(segunda.minuto).padStart(2, '0')}`)
+    }
+    return {programada, real, mismoDia: diaProgramado === diaReal, dia: diaProgramado}
+}
+
+// recurso del catalogo mencionado por su nombre en el mensaje (el nombre mas largo que aparece completo)
+const recursoMencionado = (mensaje, recursos = []) => {
+    const texto = ` ${palabras(mensaje).join(' ')} `
+    return recursos
+        .filter(r => r?.nombre && palabras(r.nombre).length && texto.includes(` ${palabras(r.nombre).join(' ')} `))
+        .sort((a, b) => b.nombre.length - a.nombre.length)[0] ?? null
+}
+
+const reglaPenalizaciones = () => {
+    const t = tarifas()
+    return `Por atraso: ${t.atrasoPorDia} % del precio x días de atraso (cada día o fracción, tope ${t.tope} %). `
+        + `Si el préstamo es del mismo día (retiro y devolución el mismo día): ${t.atrasoPorHora} % del precio x horas de atraso (cada hora o fracción, tope ${t.atrasoPorDia} % el primer día; desde 24 horas se cobra por día). `
+        + `Daño o incompleto: ${t.danio} % del precio. Pérdida: ${t.perdida} %. Si coinciden con atraso, sus penalizaciones se suman y no tienen un tope conjunto. El precio es por unidad: se multiplica por la cantidad que pediste.`
+}
+
+const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
+
+// resumen de una linea con las tarifas vigentes (sin el ejemplo)
+const resumenTarifas = () => {
+    const t = tarifas()
+    return `Atraso: ${t.atrasoPorDia} % del precio por día (tope ${t.tope} %). Si el préstamo es de hoy para hoy: ${t.atrasoPorHora} % por hora (tope ${t.atrasoPorDia} %). `
+        + `Daño o incompleto: ${t.danio} %, se suma al atraso si hubo retraso. Pérdida: ${t.perdida} %, se suma al atraso si hubo retraso.`
+}
+
+// condicion de la devolucion que menciona la pregunta ("lo perdi", "llego danado"); 'bueno' si no menciona ninguna
+const condicionMencionada = (mensaje) => {
+    const texto = normalizarTexto(mensaje)
+    if (/\b(perd\w*|pierd\w*|extravi\w*)\b/.test(texto)) return 'perdido'
+    if (/\bincomplet\w*\b/.test(texto)) return 'incompleto'
+    if (/\b(dan\w*|romp\w*|roto|rota)\b/.test(texto)) return 'danado'
+    return 'bueno'
+}
+
+// "Son 2 horas de atraso: 2 % x 2 = 4 % del precio" (con el tope si se aplica)
+const fraseAtraso = (r) => {
+    const t = tarifas()
+    const [tarifa, cantidad, texto] = r.tipoCalculo === 'hora'
+        ? [t.atrasoPorHora, r.horas, plural(r.horas, 'hora', 'horas')]
+        : [t.atrasoPorDia, r.dias, plural(r.dias, 'día', 'días')]
+    const tope = tarifa * cantidad > r.porcentaje ? ` (tope ${r.porcentaje} %)` : ''
+    return `Son ${texto} de atraso: ${tarifa} % x ${cantidad} = ${r.porcentaje} % del precio${tope}.`
+}
+
+/**
+ * Respuesta corta a "¿cuánto pagaría si devuelvo tarde?" (valores de tarifas() y calcularPenalizacionAtraso, nunca escritos a mano).
+ * @param {string} mensaje
+ * @param {{recursos?: Array<{nombre, precio}>, vencidos?: Array<{recurso: {nombre, precio}, fechaRetiro, fechaDevolucion, cantidad}>, ahora?: Date}} datos
+ *        vencidos: prestamos entregados y vencidos del estudiante con sesion (su precio y cantidad se usan en el calculo)
+ * @returns {{tipo, respuesta, enlaces, recomendaciones, preguntaFrecuente, seguro} | null}
+ */
+const responderCalculoPenalizacion = (mensaje, {recursos = [], vencidos = [], ahora = new Date()} = {}) => {
+    if (!esPreguntaCalculoPenalizacion(mensaje)) return null
+    const t = tarifas()
+    // precio real: el recurso que nombra el mensaje o, si no, el primer prestamo vencido con precio
+    const recurso = recursoMencionado(mensaje, recursos)
+    const vencidoConPrecio = vencidos.find(v => Number(v.recurso?.precio) > 0)
+    const base = Number(recurso?.precio) > 0
+        ? {precio: Number(recurso.precio), cantidad: 1, nombre: recurso.nombre}
+        : vencidoConPrecio
+            ? {precio: Number(vencidoConPrecio.recurso.precio), cantidad: Math.max(1, Number(vencidoConPrecio.cantidad) || 1), nombre: vencidoConPrecio.recurso.nombre}
+            : {precio: 100, cantidad: 1, nombre: null}
+    const enQue = base.nombre
+        ? `${base.nombre} (${dolares(base.precio)}${base.cantidad > 1 ? ` x ${base.cantidad} unidades` : ''})`
+        : `un recurso de ${dolares(base.precio)}`
+    const lineas = []
+    const horas = interpretarHoras(mensaje, ahora)
+    const condicion = condicionMencionada(mensaje)
+    if (horas && condicion !== 'bueno') {
+        // atraso + perdida o dano: se suman (misma funcion que la devolucion)
+        const {items, total} = calcularPenalizacionesDevolucion({precio: base.precio, cantidad: base.cantidad,
+            fechaRetiro: horas.mismoDia ? horas.programada : null, fechaDevolucion: horas.programada, fechaDevolucionReal: horas.real, condicion})
+        const atraso = items.find(p => p.tipo === 'atraso')
+        if (atraso) lineas.push(fraseAtraso({...atraso, tipoCalculo: atraso.horas ? 'hora' : 'dia', horas: atraso.horas, dias: atraso.dias}))
+        lineas.push(`En ${enQue}: ${resumenPenalizaciones(items, total)} (se suman).`)
+    } else if (horas) {
+        const r = calcularPenalizacionAtraso({fechaRetiro: horas.mismoDia ? horas.programada : null, fechaDevolucion: horas.programada,
+            fechaReal: horas.real, precio: base.precio, cantidad: base.cantidad})
+        if (r.unidades === 0) {
+            lineas.push('Según esas horas lo devolviste a tiempo: no hay penalización por atraso.')
+        } else {
+            lineas.push(fraseAtraso(r), `En ${enQue} pagarías ${dolares(r.monto)} (precio x unidades x %).`)
+        }
+    } else {
+        lineas.push(resumenTarifas())
+        if (/\d/.test(mensaje)) {
+            lineas.push('No pude interpretar las fechas: escríbeme, por ejemplo, "debía devolverlo el 26 a las 11:00 y lo devolví el 26 a las 13:00".')
+        } else {
+            const ejemplo = calcularPenalizacionAtraso({fechaRetiro: combinarFechaHora('2026-01-06', '08:00'), fechaDevolucion: combinarFechaHora('2026-01-06', '11:00'),
+                fechaReal: combinarFechaHora('2026-01-06', '13:00'), precio: base.precio, cantidad: base.cantidad})
+            lineas.push(`Ejemplo con ${enQue}: 2 horas tarde = ${ejemplo.porcentaje} % = ${dolares(ejemplo.monto)}.`)
+        }
+    }
+    // lo que ya acumulan sus prestamos vencidos (el primero y cuantos mas hay)
+    const [vencido, ...otros] = vencidos
+    if (vencido) {
+        const r = calcularPenalizacionAtraso({fechaRetiro: vencido.fechaRetiro, fechaDevolucion: vencido.fechaDevolucion, fechaReal: ahora,
+            precio: vencido.recurso?.precio, cantidad: vencido.cantidad})
+        const tiempo = r.tipoCalculo === 'hora' ? plural(r.horas, 'hora', 'horas') : plural(r.dias, 'día', 'días')
+        const monto = Number(vencido.recurso?.precio) > 0 ? `ya acumula ${dolares(r.monto)}` : 'no tiene precio registrado'
+        lineas.push(`Tu préstamo vencido de ${vencido.recurso?.nombre ?? 'un recurso'} ${monto} (${tiempo} de atraso)${otros.length ? ` y tienes ${otros.length} más` : ''}: devuélvelo cuanto antes.`)
+    }
+    return {
+        tipo: 'ayuda',
+        respuesta: lineas.join(' '),
+        enlaces: [{texto: 'Mis penalizaciones', ruta: '/penalizaciones'}, {texto: 'Mis solicitudes', ruta: '/solicitudes'}],
+        recomendaciones: [],
+        preguntaFrecuente: 'calculo_penalizacion',
+        seguro: true,
+        // tarifas usadas (para pruebas y para Gemini)
+        tarifas: t
+    }
+}
+
+// el usuario pregunta cuantas solicitudes o recursos puede pedir (p. ej. "puedo pedir 4 recursos para hoy y otro para manana")
+const SENALES_SOLICITUDES = ['cuant solicitud', 'cuant recurs pued', 'cuant prest pued', 'cuant pued ped', 'cuant pued solicit', 'cuant pued reserv',
+    'cuant mas pued', 'maxim solicitud', 'limit solicitud', 'solicitudes activ', 'pued ped recursos$', 'pued solicit recursos$', 'pued reserv recursos$',
+    'varios recurs', 'mas de un recurs', 'a la vez', 'al mismo tiempo']
+
+const esPreguntaSolicitudes = (mensaje) => tieneSenal(SENALES_SOLICITUDES, mensaje)
+
+/**
+ * Respuesta a "¿cuántas solicitudes puedo hacer?".
+ * @param {string} mensaje
+ * @param {number | null} activas  solicitudes pendientes, aprobadas o entregadas del estudiante; null sin sesion de estudiante
+ * @returns {{tipo, respuesta, enlaces, recomendaciones, preguntaFrecuente, seguro} | null}  null si el mensaje no pregunta por esto
+ */
+const responderSolicitudesActivas = (mensaje, activas) => {
+    if (!esPreguntaSolicitudes(mensaje)) return null
+    const general = PREGUNTAS_FRECUENTES.find(p => p.id === 'maximo_solicitudes')
+    const respuesta = (texto, enlaces) => ({tipo: 'ayuda', respuesta: texto, enlaces, recomendaciones: [], preguntaFrecuente: 'maximo_solicitudes', seguro: true})
+    if (activas === null || activas === undefined) {
+        return respuesta(`${general.respuesta} Inicia sesión para ver cuántas te quedan.`, [{texto: 'Iniciar sesión', ruta: '/login'}])
+    }
+    const maximo = maxSolicitudesActivas()
+    const usadas = Math.max(0, Number(activas) || 0)
+    const quedan = Math.max(0, maximo - usadas)
+    const detalle = quedan > 0
+        ? ' Cada solicitud puede ser para hoy o para otro día: lo que cuenta es cuántas tienes activas al mismo tiempo (en revisión, aprobadas o en préstamo). '
+            + 'Recuerda que con saldos pendientes, en revisión o parcialmente pagados no puedes solicitar.'
+        : ' Llegaste al máximo: cancela una solicitud pendiente, espera la respuesta de la asociación o devuelve un recurso antes de pedir otro.'
+    return respuesta(`Tienes ${usadas} de ${maximo} solicitudes activas; puedes pedir ${quedan} recurso(s) mas.${detalle}`,
+        [{texto: 'Mis solicitudes', ruta: '/solicitudes'}, {texto: 'Ver recursos', ruta: '/#recursos'}])
+}
+
+export {TIPOS_RESPUESTA, PREGUNTAS_FRECUENTES, RESPUESTA_FUERA_DE_TEMA, buscarPreguntaFrecuente, responderLocal, esPreguntaDeuda, responderDeuda,
+    esPreguntaSolicitudes, responderSolicitudesActivas, esPreguntaCalculoPenalizacion, responderCalculoPenalizacion, interpretarHoras, reglaPenalizaciones, resumenTarifas}

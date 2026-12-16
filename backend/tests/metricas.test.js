@@ -96,6 +96,7 @@ describe('Resumen de penalizaciones', () => {
             enRevision: {cantidad: 1, monto: 8},
             pagadas: {cantidad: 2, monto: 22.5},
             anuladas: {cantidad: 1},
+            parciales: {cantidad: 0},
             montoPorTipo: {atraso: 7.5, danio: 28, perdida: 0}
         })
     })
@@ -127,7 +128,7 @@ describe('Endpoints de metricas y reportes', () => {
         expect(res.status).toBe(200)
         expect(res.headers['content-type']).toMatch(/text\/csv/)
         const [encabezado, fila] = res.text.replace('\ufeff', '').split('\r\n')
-        expect(encabezado).toBe('Estudiante,Cedula,Correo,Recurso,Tipo,Monto,Dias,Estado,Registrada el,Fecha de pago,Motivo de anulacion,Comprobante (URL),Referencia,Revisada el')
+        expect(encabezado).toBe('Estudiante,Cedula,Correo,Recurso,Tipo,Monto,Dias de atraso,Estado,Registrada el,Pagada el,Motivo de anulacion,Comprobante (URL),Referencia,Revisada el')
         expect(fila.startsWith('"\'=HYPERLINK')).toBe(true)
         expect(fila).toContain('Atraso,10,2,pendiente')
         expect(res.text.startsWith('\ufeff')).toBe(true)
@@ -168,7 +169,7 @@ describe('Endpoints de metricas y reportes', () => {
         const res = await request(app).get('/api/reportes/recursos?formato=csv').set('Authorization', token)
         expect(res.status).toBe(200)
         const [encabezado, fila] = res.text.replace('\ufeff', '').split('\r\n')
-        expect(encabezado).toBe('Recurso,Categoria,Estado actual,Precio,Solicitudes,Veces prestado,Ultima entrega,Devoluciones con incidente,Penalizado')
-        expect(fila).toMatch(/^Proyector,academico,mantenimiento,300,2,2,.+,1,60$/)
+        expect(encabezado).toBe('Recurso,Categoria,Estado actual,Precio,Solicitudes,Veces prestado,Ultima entrega,Devoluciones con incidente,Penalizado,Unidades,Unidades perdidas')
+        expect(fila).toMatch(/^Proyector,academico,mantenimiento,300,2,2,.+,1,60,1,0$/)
     })
 })

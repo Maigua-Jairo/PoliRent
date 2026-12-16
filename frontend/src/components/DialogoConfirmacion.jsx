@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { btnSecondary } from './auth/authStyles.jsx'
 
 /* ---------- Diálogo modal de confirmación (Escape o clic fuera cancela) ---------- */
@@ -8,10 +9,14 @@ export default function DialogoConfirmacion({
   children,
   textoConfirmar = 'Confirmar',
   textoCancelar = 'Cancelar',
+  textoAnterior = 'Anterior',
+  rol = 'alertdialog',
+  excluirBarraLateral = false,
   procesando,
   confirmarDeshabilitado = false,
   tonoConfirmar = 'destructivo',
   onConfirmar,
+  onAnterior,
   onCancelar,
 }) {
   const botonCancelar = useRef(null)
@@ -25,23 +30,28 @@ export default function DialogoConfirmacion({
   }, [abierto, procesando, onCancelar])
 
   if (!abierto) return null
-  return (
-    <div className="fixed inset-0 z-[60] grid place-items-center p-4">
+  return createPortal(
+    <div className={`fixed inset-0 z-[60] grid place-items-center p-4 ${excluirBarraLateral ? 'lg:left-64' : ''}`}>
       <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={() => !procesando && onCancelar()} aria-hidden="true" />
       <div
-        role="alertdialog"
+        role={rol}
         aria-modal="true"
         aria-labelledby="dialogo-titulo"
         aria-describedby="dialogo-descripcion"
         className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-slate-200 motion-safe:animate-aparecer dark:bg-slate-900 dark:ring-slate-800"
       >
-        <h2 id="dialogo-titulo" className="text-lg font-bold text-epn-900 dark:text-white">
+        <h2 id="dialogo-titulo" className="text-lg font-bold text-polirent-cyan">
           {titulo}
         </h2>
         <div id="dialogo-descripcion" className="mt-2 text-sm text-slate-600 dark:text-slate-400">
           {children}
         </div>
-        <div className="mt-6 flex justify-end gap-3">
+        <div className="mt-6 flex flex-wrap justify-end gap-3">
+          {onAnterior && (
+            <button type="button" onClick={onAnterior} disabled={procesando} className={btnSecondary}>
+              {textoAnterior}
+            </button>
+          )}
           <button ref={botonCancelar} type="button" onClick={onCancelar} disabled={procesando} className={btnSecondary}>
             {textoCancelar}
           </button>
@@ -51,7 +61,7 @@ export default function DialogoConfirmacion({
             disabled={procesando || confirmarDeshabilitado}
             className={`inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 ${
               tonoConfirmar === 'principal'
-                ? 'bg-brand-600 hover:bg-brand-700 focus-visible:outline-brand-600'
+                ? 'bg-polirent-deep hover:bg-[#01384f] focus-visible:outline-polirent-cyan dark:bg-polirent-cyan dark:text-[#012434] dark:hover:bg-[#68d2e3]'
                 : 'bg-red-600 hover:bg-red-700 focus-visible:outline-red-600'
             }`}
           >
@@ -59,6 +69,7 @@ export default function DialogoConfirmacion({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

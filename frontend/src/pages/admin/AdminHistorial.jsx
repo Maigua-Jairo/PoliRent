@@ -1,8 +1,17 @@
 import { useState } from 'react'
 import useDashboardAdmin from '../../hooks/useDashboardAdmin.js'
 import FiltrosTablaAdmin from '../../components/admin/FiltrosTablaAdmin.jsx'
-import { tarjeta } from '../../components/dashboard/comunes.jsx'
+import {
+  cabeceraTablaAdmin,
+  subtituloPaginaAdmin,
+  tarjetaAdmin,
+  tituloPaginaAdmin,
+} from '../../components/dashboard/comunes.jsx'
 import { ESTADOS_PRESTAMO, filtrarPrestamosAdmin } from '../../utils/prestamos.js'
+
+const ESTADOS_HISTORIAL = ESTADOS_PRESTAMO.map((estado) =>
+  estado.valor === 'pendiente' ? { ...estado, etiqueta: 'Pendiente' } : estado,
+)
 
 const nombreUsuario = (usuario) => {
   if (!usuario) return 'Sin usuario'
@@ -20,8 +29,8 @@ export default function AdminHistorial() {
   return (
     <div className="space-y-6 motion-safe:animate-aparecer">
       <div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-epn-900 dark:text-white">Historial de préstamos</h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Seguimiento del histórico de solicitudes y movimientos del inventario.</p>
+        <h1 className={tituloPaginaAdmin}>Historial de préstamos</h1>
+        <p className={subtituloPaginaAdmin}>Seguimiento del histórico de solicitudes y movimientos del inventario.</p>
       </div>
 
       <FiltrosTablaAdmin
@@ -29,11 +38,11 @@ export default function AdminHistorial() {
         onBusqueda={setBusqueda}
         estado={estado}
         onEstado={setEstado}
-        estados={ESTADOS_PRESTAMO}
+        estados={ESTADOS_HISTORIAL}
         etiquetaBusqueda="Buscar estudiante o recurso..."
       />
 
-      <section className={`${tarjeta} overflow-hidden`}>
+      <section className={`${tarjetaAdmin} overflow-hidden`}>
         <div
           className="scroll-tabla max-h-[70vh] overflow-y-auto overflow-x-hidden"
           role="region"
@@ -41,7 +50,7 @@ export default function AdminHistorial() {
           tabIndex={0}
         >
           <table className="w-full table-fixed text-left text-sm">
-            <thead className="sticky top-0 z-10 bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            <thead className={`sticky top-0 z-10 ${cabeceraTablaAdmin}`}>
               <tr>
                 <th scope="col" className="break-words px-2 py-3 font-semibold sm:px-4">ID</th>
                 <th scope="col" className="break-words px-2 py-3 font-semibold sm:px-4">Estudiante</th>
@@ -70,18 +79,20 @@ export default function AdminHistorial() {
                 </tr>
               )}
               {!cargando && !error && filas.map((prestamo, indice) => (
-                <tr key={prestamo._id} className="border-t border-slate-200 dark:border-slate-800">
+                <tr key={prestamo._id} className="border-t border-polirent-cyan/10 dark:border-polirent-cyan/10">
                   <td className="px-2 py-3 font-mono text-xs text-slate-500 sm:px-4 dark:text-slate-400">{indice + 1}</td>
-                  <td className="break-words px-2 py-3 text-slate-700 sm:px-4 dark:text-slate-300">{nombreUsuario(prestamo.usuario)}</td>
-                  <td className="break-words px-2 py-3 text-slate-700 sm:px-4 dark:text-slate-300">{nombreRecurso(prestamo.recurso)}</td>
+                  <td className="break-words px-2 py-3 font-medium text-slate-700 sm:px-4 dark:text-slate-200">{nombreUsuario(prestamo.usuario)}</td>
+                  <td className="break-words px-2 py-3 font-semibold text-polirent-deep sm:px-4 dark:text-white">{nombreRecurso(prestamo.recurso)}</td>
                   <td className="break-words px-2 py-3 text-center sm:px-4">
                     <span className="rounded-full bg-slate-200 px-2 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-200">
-                      {prestamo.estado}
+                      {prestamo.estado === 'pendiente' ? 'Pendiente' : prestamo.estado}
                     </span>
                   </td>
                   <td className="break-words px-2 py-3 text-slate-600 sm:px-4 dark:text-slate-300">{new Date(prestamo.createdAt).toLocaleDateString('es-EC')}</td>
                   <td className="break-words px-2 py-3 text-slate-600 sm:px-4 dark:text-slate-300">
-                    {prestamo.fechaDevolucion ? new Date(prestamo.fechaDevolucion).toLocaleDateString('es-EC') : '—'}
+                    {prestamo.fechaDevolucionProgramada ?? prestamo.fechaDevolucion
+                      ? new Date(prestamo.fechaDevolucionProgramada ?? prestamo.fechaDevolucion).toLocaleDateString('es-EC')
+                      : '—'}
                   </td>
                 </tr>
               ))}

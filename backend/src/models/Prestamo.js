@@ -44,8 +44,32 @@ const PrestamoSchema = new Schema({
         type: Schema.Types.ObjectId,
         ref: 'Usuario'
     },
+    // unidades del recurso pedidas en esta solicitud (las antiguas no lo tienen: valen 1)
+    cantidad:{
+        type: Number,
+        min: 1,
+        default: 1
+    },
+    // fecha y hora (Ecuador) en que el estudiante RETIRA el recurso
+    fechaRetiroProgramada: Date,
+    // nombre anterior de fechaRetiroProgramada: solo lo tienen las solicitudes antiguas (se lee retiro ?? entrega, sin migrar)
+    fechaEntregaProgramada: Date,
+    // momento real de la entrega y de la devolucion
     fechaEntrega: Date,
     fechaDevolucionReal: Date,
+    // horas antes de la devolucion que ya se avisaron con un recordatorio (evita enviarlos dos veces)
+    recordatoriosEnviados:{
+        type: [Number],
+        default: undefined
+    },
+    // aviso unico de prestamo vencido (job de recordatorios), marcado con una actualizacion condicional
+    avisoVencimientoEnviado: Boolean,
+    // motivo con el que el estudiante cancelo su solicitud pendiente y cuando lo hizo
+    motivoCancelacion:{
+        type: String,
+        trim: true
+    },
+    canceladoEn: Date,
     // version de los terminos y condiciones que el estudiante acepto al solicitar
     terminos:{
         version: String,
@@ -65,13 +89,15 @@ const PrestamoSchema = new Schema({
         condicion: {type: String, enum: CONDICIONES},
         evidencia: {url: String, publicId: String}
     },
-    // quien recibio el recurso, en que condicion volvio y la evidencia
+    // devolucion: responsableNombre es quien RECIBE el recurso de vuelta (no quien lo trae), en que condicion volvio y la evidencia
     devolucion:{
         responsable: {type: Schema.Types.ObjectId, ref: 'Usuario'},
         responsableNombre: String,
         observaciones: String,
         condicion: {type: String, enum: CONDICIONES},
-        evidencia: {url: String, publicId: String}
+        evidencia: {url: String, publicId: String},
+        // solo con condicion 'perdido': unidades perdidas (la cantidad del prestamo)
+        cantidadPerdida: Number
     }
 },{
     timestamps: true,
@@ -80,16 +106,12 @@ const PrestamoSchema = new Schema({
     optimisticConcurrency: true
 })
 
-// un estudiante solo puede tener un prestamo en uno de estos estados a la vez
+// solicitudes activas: cuentan para el maximo de MAX_SOLICITUDES_ACTIVAS (politicasHelper) por estudiante
 const ESTADOS_ACTIVOS = ['pendiente', 'aprobado', 'entregado']
 
-// mensaje para el estudiante que intenta solicitar otro recurso teniendo un prestamo activo
-const mensajePrestamoActivo = (estado, nombreRecurso) => {
-    const recurso = nombreRecurso ? ` (${nombreRecurso})` : ''
-    return estado === 'pendiente'
-        ? `Ya tienes una solicitud en revision${recurso}. Cancelala o espera la respuesta antes de solicitar otro recurso`
-        : `Ya tienes un prestamo en curso${recurso}. Devuelvelo antes de solicitar otro recurso`
-}
+// mensaje para el estudiante que ya llego al maximo de solicitudes activas
+const mensajeMaximoSolicitudes = (maximo) =>
+    `Alcanzaste el maximo de ${maximo} solicitudes activas; cancela una o espera la respuesta antes de solicitar otro recurso`
 
-export {ESTADOS_PRESTAMO, ESTADOS_ACTIVOS, CONDICIONES, mensajePrestamoActivo}
+export {ESTADOS_PRESTAMO, ESTADOS_ACTIVOS, CONDICIONES, mensajeMaximoSolicitudes}
 export default model('Prestamo', PrestamoSchema)

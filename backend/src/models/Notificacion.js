@@ -1,6 +1,7 @@
 import { Schema, model } from "mongoose"
 
-const TIPOS_NOTIFICACION = ['solicitud_nueva', 'aprobado', 'rechazado', 'entregado', 'devuelto', 'recordatorio', 'vencido', 'penalizacion']
+// cancelado: el estudiante cancelo una solicitud (aviso a los administradores)
+const TIPOS_NOTIFICACION = ['solicitud_nueva', 'aprobado', 'rechazado', 'cancelado', 'entregado', 'devuelto', 'recordatorio', 'vencido', 'penalizacion']
 
 const NotificacionSchema = new Schema({
     // a quien se le muestra la notificacion (estudiante o administrador)

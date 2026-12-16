@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import Alerta from '../Alerta.jsx'
 import DialogoConfirmacion from '../DialogoConfirmacion.jsx'
+import IndicadorPasos from '../IndicadorPasos.jsx'
 import { registrarDevolucion } from '../../services/prestamoService.js'
 import { obtenerMensajeError } from '../../services/authService.js'
 import { buscarEstado, TAMANO_MAXIMO_IMAGEN, TIPOS_IMAGEN } from '../../utils/recursos.jsx'
@@ -12,7 +13,7 @@ const CONDICIONES = [
   { valor: 'incompleto', etiqueta: 'Incompleto' },
   { valor: 'perdido', etiqueta: 'Perdido' },
 ]
-const CONDICIONES_CON_EVIDENCIA = ['danado', 'incompleto']
+const PASOS_MOVIMIENTO = ['Condición', 'Responsable', 'Observaciones', 'Evidencia']
 
 export default function DialogoDevolucion({ prestamo, onCerrar, onResultado, onRecargar }) {
   const [responsable, setResponsable] = useState('')
@@ -21,6 +22,7 @@ export default function DialogoDevolucion({ prestamo, onCerrar, onResultado, onR
   const [evidencia, setEvidencia] = useState(null)
   const [error, setError] = useState('')
   const [procesando, setProcesando] = useState(false)
+  const [paso, setPaso] = useState(1)
 
   const cerrar = useCallback(() => {
     setResponsable('')
@@ -28,6 +30,7 @@ export default function DialogoDevolucion({ prestamo, onCerrar, onResultado, onR
     setCondicion('bueno')
     setEvidencia(null)
     setError('')
+    setPaso(1)
     onCerrar()
   }, [onCerrar])
 
@@ -53,19 +56,43 @@ export default function DialogoDevolucion({ prestamo, onCerrar, onResultado, onR
     setError('')
   }
 
+  const avanzarPaso = () => {
+    if (paso === 2) {
+      const nombreResponsable = responsable.trim()
+      if (!nombreResponsable) {
+        setError('El responsable es obligatorio.')
+        return
+      }
+      if (nombreResponsable.length < 3 || nombreResponsable.length > 100) {
+        setError('El responsable debe tener entre 3 y 100 caracteres.')
+        return
+      }
+    }
+    if (paso === 3) {
+      const detalle = observaciones.trim()
+      if (!detalle) {
+        setError('Las observaciones son obligatorias.')
+        return
+      }
+      if (detalle.length > LIMITE_OBSERVACIONES) {
+        setError(`Las observaciones no deben superar los ${LIMITE_OBSERVACIONES} caracteres.`)
+        return
+      }
+    }
+    setError('')
+    setPaso((actual) => actual + 1)
+  }
+
   const confirmar = async () => {
+    if (paso < PASOS_MOVIMIENTO.length) {
+      avanzarPaso()
+      return
+    }
+
     const nombreResponsable = responsable.trim()
     const detalle = observaciones.trim()
-    if (nombreResponsable && (nombreResponsable.length < 3 || nombreResponsable.length > 100)) {
-      setError('El responsable debe tener entre 3 y 100 caracteres.')
-      return
-    }
-    if (detalle.length > LIMITE_OBSERVACIONES) {
-      setError(`Las observaciones no deben superar los ${LIMITE_OBSERVACIONES} caracteres.`)
-      return
-    }
-    if (CONDICIONES_CON_EVIDENCIA.includes(condicion) && !evidencia) {
-      setError('Adjunta una foto de evidencia para devolver un recurso dañado o incompleto.')
+    if (!evidencia) {
+      setError('Adjunta una foto de evidencia de la devolución.')
       return
     }
 
@@ -85,6 +112,12 @@ export default function DialogoDevolucion({ prestamo, onCerrar, onResultado, onR
       if (respuesta.totalPenalizado > 0) {
         detalles.push(`Total penalizado: ${new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(respuesta.totalPenalizado)}.`)
       }
+      if (respuesta.penalizaciones?.length) {
+        for (const penalizacion of respuesta.penalizaciones) {
+          const monto = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(penalizacion.monto)
+          detalles.push(`${penalizacion.descripcion ?? penalizacion.tipo}: ${monto}.`)
+        }
+      }
       if (respuesta.advertencias?.length) detalles.push(...respuesta.advertencias)
       onResultado({ tipo: 'exito', texto: [respuesta.msg, ...detalles].join(' ') })
       onRecargar()
@@ -96,16 +129,22 @@ export default function DialogoDevolucion({ prestamo, onCerrar, onResultado, onR
     }
   }
 
-  const requiereEvidencia = CONDICIONES_CON_EVIDENCIA.includes(condicion)
-
   return (
     <DialogoConfirmacion
       abierto={Boolean(prestamo)}
       titulo="Registrar devolución"
-      textoConfirmar="Registrar devolución"
+      rol="dialog"
+      excluirBarraLateral
+      textoConfirmar={paso === PASOS_MOVIMIENTO.length ? 'Registrar devolución' : 'Siguiente'}
       textoCancelar="Cancelar"
+      textoAnterior="Anterior"
       procesando={procesando}
+      tonoConfirmar="principal"
       onConfirmar={confirmar}
+      onAnterior={paso > 1 ? () => {
+        setError('')
+        setPaso((actual) => actual - 1)
+      } : undefined}
       onCancelar={cerrar}
     >
       <div className="space-y-4">
@@ -113,10 +152,11 @@ export default function DialogoDevolucion({ prestamo, onCerrar, onResultado, onR
           Registrar la devolución de <strong className="text-slate-800 dark:text-slate-100">{prestamo?.recurso?.nombre ?? 'este recurso'}</strong>
           {' '}por {prestamo?.usuario?.nombres ?? 'el estudiante'}.
         </p>
+        <IndicadorPasos pasos={PASOS_MOVIMIENTO} actual={paso} />
         <Alerta>{error}</Alerta>
-        <div>
-          <label htmlFor="condicion-devolucion" className="mb-1.5 block font-semibold text-epn-900 dark:text-slate-200">
-            Condición del recurso
+        <div hidden={paso !== 1} className="space-y-4">
+          <label htmlFor="condicion-devolucion" className="mb-1.5 block font-semibold text-polirent-deep dark:text-slate-100">
+            Condición del recurso <span className="text-red-600">*</span>
           </label>
           <select
             id="condicion-devolucion"
@@ -125,52 +165,60 @@ export default function DialogoDevolucion({ prestamo, onCerrar, onResultado, onR
               setCondicion(event.target.value)
               setError('')
             }}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className="w-full rounded-lg border border-polirent-cyan/35 bg-white px-3 py-2 text-sm text-polirent-deep focus:border-polirent-cyan focus:ring-4 focus:ring-polirent-cyan/20 focus:outline-none dark:border-polirent-cyan/25 dark:bg-slate-800 dark:text-slate-100"
           >
             {CONDICIONES.map((opcion) => (
               <option key={opcion.valor} value={opcion.valor}>{opcion.etiqueta}</option>
             ))}
           </select>
         </div>
-        <div>
-          <label htmlFor="responsable-devolucion" className="mb-1.5 block font-semibold text-epn-900 dark:text-slate-200">
-            Responsable <span className="font-normal text-slate-400">(opcional)</span>
+        <div hidden={paso !== 2} className="space-y-4">
+          <label htmlFor="responsable-devolucion" className="mb-1.5 block font-semibold text-polirent-deep dark:text-slate-100">
+            Responsable <span className="text-red-600">*</span>
           </label>
           <input
             id="responsable-devolucion"
             type="text"
             value={responsable}
             maxLength={100}
-            onChange={(event) => setResponsable(event.target.value)}
+            required
+            onChange={(event) => {
+              setResponsable(event.target.value)
+              setError('')
+            }}
             placeholder="Por defecto, tu nombre de administrador"
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className="w-full rounded-lg border border-polirent-cyan/35 bg-white px-3 py-2 text-sm text-polirent-deep focus:border-polirent-cyan focus:ring-4 focus:ring-polirent-cyan/20 focus:outline-none dark:border-polirent-cyan/25 dark:bg-slate-800 dark:text-slate-100"
           />
         </div>
-        <div>
-          <label htmlFor="observaciones-devolucion" className="mb-1.5 block font-semibold text-epn-900 dark:text-slate-200">
-            Observaciones <span className="font-normal text-slate-400">(opcional)</span>
+        <div hidden={paso !== 3} className="space-y-4">
+          <label htmlFor="observaciones-devolucion" className="mb-1.5 block font-semibold text-polirent-deep dark:text-slate-100">
+            Observaciones <span className="text-red-600">*</span>
           </label>
           <textarea
             id="observaciones-devolucion"
             rows={3}
             value={observaciones}
             maxLength={LIMITE_OBSERVACIONES}
-            onChange={(event) => setObservaciones(event.target.value)}
-            className="w-full resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            required
+            onChange={(event) => {
+              setObservaciones(event.target.value)
+              setError('')
+            }}
+            className="w-full resize-y rounded-lg border border-polirent-cyan/35 bg-white px-3 py-2 text-sm text-polirent-deep focus:border-polirent-cyan focus:ring-4 focus:ring-polirent-cyan/20 focus:outline-none dark:border-polirent-cyan/25 dark:bg-slate-800 dark:text-slate-100"
           />
           <p className="mt-1 text-right text-xs text-slate-400">{observaciones.length}/{LIMITE_OBSERVACIONES}</p>
         </div>
-        <div>
-          <label htmlFor="evidencia-devolucion" className="mb-1.5 block font-semibold text-epn-900 dark:text-slate-200">
-            Foto de evidencia {requiereEvidencia ? <span className="text-red-600 dark:text-red-400">(obligatoria)</span> : <span className="font-normal text-slate-400">(opcional)</span>}
+        <div hidden={paso !== 4} className="space-y-4">
+          <label htmlFor="evidencia-devolucion" className="mb-1.5 block font-semibold text-polirent-deep dark:text-slate-100">
+            Foto de evidencia <span className="text-red-600 dark:text-red-400">*</span>
           </label>
           <input
             id="evidencia-devolucion"
             type="file"
             accept="image/jpeg,image/png,image/webp"
             onChange={elegirEvidencia}
-            aria-required={requiereEvidencia}
-            className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-500/10 file:px-3 file:py-2 file:font-semibold file:text-brand-700 hover:file:bg-brand-500/20 dark:text-slate-300 dark:file:text-brand-300"
+            required
+            className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-polirent-cyan/10 file:px-3 file:py-2 file:font-semibold file:text-polirent-deep hover:file:bg-polirent-cyan/20 dark:text-slate-300 dark:file:text-polirent-cyan"
           />
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Formatos JPG, PNG o WEBP; máximo 2 MB. {evidencia?.name}

@@ -11,7 +11,8 @@ const datosUsuario = (u) => ({
     cedula: u.cedula,
     correo: u.correo,
     telefono: u.telefono,
-    facultad: u.facultad,
+    // estudiante y administrador tienen facultad (null si un administrador antiguo aun no la eligio)
+    facultad: u.facultad ?? null,
     rol: u.rol,
     createdAt: u.createdAt
 })

@@ -40,9 +40,10 @@ beforeEach(() => {
 })
 
 describe('Solicitudes de préstamo del administrador', () => {
-  test('usa las columnas de la tabla de Inicio y lista todos los estados', () => {
+  test('muestra el estado Pendiente en el filtro y omite Devuelto', () => {
     renderAdminSolicitudes()
 
+    expect(screen.getByRole('heading', { name: 'Solicitudes de préstamo' })).toHaveClass('text-polirent-cyan', 'dark:text-polirent-cyan')
     const region = screen.getByRole('region', { name: 'Tabla de solicitudes de préstamo' })
     expect(region).toHaveAttribute('tabindex', '0')
     expect(region).toHaveClass('max-h-[70vh]', 'overflow-y-auto', 'overflow-x-hidden', 'scroll-tabla')
@@ -56,23 +57,28 @@ describe('Solicitudes de préstamo del administrador', () => {
     expect(tabla.getByRole('columnheader', { name: 'ID' })).not.toHaveClass('hidden')
     expect(tabla.getByRole('columnheader', { name: 'Estado' })).toHaveClass('text-center')
     expect(tabla.getByRole('columnheader', { name: 'Acciones' })).toHaveClass('text-center')
+    const filtroEstado = within(screen.getByRole('combobox', { name: 'Filtrar por estado' }))
+    expect(filtroEstado.getByRole('option', { name: 'Pendiente' })).toHaveValue('pendiente')
+    expect(filtroEstado.queryByRole('option', { name: 'En revisión' })).not.toBeInTheDocument()
+    expect(filtroEstado.queryByRole('option', { name: 'Devuelto' })).not.toBeInTheDocument()
 
     const filas = tabla.getAllByRole('row')
     expect(filas[1]).toHaveTextContent('Ana')
+    expect(within(filas[1]).getByText('En revisión')).toBeInTheDocument()
     expect(filas[1]).toHaveTextContent('Libro de cálculo')
     expect(filas[1]).toHaveTextContent('1')
     expect(filas[1].querySelector('td:nth-child(6)')).toHaveClass('text-center')
     expect(filas[2]).toHaveTextContent('Carlos')
     expect(filas[2]).toHaveTextContent('Laptop')
-    const verRecurso = tabla.getByRole('link', { name: 'Ver Laptop' })
-    expect(verRecurso.parentElement).toHaveClass('justify-center')
-    expect(verRecurso).toHaveAttribute('href', '/recursos/r1')
+    const verSolicitud = tabla.getByRole('link', { name: 'Ver solicitud de préstamo de Laptop' })
+    expect(verSolicitud.parentElement).toHaveClass('justify-center')
+    expect(verSolicitud).toHaveAttribute('href', '/admin/solicitudes/64b0000000000000000000a2')
     for (const accion of [
-      verRecurso,
+      verSolicitud,
       tabla.getByRole('button', { name: 'Aprobar solicitud de Ana Pérez para Libro de cálculo' }),
       tabla.getByRole('button', { name: 'Rechazar solicitud de Ana Pérez para Libro de cálculo' }),
     ]) {
-      expect(accion).toHaveClass('h-9', 'w-9', 'text-brand-600/70', 'hover:bg-brand-500/10')
+      expect(accion).toHaveClass('h-9', 'w-9', 'text-polirent-deep/80', 'hover:bg-polirent-cyan/10')
       expect(accion.querySelector('svg')).toHaveAttribute('stroke-width', '2')
     }
   })
@@ -86,6 +92,19 @@ describe('Solicitudes de préstamo del administrador', () => {
     expect(aprobarPrestamo).toHaveBeenCalledWith('64b0000000000000000000a1')
     expect(await screen.findByRole('status')).toHaveTextContent('Solicitud aprobada correctamente')
     expect(recargar).toHaveBeenCalledOnce()
+  })
+
+  test('mantiene el acceso al detalle si el recurso ya no existe', () => {
+    useDashboardAdmin.mockReturnValue({
+      cargando: false,
+      error: '',
+      prestamos: [{ _id: 'solicitud-sin-recurso', estado: 'cancelado', recurso: null }],
+      recargar,
+    })
+    renderAdminSolicitudes()
+
+    expect(screen.getByRole('link', { name: 'Ver solicitud de préstamo de Recurso eliminado' }))
+      .toHaveAttribute('href', '/admin/solicitudes/solicitud-sin-recurso')
   })
 
   test('busca por estudiante o recurso sin distinguir tildes y filtra por estado', async () => {

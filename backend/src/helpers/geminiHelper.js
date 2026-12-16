@@ -4,8 +4,9 @@
 // los recursos que no estan en la lista se descartan, asi que no puede inventar recursos.
 // Ante cualquier fallo (sin clave, error de red, cuota, tiempo agotado o JSON invalido) devuelve null
 // y el controlador usa la respuesta del motor local.
-import {PREGUNTAS_FRECUENTES, TIPOS_RESPUESTA} from './asistenteHelper.js'
-import {tarifas, horario, DIAS_MAX_PRESTAMO} from './politicasHelper.js'
+import {PREGUNTAS_FRECUENTES, TIPOS_RESPUESTA, reglaPenalizaciones} from './asistenteHelper.js'
+import {tarifas, horario, DIAS_MAX_PRESTAMO, maxSolicitudesActivas, horasRecordatorio, maxCantidadPorSolicitud, limitesMotivoCancelacion} from './politicasHelper.js'
+import {listaFacultadesTexto} from '../config/facultades.js'
 
 const URL_API = 'https://generativelanguage.googleapis.com/v1beta/models'
 const MODELO_POR_DEFECTO = 'gemini-flash-lite-latest'
@@ -47,13 +48,18 @@ const ESQUEMA_RESPUESTA = {
 const reglasNegocio = () => {
     const t = tarifas()
     const h = horario()
+    const cancelacion = limitesMotivoCancelacion()
     return [
-        `- Solo se puede tener un prestamo a la vez: con una solicitud pendiente, aprobada o un recurso entregado no se puede solicitar otro.`,
-        `- El prestamo dura como maximo ${DIAS_MAX_PRESTAMO} dias calendario; el estudiante elige la fecha de devolucion al reservar.`,
-        `- La entrega y la devolucion solo se hacen entre las ${h.inicio} y las ${h.fin} (hora de Ecuador).`,
-        `- Penalizaciones (porcentaje del precio del recurso): ${t.atrasoPorDia} % por cada dia o fraccion de atraso, ${t.danio} % si se devuelve danado o incompleto, `
-            + `${t.perdida} % si se pierde (sin sumar atraso); en total, como maximo el ${t.tope} % del precio por prestamo.`,
-        '- Con penalizaciones pendientes o en revision no se puede solicitar otro recurso.',
+        `- Cada estudiante puede tener como maximo ${maxSolicitudesActivas()} solicitudes activas al mismo tiempo (pendientes, aprobadas o entregadas), sin importar para que dia sea cada una; al llegar al maximo debe cancelar una pendiente, esperar la respuesta o devolver un recurso.`,
+        `- Al reservar el estudiante elige la fecha y hora de retiro (cuando recoge el recurso; por defecto hoy, desde ese momento; puede pedir para hoy) y la fecha y hora de devolucion (solo el dia: a las ${h.fin}). La devolucion debe ser posterior al retiro (puede ser el mismo dia) y como maximo ${DIAS_MAX_PRESTAMO} dias calendario despues. Di "retiro", no "entrega", para la fecha y hora en que el estudiante recoge el recurso.`,
+        `- El retiro y la devolucion solo se hacen de lunes a viernes entre las ${h.inicio} y las ${h.fin} (hora de Ecuador): no se atiende sabados ni domingos (ni se pueden programar para esos dias, aunque la solicitud si se puede enviar un fin de semana). Se valida la hora programada, no la hora en que se envia la solicitud. No se entrega antes de la hora de retiro programada.`,
+        `- Cada recurso tiene una cantidad de unidades; se pueden pedir hasta ${maxCantidadPorSolicitud()} por solicitud y nunca mas de las que tiene. No se puede pedir un recurso ocupado en ese horario: las solicitudes pendientes, aprobadas y entregadas del mismo horario ocupan unidades; una cancelacion o un rechazo las liberan. Un recurso en mantenimiento no se puede pedir.`,
+        `- El estudiante solo puede cancelar una solicitud pendiente (en revision) y debe escribir el motivo (${cancelacion.min} a ${cancelacion.max} caracteres); la asociacion recibe un aviso. Una aprobada ya no se cancela desde el sistema.`,
+        `- PoliRent envia recordatorios automaticos ${horasRecordatorio().join(' y ')} hora(s) antes de la devolucion de cada recurso entregado y un aviso unico cuando el prestamo vence; las notificaciones importantes tambien llegan por correo si la asociacion lo configuro.`,
+        `- Penalizaciones (porcentaje del precio POR UNIDAD, multiplicado por la cantidad): ${reglaPenalizaciones()} No hay un tope conjunto entre atraso y condicion: cuando coinciden se suman. `
+            + `Ejemplo: debia devolver a las 11:00 un prestamo del mismo dia y lo devolvio a las 13:00: 2 horas x ${t.atrasoPorHora} % = ${Math.min(2 * t.atrasoPorHora, t.atrasoPorDia)} % del precio.`,
+        `- Estudiantes y administrador eligen su facultad de una lista cerrada: ${listaFacultadesTexto()}.`,
+        '- Cualquier saldo pendiente, en revision o parcialmente pagado bloquea nuevas solicitudes hasta quedar saldado.',
         '- Pago de penalizaciones: el estudiante paga a la asociacion y sube la foto del comprobante en "Mis penalizaciones"; la penalizacion pasa de pendiente a en revision '
             + 'y, cuando el administrador verifica el comprobante, a pagada. Si el administrador lo rechaza, vuelve a pendiente con el motivo y puede subir otro.',
         '- Se exige aceptar los terminos y condiciones e indicar un docente de referencia (solo lo contacta la asociacion si no se devuelve el recurso).'
@@ -79,7 +85,7 @@ const aContenidos = (historial, mensaje) => [
  * @param {string} datos.mensaje     mensaje del usuario
  * @param {Array}  datos.historial   [{rol: 'usuario'|'asistente', texto}] mensajes anteriores (ya validados)
  * @param {Array}  datos.recursos    recursos disponibles que Gemini puede recomendar
- * @param {string} datos.contextoUsuario  datos del usuario que ayudan a responder (p. ej. si tiene un prestamo activo)
+ * @param {string} datos.contextoUsuario  datos del usuario que ayudan a responder (p. ej. cuantas solicitudes activas tiene)
  * @returns {Promise<{tipo, respuesta, recursos: Array<id>, temas: Array<id>} | null>}
  */
 const consultarGemini = async ({mensaje, historial = [], recursos = [], contextoUsuario = ''}) => {
