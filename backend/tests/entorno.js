@@ -8,6 +8,9 @@ import Prestamo from '../src/models/Prestamo.js'
 process.env.VALIDAR_FINES_DE_SEMANA = 'false'
 // los correos solo se intentan en las pruebas que lo piden (NOTIFICAR_POR_CORREO=true y SMTP simulado)
 process.env.NOTIFICAR_POR_CORREO = 'false'
+// sin proveedor de correo por defecto (nunca la configuracion de la maquina): las cuentas nuevas nacen verificadas
+for (const variable of ['BREVO_API_KEY', 'CORREO_REMITENTE', 'CORREO_REMITENTE_NOMBRE', 'CORREO_PROVIDER', 'SMTP_HOST', 'SMTP_USER', 'SMTP_PASS',
+    'BACKEND_PUBLIC_URL', 'VERIFICAR_CORREO', 'VERIFICACION_HORAS', 'VERIFICACION_ESPERA_SEG']) delete process.env[variable]
 
 beforeEach(() => {
     // unidades comprometidas ahora (cantidadDisponible de GET /api/recursos): ninguna, salvo que el test la simule

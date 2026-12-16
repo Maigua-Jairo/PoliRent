@@ -53,10 +53,14 @@ const recursosParaReponer = (recursos, prestamos, ahora = new Date(), limite = 1
             const suyos = porRecurso.get(String(r._id)) ?? []
             const devueltos = suyos.filter(p => p.estado === 'devuelto')
             const danos = devueltos.filter(p => CONDICIONES_DANO.includes(condicionDe(p))).length
-            const perdidas = devueltos.filter(p => condicionDe(p) === 'perdido').length
+            const perdidasPrestamos = devueltos.filter(p => condicionDe(p) === 'perdido')
+            // unidades a reponer: cantidadPerdida del recurso; para perdidas anteriores a ese campo, las unidades de esos prestamos
+            const unidadesPerdidas = Number(r.cantidadPerdida) > 0
+                ? Number(r.cantidadPerdida)
+                : perdidasPrestamos.reduce((s, p) => s + (p.devolucion?.cantidadPerdida ?? p.cantidad ?? 1), 0)
             const ocupacion30Dias = ocupacion(suyos, ahora)
             const razones = []
-            if(perdidas > 0) razones.push('perdido')
+            if(unidadesPerdidas > 0) razones.push('perdido')
             if(danos > 0) razones.push('danos_frecuentes')
             if(ocupacion30Dias >= UMBRAL_ALTA_DEMANDA) razones.push('alta_demanda')
             if(r.estado === 'mantenimiento') razones.push('en_mantenimiento')
@@ -65,6 +69,7 @@ const recursosParaReponer = (recursos, prestamos, ahora = new Date(), limite = 1
                 vecesPrestado: suyos.filter(p => USADOS.includes(p.estado)).length,
                 ocupacion30Dias,
                 incidentes: devueltos.filter(p => condicionDe(p) && condicionDe(p) !== 'bueno').length,
+                unidadesPerdidas,
                 razones,
                 urgencia: razones.reduce((s, razon) => s + PESO_RAZON[razon], 0)
             }
@@ -152,4 +157,14 @@ const recaudado = (penalizaciones, recursos = new Map()) => {
     }
 }
 
-export {ocupacion, recursosParaReponer, resumenPenalizaciones, recaudado, porcentajes, UMBRAL_ALTA_DEMANDA, DIAS_OCUPACION}
+// unidades del inventario: por estado del recurso (cantidad actual) mas las perdidas; porEstado + perdidas = total
+const unidadesInventario = (recursos) => {
+    const cantidad = (r) => Number.isInteger(r.cantidad) && r.cantidad >= 0 ? r.cantidad : 1
+    const porEstado = {}
+    for(const r of recursos) porEstado[r.estado] = (porEstado[r.estado] ?? 0) + cantidad(r)
+    const perdidas = recursos.reduce((s, r) => s + (Number(r.cantidadPerdida) || 0), 0)
+    const actuales = Object.values(porEstado).reduce((s, n) => s + n, 0)
+    return {total: actuales + perdidas, porEstado, perdidas}
+}
+
+export {ocupacion, recursosParaReponer, unidadesInventario, resumenPenalizaciones, recaudado, porcentajes, UMBRAL_ALTA_DEMANDA, DIAS_OCUPACION}

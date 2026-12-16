@@ -90,6 +90,8 @@ describe('Administrador: listar, pagar y anular', () => {
         sesion(ADMIN)
         penalizacion = documento({_id: ID, usuario: ESTUDIANTE._id, prestamo: 'pr1', tipo: 'danio', monto: 20, estado: 'pendiente', descripcion: 'Recurso devuelto danado', recurso: {nombre: 'Proyector'}})
         jest.spyOn(Penalizacion, 'findById').mockImplementation(() => consulta(penalizacion))
+        // al pagar se consulta si al estudiante le queda deuda (aqui ninguna)
+        jest.spyOn(Penalizacion, 'find').mockReturnValue(consulta([]))
     })
 
     test('lista grupos por estado de componente y suma los pendientes', async () => {

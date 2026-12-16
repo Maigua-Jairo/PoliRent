@@ -107,13 +107,13 @@ describe('Penalizaciones de una devolucion', () => {
 
     test('bueno con atraso: solo atraso', () => {
         const r = calcular('bueno', tarde(2))
-        expect(r.penalizaciones).toEqual([{tipo: 'atraso', monto: 10, dias: 2, descripcion: expect.any(String)}])
+        expect(r.penalizaciones).toEqual([{tipo: 'atraso', monto: 10, dias: 2, porcentaje: 10, etiqueta: 'atraso', formula: expect.stringContaining('= $10.00'), descripcion: expect.any(String)}])
         expect(r.total).toBe(10)
     })
 
     test('danado sin atraso: 20 %', () => {
         const r = calcular('danado', aTiempo)
-        expect(r.penalizaciones).toEqual([{tipo: 'danio', monto: 20, descripcion: 'Recurso devuelto danado'}])
+        expect(r.penalizaciones).toEqual([{tipo: 'danio', monto: 20, porcentaje: 20, etiqueta: 'dano', formula: '$100.00 x 1 unidad(es) x 20 % = $20.00', descripcion: 'Recurso devuelto danado'}])
     })
 
     test('danado con atraso: dano + atraso', () => {
@@ -130,12 +130,12 @@ describe('Penalizaciones de una devolucion', () => {
 
     test('incompleto: 20 %', () => {
         const r = calcular('incompleto', aTiempo, 45)
-        expect(r.penalizaciones).toEqual([{tipo: 'danio', monto: 9, descripcion: 'Recurso devuelto incompleto'}])
+        expect(r.penalizaciones).toEqual([{tipo: 'danio', monto: 9, porcentaje: 20, etiqueta: 'incompleto', formula: '$45.00 x 1 unidad(es) x 20 % = $9.00', descripcion: 'Recurso devuelto incompleto'}])
     })
 
     test('perdido a tiempo: 100 %', () => {
         const r = calcular('perdido', aTiempo, 250)
-        expect(r.penalizaciones).toEqual([{tipo: 'perdida', monto: 250, descripcion: 'Recurso perdido'}])
+        expect(r.penalizaciones).toEqual([{tipo: 'perdida', monto: 250, porcentaje: 100, etiqueta: 'perdida', formula: '$250.00 x 1 unidad(es) x 100 % = $250.00', descripcion: 'Recurso perdido'}])
         expect(r.total).toBe(250)
     })
 

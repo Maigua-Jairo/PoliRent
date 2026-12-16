@@ -8,7 +8,7 @@ import Penalizacion from '../src/models/Penalizacion.js'
 import Notificacion from '../src/models/Notificacion.js'
 import {crearTokenJWT} from '../src/helpers/jwtHelper.js'
 import {combinarFechaHora, calcularPenalizacionAtraso, calcularPenalizaciones, tarifas} from '../src/helpers/politicasHelper.js'
-import {consulta, documento} from './ayudantes.js'
+import {consulta, documento, conEvidencia, simularCloudinary} from './ayudantes.js'
 
 // Etapa D: penalizacion por hora en prestamos del mismo dia (con tope diario) y por dia en los demas. Sin base de datos.
 
@@ -71,7 +71,8 @@ describe('D. calcularPenalizacionAtraso', () => {
 
     test('calcularPenalizaciones guarda las horas en la penalizacion de atraso', () => {
         const r = calcularPenalizaciones({precio: 1400, fechaRetiro: CASO.fechaRetiro, fechaDevolucion: CASO.fechaDevolucion, fechaDevolucionReal: CASO.fechaReal})
-        expect(r.penalizaciones).toEqual([{tipo: 'atraso', monto: 56, dias: 1, horas: 2, descripcion: 'Atraso de 2 hora(s) en la devolucion (prestamo del mismo dia)'}])
+        expect(r.penalizaciones).toEqual([{tipo: 'atraso', monto: 56, dias: 1, horas: 2, porcentaje: 4, etiqueta: 'atraso',
+            formula: '2 % x 2 hora(s) = 4 % (tope 5 % el primer dia); $1400.00 x 1 unidad(es) x 4 % = $56.00', descripcion: 'Atraso de 2 hora(s) en la devolucion (prestamo del mismo dia)'}])
     })
 })
 
@@ -86,7 +87,8 @@ describe('D. Devolucion tarde del mismo dia (PUT /api/prestamos/:id/devolver)', 
         jest.spyOn(Prestamo, 'findById').mockImplementation(() => consulta(prestamo))
         jest.spyOn(Recurso, 'findById').mockImplementation(() => consulta(documento({_id: 'r1', nombre: 'Laptop con GPU', estado: 'prestado', precio: 1400})))
         jest.spyOn(Penalizacion, 'insertMany').mockImplementation(async (lista) => lista)
-        const res = await request(app).put(`/api/prestamos/${ID}/devolver`).set('Authorization', `Bearer ${crearTokenJWT(ADMIN._id, ADMIN.rol)}`).send({})
+        simularCloudinary()
+        const res = await conEvidencia(request(app).put(`/api/prestamos/${ID}/devolver`).set('Authorization', `Bearer ${crearTokenJWT(ADMIN._id, ADMIN.rol)}`))
         expect(res.status).toBe(200)
         expect(res.body.totalPenalizado).toBe(56)
         expect(res.body.penalizaciones[0]).toMatchObject({tipo: 'atraso', monto: 56, diasAtraso: 1, horasAtraso: 2})

@@ -4,7 +4,7 @@ import Penalizacion from '../models/Penalizacion.js'
 import {generarCodigoQR, generarImagenQR} from '../helpers/qrHelper.js'
 import {notificar, notificarAdministradores, formatearFecha} from '../helpers/notificacionHelper.js'
 import {rangoFechas} from '../helpers/reporteHelper.js'
-import {TERMINOS_VERSION, horarioActivo, dentroDeHorario, mensajeHorario, calcularPenalizaciones, toleranciaEntregaMin, formatearFechaHora, maxSolicitudesActivas,
+import {TERMINOS_VERSION, horarioActivo, dentroDeHorario, mensajeHorario, calcularPenalizacionesDevolucion, resumenPenalizaciones, toleranciaEntregaMin, formatearFechaHora, maxSolicitudesActivas,
     finesDeSemanaActivo, esFinDeSemana, MSG_FIN_DE_SEMANA} from '../helpers/politicasHelper.js'
 import {cantidadDe, retiroProgramado, prestamosActivosDe, verificarCapacidad, picoOcupacion} from '../helpers/disponibilidadHelper.js'
 import {deudaPenalizaciones, formatoDolares} from '../helpers/penalizacionHelper.js'
@@ -27,6 +27,7 @@ const datosMovimiento = (m, nombrePersona) => {
         [nombrePersona]: m.responsableNombre,
         observaciones: m.observaciones ?? '',
         ...(m.condicion ? {condicion: m.condicion} : {}),
+        ...(m.cantidadPerdida ? {cantidadPerdida: m.cantidadPerdida} : {}),
         evidencia: m.evidencia?.url ? {url: m.evidencia.url} : null
     }
 }
@@ -93,7 +94,7 @@ const solicitarPrestamo = async (req, res) => {
         if(deuda.total > 0){
             return res.status(400).json({msg: deuda.enRevision > 0
                 ? `Tienes penalizaciones pendientes por ${formatoDolares(deuda.total)}, de las cuales ${formatoDolares(deuda.enRevision)} estan en revision. Podras solicitar otro recurso cuando el administrador confirme el pago`
-                : `Tienes penalizaciones pendientes por ${formatoDolares(deuda.total)}. Regularizalas con la asociacion antes de solicitar otro recurso`})
+                : `Tienes penalizaciones pendientes por ${formatoDolares(deuda.total)}. Debes realizar el pago antes de solicitar otro recurso`})
         }
         // un recurso en mantenimiento no se presta sin importar el horario; "prestado" ya no bloquea:
         // lo decide el calculo por cantidad y horario
@@ -417,20 +418,36 @@ const registrarMovimiento = async (req, res, prestamo, esperada = null) => {
         prestamo.estado = 'devuelto'
         prestamo.fechaDevolucionReal = new Date()
         prestamo.codigoQR = undefined
-        prestamo.devolucion = {...movimiento, condicion}
-        // un recurso danado, incompleto o perdido queda en mantenimiento hasta que la asociacion lo revise o reponga.
-        // En buen estado vuelve a disponible solo si no quedan otras unidades entregadas ni estaba en mantenimiento
-        if(condicion !== 'bueno') recurso.estado = 'mantenimiento'
-        else if(recurso.estado !== 'mantenimiento'){
+        const perdidas = condicion === 'perdido' ? cantidadDe(prestamo) : 0
+        prestamo.devolucion = {...movimiento, condicion, ...(perdidas ? {cantidadPerdida: perdidas} : {})}
+        // en buen estado vuelve a disponible solo si no quedan otras unidades entregadas ni estaba en mantenimiento
+        const estadoSinIncidente = async () => {
+            if(recurso.estado === 'mantenimiento') return 'mantenimiento'
             const quedanFuera = cantidadDe(recurso) > 1 && (await unidadesEntregadas(recurso._id, prestamo._id)) > 0
-            recurso.estado = quedanFuera ? 'prestado' : 'disponible'
+            return quedanFuera ? 'prestado' : 'disponible'
         }
         await prestamo.save()
-        await recurso.save()
+        if(perdidas){
+            // perdida: se descuentan las unidades del inventario de forma atomica (nunca por debajo de 0) y se acumulan
+            // en cantidadPerdida. Sin unidades el recurso pasa a mantenimiento; si quedan, sigue disponible (o prestado)
+            const actualizado = await Recurso.findOneAndUpdate({_id: recurso._id, cantidad: {$gte: perdidas}},
+                {$inc: {cantidad: -perdidas, cantidadPerdida: perdidas}}, {new: true})
+                ?? await Recurso.findOneAndUpdate({_id: recurso._id}, {$set: {cantidad: 0}, $inc: {cantidadPerdida: perdidas}}, {new: true})
+            const restantes = actualizado?.cantidad ?? Math.max(0, cantidadDe(recurso) - perdidas)
+            recurso.cantidad = restantes
+            recurso.cantidadPerdida = actualizado?.cantidadPerdida ?? (Number(recurso.cantidadPerdida) || 0) + perdidas
+            recurso.estado = restantes === 0 ? 'mantenimiento' : await estadoSinIncidente()
+            await Recurso.updateOne({_id: recurso._id}, {$set: {estado: recurso.estado}})
+        }else{
+            // danado o incompleto: queda en mantenimiento hasta que la asociacion lo revise (todas sus unidades)
+            recurso.estado = condicion === 'bueno' ? await estadoSinIncidente() : 'mantenimiento'
+            await recurso.save()
+        }
 
         // el precio es por unidad: las penalizaciones se multiplican por la cantidad; el atraso es por hora si el
-        // retiro y la devolucion estaban programados el mismo dia
-        const calculo = calcularPenalizaciones({
+        // retiro y la devolucion estaban programados el mismo dia. Atraso y condicion (perdida, dano) se suman;
+        // el atraso se mide hasta el momento en que se registra la devolucion (fechaDevolucionReal)
+        const {items, total, sinPrecio} = calcularPenalizacionesDevolucion({
             precio: recurso.precio,
             cantidad: cantidadDe(prestamo),
             fechaRetiro: retiroProgramado(prestamo),
@@ -438,7 +455,11 @@ const registrarMovimiento = async (req, res, prestamo, esperada = null) => {
             fechaDevolucionReal: prestamo.fechaDevolucionReal,
             condicion
         })
-        const documentosPenalizacion = calculo.penalizaciones.map(p => ({
+        const calculo = {penalizaciones: items, total, sinPrecio}
+        // "Debes $5.10: perdida $5.00 + atraso $0.10"
+        const desglose = resumenPenalizaciones(items, total)
+        // porcentaje, formula y etiqueta son del calculo: no se guardan en el documento
+        const documentosPenalizacion = calculo.penalizaciones.map(({porcentaje, formula, etiqueta, ...p}) => ({
             ...p,
             estado: 'pendiente',
             usuario: prestamo.usuario,
@@ -463,25 +484,28 @@ const registrarMovimiento = async (req, res, prestamo, esperada = null) => {
         const advertencias = calculo.sinPrecio ? ['El recurso no tiene precio registrado: no se generaron penalizaciones'] : []
 
         // responsableNombre de la devolucion es quien recibe el recurso de vuelta
-        const notaPenalizacion = calculo.penalizaciones.length
-            ? ` Se genero una penalizacion de ${formatoDolares(calculo.total)} (${calculo.penalizaciones.map(p => `${p.tipo}: ${formatoDolares(p.monto)}`).join(', ')}).`
-            : ''
+        const notaPenalizacion = calculo.penalizaciones.length ? ` ${desglose}.` : ''
         notificar(prestamo.usuario, 'devuelto', condicion === 'perdido'
             ? `Se registro la perdida de "${recurso.nombre}". La registro ${movimiento.responsableNombre}.${notaPenalizacion}`
             : `Devolucion registrada de "${recurso.nombre}". Lo recibio ${movimiento.responsableNombre}. Gracias por devolverlo.${notaPenalizacion}`, prestamo._id)
         if(calculo.penalizaciones.length){
             const detalle = calculo.penalizaciones.map(p => `${p.descripcion}: ${formatoDolares(p.monto)}`).join('; ')
             notificar(prestamo.usuario, 'penalizacion', `Se registraron penalizaciones por "${recurso.nombre}": ${detalle}. Total: ${formatoDolares(calculo.total)}. `
-                + 'Regularizalas con la asociacion para poder solicitar otro recurso.', prestamo._id)
+                + `${desglose}. Regularizalas con la asociacion para poder solicitar otro recurso.`, prestamo._id,
+                {detalleCorreo: calculo.penalizaciones.map(p => `${p.descripcion}: ${p.formula}`)})
         }
         res.status(200).json({
             msg: 'Devolucion registrada correctamente',
             accion,
             prestamo: datosPrestamo(prestamo),
-            recurso: {_id: recurso._id, nombre: recurso.nombre, estado: recurso.estado},
+            recurso: {_id: recurso._id, nombre: recurso.nombre, estado: recurso.estado,
+                ...(perdidas ? {cantidad: recurso.cantidad, cantidadPerdida: recurso.cantidadPerdida} : {})},
             // mismo formato que GET /api/penalizaciones (diasAtraso, fechaRegistro, fechaPago...)
             penalizaciones: penalizaciones.map(datosPenalizacion),
             totalPenalizado: calculo.total,
+            // desglose de cada concepto (calculo) y frase para mostrar: "Debes $5.10: perdida $5.00 + atraso $0.10"
+            desglosePenalizaciones: calculo.penalizaciones.map(({tipo, monto, porcentaje, formula}) => ({tipo, monto, porcentaje, formula})),
+            resumenPenalizaciones: desglose,
             advertencias
         })
     }catch(error){

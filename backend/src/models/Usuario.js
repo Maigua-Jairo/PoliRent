@@ -66,7 +66,17 @@ const UsuarioSchema = new Schema({
     versionSesion:{
         type: Number,
         default: 0
-    }
+    },
+    // verificacion del correo al registrarse. Sin valor por defecto: los usuarios existentes y los administradores no
+    // tienen el campo y no se bloquean; solo se exige cuando emailVerificado === false
+    emailVerificado: Boolean,
+    // hash SHA-256 del token del enlace (el token original solo viaja en el correo)
+    tokenVerificacionHash:{
+        type: String,
+        select: false
+    },
+    verificacionExpira: Date,
+    verificacionEnviadaEn: Date
 },{timestamps:true})
 //cifra la contraseña antes de guardarla
 UsuarioSchema.methods.encryptPassword = async function(password){
@@ -83,6 +93,19 @@ UsuarioSchema.methods.crearTokenRecuperacion = function(){
     this.tokenRecuperacion = crypto.createHash('sha256').update(token).digest('hex')
     this.tokenRecuperacionExpira = new Date(Date.now() + 15 * 60 * 1000)
     return token
+}
+// genera el token del enlace de verificacion, guarda solo su hash y su caducidad y devuelve el token original
+UsuarioSchema.statics.nuevoTokenVerificacion = function(horas){
+    const token = crypto.randomBytes(32).toString('hex')
+    const ahora = new Date()
+    return {
+        token,
+        campos: {
+            tokenVerificacionHash: crypto.createHash('sha256').update(token).digest('hex'),
+            verificacionExpira: new Date(ahora.getTime() + horas * 60 * 60 * 1000),
+            verificacionEnviadaEn: ahora
+        }
+    }
 }
 export {FACULTADES}
 export default model('Usuario',UsuarioSchema)

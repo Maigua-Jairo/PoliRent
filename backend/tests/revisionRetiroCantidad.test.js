@@ -9,7 +9,7 @@ import Notificacion from '../src/models/Notificacion.js'
 import {crearTokenJWT} from '../src/helpers/jwtHelper.js'
 import {combinarFechaHora, calcularPenalizaciones, esFinDeSemana} from '../src/helpers/politicasHelper.js'
 import {picoOcupacion, verificarCapacidad} from '../src/helpers/disponibilidadHelper.js'
-import {consulta, documento} from './ayudantes.js'
+import {consulta, documento, conEvidencia, simularCloudinary} from './ayudantes.js'
 
 // Etapa B: retiro (antes entrega), cantidad, solapamiento de horarios y fines de semana. Sin base de datos.
 // La hora se inyecta con relojes falsos (solo Date): no depende del dia real en que se ejecutan las pruebas.
@@ -40,6 +40,7 @@ beforeEach(() => {
     jest.spyOn(Notificacion, 'create').mockResolvedValue({})
     jest.spyOn(Usuario, 'find').mockReturnValue({select: () => Promise.resolve([{_id: ADMIN._id}])})
     jest.spyOn(console, 'error').mockImplementation(() => {})
+    simularCloudinary()
 })
 afterEach(() => {
     jest.useRealTimers()
@@ -196,14 +197,14 @@ describe('B4. Fines de semana', () => {
         fijarAhora(MIERCOLES, '10:00')
         const res = await solicitar({fechaRetiro: SABADO, fechaDevolucion: LUNES})
         expect(res.status).toBe(400)
-        expect(res.body.msg).toBe('No se atiende los fines de semana; elige un dia de lunes a viernes para el retiro')
+        expect(res.body.msg).toBe('No se atiende los fines de semana; elige un dia de lunes a viernes')
     })
 
     test('devolucion en domingo (solo la fecha) -> 400', async () => {
         fijarAhora(MIERCOLES, '10:00')
         const res = await solicitar({fechaRetiro: JUEVES, fechaDevolucion: DOMINGO})
         expect(res.status).toBe(400)
-        expect(res.body.msg).toBe('No se atiende los fines de semana; elige un dia de lunes a viernes para la devolucion')
+        expect(res.body.msg).toBe('No se atiende los fines de semana; elige un dia de lunes a viernes')
     })
 
     test('un sabado se puede enviar la solicitud para el lunes', async () => {
@@ -216,7 +217,7 @@ describe('B4. Fines de semana', () => {
         fijarAhora(SABADO, '11:00')
         const res = await solicitar({fechaDevolucion: LUNES})
         expect(res.status).toBe(400)
-        expect(res.body.msg).toMatch(/para el retiro$/)
+        expect(res.body.msg).toBe('No se atiende los fines de semana; elige un dia de lunes a viernes')
     })
 
     test('viernes despues del cierre sin fechaRetiro: el retiro pasa al lunes a la apertura', async () => {
@@ -244,13 +245,13 @@ describe('B4. Fines de semana', () => {
         })
 
         test.each([
-            ['entregar', 'aprobado', (r) => r.put(`/api/prestamos/${ID_PRESTAMO}/entregar`)],
-            ['devolver', 'entregado', (r) => r.put(`/api/prestamos/${ID_PRESTAMO}/devolver`)],
-            ['escanear', 'aprobado', (r) => r.post('/api/prestamos/escanear')]
+            ['entregar', 'aprobado', (r) => conEvidencia(r.put(`/api/prestamos/${ID_PRESTAMO}/entregar`).set('Authorization', token(ADMIN)))],
+            ['devolver', 'entregado', (r) => conEvidencia(r.put(`/api/prestamos/${ID_PRESTAMO}/devolver`).set('Authorization', token(ADMIN)))],
+            ['escanear', 'aprobado', (r) => r.post('/api/prestamos/escanear').set('Authorization', token(ADMIN)).send({codigo: 'b'.repeat(32)})]
         ])('%s un sabado -> 400', async (_, estado, ruta) => {
             fijarAhora(SABADO, '10:00')
             prestamo = documento({_id: ID_PRESTAMO, usuario: ESTUDIANTE._id, recurso: ID_RECURSO, estado, fechaDevolucion: en(LUNES, '18:00'), codigoQR: 'b'.repeat(32)})
-            const res = await ruta(request(app)).set('Authorization', token(ADMIN)).send({codigo: 'b'.repeat(32)})
+            const res = await ruta(request(app))
             expect(res.status).toBe(400)
             expect(res.body.msg).toBe('No se atiende los fines de semana')
             expect(prestamo.estado).toBe(estado)
@@ -259,7 +260,7 @@ describe('B4. Fines de semana', () => {
         test('un lunes si se registra la devolucion', async () => {
             fijarAhora(LUNES, '10:00')
             prestamo = documento({_id: ID_PRESTAMO, usuario: ESTUDIANTE._id, recurso: ID_RECURSO, estado: 'entregado', fechaDevolucion: en(LUNES, '18:00')})
-            const res = await request(app).put(`/api/prestamos/${ID_PRESTAMO}/devolver`).set('Authorization', token(ADMIN)).send({})
+            const res = await conEvidencia(request(app).put(`/api/prestamos/${ID_PRESTAMO}/devolver`).set('Authorization', token(ADMIN)))
             expect(res.status).toBe(200)
         })
     })
@@ -283,7 +284,7 @@ describe('B1/B3. Entrega, aprobacion y estado del recurso', () => {
     test('una solicitud antigua con fechaEntregaProgramada sigue validando el retiro', async () => {
         recurso = documento({_id: ID_RECURSO, nombre: 'Proyector', estado: 'disponible'})
         prestamo = nuevo({estado: 'aprobado', fechaEntregaProgramada: en(VIERNES, '10:00'), fechaDevolucion: en(VIERNES, '15:00')})
-        const res = await request(app).put(`/api/prestamos/${ID_PRESTAMO}/entregar`).set('Authorization', token(ADMIN)).send({})
+        const res = await conEvidencia(request(app).put(`/api/prestamos/${ID_PRESTAMO}/entregar`).set('Authorization', token(ADMIN)))
         expect(res.status).toBe(400)
         expect(res.body.msg).toBe('Esta solicitud esta programada para retirarse el 04/12/2026 10:00, no se puede entregar antes')
     })
@@ -294,7 +295,7 @@ describe('B1/B3. Entrega, aprobacion y estado del recurso', () => {
         const aprobar = await request(app).put(`/api/prestamos/${ID_PRESTAMO}/aprobar`).set('Authorization', token(ADMIN))
         expect(aprobar.status).toBe(200)
         expect(recurso.estado).toBe('disponible')
-        const entregar = await request(app).put(`/api/prestamos/${ID_PRESTAMO}/entregar`).set('Authorization', token(ADMIN)).send({})
+        const entregar = await conEvidencia(request(app).put(`/api/prestamos/${ID_PRESTAMO}/entregar`).set('Authorization', token(ADMIN)))
         expect(entregar.status).toBe(200)
         expect(recurso.estado).toBe('prestado')
     })
@@ -313,12 +314,12 @@ describe('B1/B3. Entrega, aprobacion y estado del recurso', () => {
         recurso = documento({_id: ID_RECURSO, nombre: 'Laptop', estado: 'prestado', cantidad: 3, precio: 100})
         prestamo = nuevo({estado: 'entregado', fechaRetiroProgramada: en(JUEVES, '08:00'), fechaDevolucion: en(JUEVES, '17:00')})
         entregados = [{_id: 'otro', estado: 'entregado', cantidad: 1, fechaDevolucion: en(VIERNES, '17:00')}]
-        const res = await request(app).put(`/api/prestamos/${ID_PRESTAMO}/devolver`).set('Authorization', token(ADMIN)).send({})
+        const res = await conEvidencia(request(app).put(`/api/prestamos/${ID_PRESTAMO}/devolver`).set('Authorization', token(ADMIN)))
         expect(res.status).toBe(200)
         expect(recurso.estado).toBe('prestado')
         entregados = []
         prestamo = nuevo({estado: 'entregado', fechaRetiroProgramada: en(JUEVES, '08:00'), fechaDevolucion: en(JUEVES, '17:00')})
-        await request(app).put(`/api/prestamos/${ID_PRESTAMO}/devolver`).set('Authorization', token(ADMIN)).send({})
+        await conEvidencia(request(app).put(`/api/prestamos/${ID_PRESTAMO}/devolver`).set('Authorization', token(ADMIN)))
         expect(recurso.estado).toBe('disponible')
     })
 
@@ -326,7 +327,7 @@ describe('B1/B3. Entrega, aprobacion y estado del recurso', () => {
         recurso = documento({_id: ID_RECURSO, nombre: 'Laptop', estado: 'prestado', cantidad: 2})
         prestamo = nuevo({estado: 'aprobado', cantidad: 2, fechaDevolucion: en(VIERNES, '17:00')})
         entregados = [{_id: 'otro', estado: 'entregado', cantidad: 1, fechaDevolucion: en(VIERNES, '17:00')}]
-        const res = await request(app).put(`/api/prestamos/${ID_PRESTAMO}/entregar`).set('Authorization', token(ADMIN)).send({})
+        const res = await conEvidencia(request(app).put(`/api/prestamos/${ID_PRESTAMO}/entregar`).set('Authorization', token(ADMIN)))
         expect(res.status).toBe(400)
         expect(res.body.msg).toBe('El recurso no esta disponible para la entrega')
     })
@@ -334,18 +335,19 @@ describe('B1/B3. Entrega, aprobacion y estado del recurso', () => {
     test('las penalizaciones se multiplican por la cantidad prestada', async () => {
         recurso = documento({_id: ID_RECURSO, nombre: 'Laptop', estado: 'prestado', cantidad: 3, precio: 100})
         prestamo = nuevo({estado: 'entregado', cantidad: 2, fechaRetiroProgramada: en('2026-11-30', '08:00'), fechaDevolucion: en(MIERCOLES, '17:00')})
-        const res = await request(app).put(`/api/prestamos/${ID_PRESTAMO}/devolver`).set('Authorization', token(ADMIN)).send({})
+        const res = await conEvidencia(request(app).put(`/api/prestamos/${ID_PRESTAMO}/devolver`).set('Authorization', token(ADMIN)))
         expect(res.status).toBe(200)
         // 17 h de atraso en un prestamo de varios dias: 1 dia x 5 % x $100 x 2 unidades = $10
         expect(res.body.totalPenalizado).toBe(10)
-        expect(Notificacion.create).toHaveBeenCalledWith(expect.objectContaining({tipo: 'devuelto', mensaje: expect.stringMatching(/^Devolucion registrada de "Laptop".*penalizacion de \$10\.00 \(atraso: \$10\.00\)/)}))
+        expect(Notificacion.create).toHaveBeenCalledWith(expect.objectContaining({tipo: 'devuelto', mensaje: expect.stringMatching(/^Devolucion registrada de "Laptop".*Debes \$10\.00: atraso \$10\.00\./)}))
     })
 
     test('con cantidad 1 el calculo queda igual que antes', () => {
         const uno = calcularPenalizaciones({precio: 100, fechaDevolucion: en(MIERCOLES, '10:00'), fechaDevolucionReal: en(VIERNES, '09:00'), condicion: 'danado'})
         expect(uno.penalizaciones.map(p => [p.tipo, p.monto])).toEqual([['danio', 20], ['atraso', 10]])
+        // perdida 100 % de $300 + atraso de 2 dias (10 % de $300): desde el commit de Jairo el atraso se suma a la condicion
         const tres = calcularPenalizaciones({precio: 100, cantidad: 3, fechaDevolucion: en(MIERCOLES, '10:00'), fechaDevolucionReal: en(VIERNES, '09:00'), condicion: 'perdido'})
-        expect(tres.total).toBe(300)
+        expect(tres.total).toBe(330)
     })
 })
 

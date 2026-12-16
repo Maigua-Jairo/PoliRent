@@ -3,7 +3,7 @@ import Recurso from '../models/Recurso.js'
 import Usuario from '../models/Usuario.js'
 import Penalizacion from '../models/Penalizacion.js'
 import {aCSV, rangoFechas} from '../helpers/reporteHelper.js'
-import {recursosParaReponer, resumenPenalizaciones, recaudado} from '../helpers/metricasHelper.js'
+import {recursosParaReponer, resumenPenalizaciones, recaudado, unidadesInventario} from '../helpers/metricasHelper.js'
 import {componentesDe, montoEnEstados, coincideEstado} from '../helpers/penalizacionCompuestaHelper.js'
 
 const redondear = (x) => Math.round(x * 100) / 100
@@ -38,14 +38,15 @@ const responderReporte = (res, formato, nombreArchivo, columnas, filas, cuerpoJS
 const metricas = async (req, res) => {
     try{
         const [recursos, prestamos, estudiantes, penalizaciones] = await Promise.all([
-            Recurso.find().select('nombre categoria estado').lean(),
-            Prestamo.find().select('recurso estado createdAt fechaEntrega fechaDevolucion fechaDevolucionReal devolucion.condicion').lean(),
+            Recurso.find().select('nombre categoria estado cantidad cantidadPerdida').lean(),
+            Prestamo.find().select('recurso estado cantidad createdAt fechaEntrega fechaDevolucion fechaDevolucionReal devolucion.condicion devolucion.cantidadPerdida').lean(),
             Usuario.countDocuments({rol: 'estudiante'}),
             Penalizacion.find().select('tipo estado monto recurso componentes').lean()
         ])
         const nombres = new Map(recursos.map(r => [String(r._id), r]))
         const usados = prestamos.filter(p => USADOS.includes(p.estado))
         const ahora = Date.now()
+        const unidades = unidadesInventario(recursos)
 
         const usoPorRecurso = contar(usados, p => String(p.recurso))
         const masPrestados = Object.entries(usoPorRecurso)
@@ -69,7 +70,10 @@ const metricas = async (req, res) => {
             recursos: {
                 total: recursos.length,
                 porEstado: contar(recursos, r => r.estado),
-                porCategoria: contar(recursos, r => r.categoria)
+                porCategoria: contar(recursos, r => r.categoria),
+                // unidades perdidas (suma de cantidadPerdida); unidades.porEstado + perdidos = unidades.total
+                perdidos: unidades.perdidas,
+                unidades
             },
             prestamos: {
                 total: prestamos.length,
@@ -167,7 +171,7 @@ const reporteRecursos = async (req, res) => {
         const rango = rangoFechas(desde, hasta)
         if(rango) filtro.createdAt = rango
         const [recursos, prestamos] = await Promise.all([
-            Recurso.find().select('nombre categoria estado precio').sort({nombre: 1}).lean(),
+            Recurso.find().select('nombre categoria estado precio cantidad cantidadPerdida').sort({nombre: 1}).lean(),
             Prestamo.find(filtro).select('recurso estado fechaEntrega devolucion.condicion').lean()
         ])
         const penalizaciones = prestamos.length
@@ -183,6 +187,7 @@ const reporteRecursos = async (req, res) => {
             const ultima = entregas.map(p => p.fechaEntrega).filter(Boolean).sort((a, b) => new Date(b) - new Date(a))[0] ?? null
             return {
                 recurso: r.nombre, categoria: r.categoria, estado: r.estado, precio: r.precio ?? 0,
+                cantidad: r.cantidad ?? 1, unidadesPerdidas: r.cantidadPerdida ?? 0,
                 solicitudes: suyos.length, vecesPrestado: entregas.length, ultimaEntrega: ultima,
                 incidentes: suyos.filter(p => p.estado === 'devuelto' && p.devolucion?.condicion && p.devolucion.condicion !== 'bueno').length,
                 penalizado: penalizadoPorRecurso.get(String(r._id)) ?? 0
@@ -192,7 +197,9 @@ const reporteRecursos = async (req, res) => {
             {titulo: 'Recurso', campo: 'recurso'}, {titulo: 'Categoria', campo: 'categoria'}, {titulo: 'Estado actual', campo: 'estado'},
             {titulo: 'Precio', campo: 'precio'}, {titulo: 'Solicitudes', campo: 'solicitudes'}, {titulo: 'Veces prestado', campo: 'vecesPrestado'},
             {titulo: 'Ultima entrega', campo: 'ultimaEntrega'}, {titulo: 'Devoluciones con incidente', campo: 'incidentes'},
-            {titulo: 'Penalizado', campo: 'penalizado'}
+            {titulo: 'Penalizado', campo: 'penalizado'},
+            // al final para no mover las columnas anteriores
+            {titulo: 'Unidades', campo: 'cantidad'}, {titulo: 'Unidades perdidas', campo: 'unidadesPerdidas'}
         ]
         responderReporte(res, formato, 'reporte-recursos', columnas, filas, {
             desde: desde ?? null, hasta: hasta ?? null, total: filas.length, recursos: filas

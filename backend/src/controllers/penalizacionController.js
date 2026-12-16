@@ -1,6 +1,6 @@
 import Penalizacion from '../models/Penalizacion.js'
 import {textoTerminos} from '../helpers/politicasHelper.js'
-import {resumenPenalizaciones, sumar, formatoDolares} from '../helpers/penalizacionHelper.js'
+import {resumenPenalizaciones, sumar, formatoDolares, deudaPenalizaciones} from '../helpers/penalizacionHelper.js'
 import {notificar, notificarAdministradores} from '../helpers/notificacionHelper.js'
 import {rangoFechas} from '../helpers/reporteHelper.js'
 import {MSG_CONFLICTO, esConflictoVersion} from '../helpers/responseHelper.js'
@@ -222,9 +222,12 @@ const enviarComprobante = async (req, res) => {
         for(const id of anteriores){
             if(!conservados.has(id)) await eliminarImagen(id)
         }
+        // aviso en el sistema y por correo a todos los administradores (el correo no bloquea la respuesta)
+        const monto = formatoDolares(montoEnEstados(penalizacion, ['en_revision']))
         await notificarAdministradores('penalizacion',
-            `${estudiante.nombres} ${estudiante.apellidos} envio el comprobante de pago de ${formatoDolares(montoEnEstados(penalizacion, ['en_revision']))} (${nombreRecurso(penalizacion)}).`,
-            penalizacion.prestamo)
+            `${estudiante.nombres} ${estudiante.apellidos} envio el comprobante de pago de ${monto} (${nombreRecurso(penalizacion)}). Revisalo para habilitar sus prestamos`,
+            penalizacion.prestamo, {asuntoCorreo: 'Comprobante de pago recibido', detalleCorreo: [`Monto: ${monto}`, `Recurso: ${nombreRecurso(penalizacion)}`,
+                comprobante.referencia ? `Referencia: ${comprobante.referencia}` : '']})
         res.status(200).json({msg: 'Comprobante enviado, el administrador lo revisara', penalizacion: datosPenalizacion(penalizacion)})
     }catch(error){
         // si algo falla despues de subir la imagen, se elimina para no dejar archivos huerfanos
@@ -254,7 +257,12 @@ const pagarPenalizacion = async (req, res) => {
         }
         // el comprobante se conserva como respaldo del pago
         await penalizacion.save()
-        await notificar(penalizacion.usuario, 'penalizacion', `Se registro el pago de ${formatoDolares(montoPagado)} por "${nombreRecurso(penalizacion)}" (${penalizacion.descripcion}).`, penalizacion.prestamo)
+        // sin otras penalizaciones pendientes o en revision el estudiante queda habilitado para pedir prestamos
+        const restante = await deudaPenalizaciones(penalizacion.usuario)
+        await notificar(penalizacion.usuario, 'penalizacion', restante.total > 0
+            ? `Tu pago fue confirmado. Aun tienes ${formatoDolares(restante.total)} pendientes`
+            : `Tu pago de ${formatoDolares(montoPagado)} fue confirmado. Ya puedes solicitar nuevos prestamos`, penalizacion.prestamo,
+            {asuntoCorreo: 'Pago confirmado'})
         res.status(200).json({msg: 'Pago registrado correctamente', penalizacion: datosPenalizacion(penalizacion)})
     }catch(error){
         responderError(res, error, 'Error al registrar el pago')
@@ -291,7 +299,7 @@ const rechazarComprobante = async (req, res) => {
             if(!conservados.has(id)) await eliminarImagen(id)
         }
         await notificar(penalizacion.usuario, 'penalizacion', `Se rechazo tu comprobante de pago de ${formatoDolares(montoRechazado)} por "${nombreRecurso(penalizacion)}". `
-            + `Motivo: ${motivo}. Puedes enviar un nuevo comprobante.`, penalizacion.prestamo)
+            + `Motivo: ${motivo}. Puedes enviar un nuevo comprobante.`, penalizacion.prestamo, {asuntoCorreo: 'Comprobante rechazado'})
         res.status(200).json({msg: 'Comprobante rechazado correctamente', penalizacion: datosPenalizacion(penalizacion)})
     }catch(error){
         responderError(res, error, 'Error al rechazar el comprobante')
@@ -313,7 +321,8 @@ const anularPenalizacion = async (req, res) => {
             penalizacion.motivoAnulacion = motivo
         }
         await penalizacion.save()
-        await notificar(penalizacion.usuario, 'penalizacion', `Se anulo la penalizacion de ${formatoDolares(montoEnEstados(penalizacion, ['anulada']))} por "${nombreRecurso(penalizacion)}". Motivo: ${motivo}`, penalizacion.prestamo)
+        await notificar(penalizacion.usuario, 'penalizacion', `Se anulo la penalizacion de ${formatoDolares(montoEnEstados(penalizacion, ['anulada']))} por "${nombreRecurso(penalizacion)}". Motivo: ${motivo}`, penalizacion.prestamo,
+            {asuntoCorreo: 'Penalización anulada'})
         res.status(200).json({msg: 'Penalizacion anulada correctamente', penalizacion: datosPenalizacion(penalizacion)})
     }catch(error){
         responderError(res, error, 'Error al anular la penalizacion')

@@ -8,7 +8,8 @@ import {formatearFechaHora} from './politicasHelper.js'
 const ESTADOS_OCUPAN_AHORA = ['aprobado', 'entregado']
 const CAMPOS_INTERVALO = '_id estado cantidad fechaRetiroProgramada fechaEntregaProgramada fechaDevolucion fechaEntrega createdAt'
 
-const cantidadDe = (x) => Number.isInteger(x?.cantidad) && x.cantidad >= 1 ? x.cantidad : 1
+// 0 es valido en un recurso que perdio todas sus unidades; sin el campo (antiguos) vale 1
+const cantidadDe = (x) => Number.isInteger(x?.cantidad) && x.cantidad >= 0 ? x.cantidad : 1
 const ms = (fecha) => fecha ? new Date(fecha).getTime() : NaN
 
 // retiro programado (los prestamos antiguos guardaron fechaEntregaProgramada; los mas antiguos, ninguno)

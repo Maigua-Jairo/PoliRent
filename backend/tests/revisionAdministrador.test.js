@@ -9,7 +9,7 @@ import Notificacion from '../src/models/Notificacion.js'
 import {crearTokenJWT} from '../src/helpers/jwtHelper.js'
 import {formatearFechaHora} from '../src/helpers/politicasHelper.js'
 import {recaudado, porcentajes} from '../src/helpers/metricasHelper.js'
-import {consulta, documento} from './ayudantes.js'
+import {consulta, documento, conEvidencia, simularCloudinary} from './ayudantes.js'
 
 // Revision de la tesis, etapa A (administrador): sin facultad, validaciones de recursos, nombre unico al actualizar,
 // eliminar solo disponibles, rechazo con motivo, entrega programada, cancelar solo pendiente y recaudo. Sin base de datos.
@@ -252,13 +252,14 @@ describe('A3. Entrega: solo desde aprobado y no antes de la hora programada', ()
     let recurso
     beforeEach(() => {
         sesion(ADMIN)
+        simularCloudinary()
         recurso = documento({_id: ID_OTRO, nombre: 'Proyector', estado: 'disponible', precio: 100})
         jest.spyOn(Prestamo, 'findById').mockImplementation(() => consulta(prestamo))
         jest.spyOn(Prestamo, 'findOne').mockImplementation(() => consulta(prestamo))
         jest.spyOn(Recurso, 'findById').mockImplementation(() => consulta(recurso))
     })
     const nuevo = (cambios) => documento({_id: ID, usuario: ESTUDIANTE._id, recurso: ID_OTRO, estado: 'aprobado', fechaDevolucion: new Date(Date.now() + 3 * DIA), ...cambios})
-    const entregar = () => request(app).put(`/api/prestamos/${ID}/entregar`).set('Authorization', token(ADMIN)).send({})
+    const entregar = () => conEvidencia(request(app).put(`/api/prestamos/${ID}/entregar`).set('Authorization', token(ADMIN)))
 
     test('reservada para manana no se puede entregar hoy (400 con la fecha programada)', async () => {
         const programada = new Date(Date.now() + DIA)
@@ -306,7 +307,7 @@ describe('A3. Entrega: solo desde aprobado y no antes de la hora programada', ()
         prestamo = nuevo({estado: 'entregado'})
         recurso = documento({_id: ID_OTRO, nombre: 'Proyector', estado: 'prestado', precio: 100})
         jest.spyOn(Penalizacion, 'insertMany').mockResolvedValue([])
-        const res = await request(app).put(`/api/prestamos/${ID}/devolver`).set('Authorization', token(ADMIN)).send({responsable: 'Maria Lopez'})
+        const res = await conEvidencia(request(app).put(`/api/prestamos/${ID}/devolver`).set('Authorization', token(ADMIN)), {responsable: 'Maria Lopez'})
         expect(res.status).toBe(200)
         expect(res.body.prestamo.devolucion.recibidoPor).toBe('Maria Lopez')
         expect(Notificacion.create).toHaveBeenCalledWith(expect.objectContaining({tipo: 'devuelto', mensaje: expect.stringContaining('Lo recibio Maria Lopez')}))

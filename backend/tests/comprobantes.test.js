@@ -105,7 +105,7 @@ describe('PUT /api/penalizaciones/:id/comprobante (estudiante)', () => {
         expect(cloudinary.uploader.upload_stream).toHaveBeenCalledWith(expect.objectContaining({folder: 'polirent/comprobantes'}), expect.any(Function))
         expect(Penalizacion.findOne).toHaveBeenCalledWith({_id: ID, usuario: ESTUDIANTE._id})
         expect(Notificacion.create).toHaveBeenCalledWith(expect.objectContaining({
-            usuario: ADMIN._id, tipo: 'penalizacion', mensaje: 'Ana Mora envio el comprobante de pago de $20.00 (Proyector).'
+            usuario: ADMIN._id, tipo: 'penalizacion', mensaje: 'Ana Mora envio el comprobante de pago de $20.00 (Proyector). Revisalo para habilitar sus prestamos'
         }))
     })
 
@@ -216,7 +216,11 @@ describe('PUT /api/penalizaciones/:id/comprobante (estudiante)', () => {
 })
 
 describe('Revision del administrador', () => {
-    beforeEach(() => sesion(ADMIN))
+    beforeEach(() => {
+        sesion(ADMIN)
+        // al pagar se consulta si al estudiante le queda deuda (aqui ninguna)
+        jest.spyOn(Penalizacion, 'find').mockReturnValue(consulta([]))
+    })
 
     test('flujo pendiente -> en_revision -> pagada y notifica al estudiante', async () => {
         sesion(ESTUDIANTE)
@@ -231,7 +235,7 @@ describe('Revision del administrador', () => {
         // el comprobante se conserva como respaldo
         expect(res.body.penalizacion.comprobante.url).toMatch(/comprobantes/)
         expect(penalizacion.revisadaPor).toBe(ADMIN._id)
-        expect(Notificacion.create).toHaveBeenCalledWith(expect.objectContaining({usuario: ESTUDIANTE._id, tipo: 'penalizacion', mensaje: expect.stringContaining('Se registro el pago de $20.00')}))
+        expect(Notificacion.create).toHaveBeenCalledWith(expect.objectContaining({usuario: ESTUDIANTE._id, tipo: 'penalizacion', mensaje: 'Tu pago de $20.00 fue confirmado. Ya puedes solicitar nuevos prestamos'}))
     })
 
     test('pagar desde en_revision funciona', async () => {
@@ -362,9 +366,9 @@ describe('La penalizacion en revision sigue siendo deuda', () => {
 
     test('el asistente dice cuanto esta en revision', () => {
         const solo = responderDeuda('cuanto debo?', {totalAdeudado: 7.5, totalEnRevision: 7.5, totalAtrasoEnCurso: 0})
-        expect(solo.respuesta).toMatch(/^Tienes \$7\.50 en revisión: el administrador está verificando tu comprobante/)
+        expect(solo.respuesta).toMatch(/^Tienes \$7\.50 en revisión \(comprobante enviado; el administrador lo está verificando\)/)
         const mixto = responderDeuda('cuanto debo?', {totalAdeudado: 27.5, totalEnRevision: 7.5, totalAtrasoEnCurso: 0})
-        expect(mixto.respuesta).toMatch(/^Tienes \$20\.00 en penalizaciones pendientes\. Tienes \$7\.50 en revisión/)
+        expect(mixto.respuesta).toMatch(/^Tienes penalizaciones pendientes por \$20\.00\. En revisión: \$7\.50/)
         expect(mixto.enlaces).toContainEqual({texto: 'Mis penalizaciones', ruta: '/penalizaciones'})
     })
 })

@@ -54,30 +54,48 @@ describe('E1. Cuanto pagaria por no devolver a tiempo', () => {
         expect(esPreguntaCalculoPenalizacion(mensaje)).toBe(esperado)
     })
 
-    test('sin sesion: formula paso a paso con las tarifas vigentes y un ejemplo', async () => {
-        const res = await preguntar('Cuanto deberia pagar por un recurso que no entregue en la fecha establecida')
+    // respuestas cortas: una frase por linea, sin repetir el calculo (revision de la tesis)
+    const lineas = (texto) => texto.split(/(?<=[.!?])\s+/).filter(Boolean)
+
+    test('sin sesion: tarifas vigentes en una linea cada una y un ejemplo', async () => {
+        const res = await preguntar('cuanto deberia pagar por un recurso que no entregue a tiempo')
         expect(res.status).toBe(200)
         expect(res.body).toMatchObject({tipo: 'ayuda', motor: 'local', recomendaciones: [], prestamoActivo: null})
-        const texto = res.body.respuesta
-        expect(texto).toContain('Por atraso: 5 % del precio x días de atraso (cada día o fracción, tope 100 %)')
-        expect(texto).toContain('2 % del precio x horas de atraso (cada hora o fracción, tope 5 % el primer día')
-        expect(texto).toContain('Daño o incompleto: 20 % del precio. Pérdida: 100 %')
-        expect(texto).toContain('2 días tarde -> 5 % x 2 dia(s) = 10 %')
-        expect(texto).toContain('$100.00 x 1 unidad(es) x 10 % = $10.00')
+        expect(res.body.respuesta).toBe('Atraso: 5 % del precio por día (tope 100 %). Si el préstamo es de hoy para hoy: 2 % por hora (tope 5 %). '
+            + 'Daño o incompleto: 20 %, se suma al atraso si hubo retraso. Pérdida: 100 %, se suma al atraso si hubo retraso. Ejemplo con un recurso de $100.00: 2 horas tarde = 4 % = $4.00.')
+        expect(lineas(res.body.respuesta).length).toBeLessThanOrEqual(5)
         expect(res.body.enlaces).toEqual(expect.arrayContaining([{texto: 'Mis penalizaciones', ruta: '/penalizaciones'}]))
     })
 
-    test('el ejemplo del revisor (26 a las 11 -> 26 a las 13) se calcula por hora', async () => {
+    test('el ejemplo del revisor (26 a las 11 -> 26 a las 13) se calcula por hora, directo al grano', async () => {
         const res = await preguntar('si el 26 a las 11 tenia que entregar y lo entregue el 26 a las 13, cuanto pago')
-        expect(res.body.respuesta).toContain('el atraso es de 2 hora(s) y se cobra por hora: 2 % x 2 hora(s) = 4 % (tope 5 % el primer dia)')
-        expect(res.body.respuesta).toContain('Si el préstamo era de varios días, se cobra por día: 5 % x 1 dia(s) = 5 %')
+        expect(res.body.respuesta).toBe('Son 2 horas de atraso: 2 % x 2 = 4 % del precio. En un recurso de $100.00 pagarías $4.00 (precio x unidades x %).')
     })
 
     test('con un recurso conocido usa su precio real (laptop con GPU: $56.00; domino: $0.32)', async () => {
         const laptop = await preguntar('debia devolver la laptop con GPU el 26 a las 11:00 y la devolvi el 26 a las 13:00, cuanto pago?')
-        expect(laptop.body.respuesta).toContain('$1400.00 x 1 unidad(es) x 4 % = $56.00 (Laptop con GPU ($1400.00))')
+        expect(laptop.body.respuesta).toContain('En Laptop con GPU ($1400.00) pagarías $56.00')
         const domino = await preguntar('cuanto pago si devolvi el domino a las 13:00 y era a las 11:00')
-        expect(domino.body.respuesta).toContain('$8.00 x 1 unidad(es) x 4 % = $0.32')
+        expect(domino.body.respuesta).toContain('pagarías $0.32')
+    })
+
+    test('el tope diario se indica y el atraso de varios dias se cobra por dia', async () => {
+        const tope = await preguntar('debia devolverlo el 26 a las 08:00 y lo devolvi el 26 a las 11:30, cuanto pago')
+        expect(tope.body.respuesta).toContain('Son 4 horas de atraso: 2 % x 4 = 5 % del precio (tope 5 %).')
+        const dias = await preguntar('debia devolverlo el 23 a las 11:00 y lo devolvi el 25 a las 11:00, cuanto pago')
+        expect(dias.body.respuesta).toContain('Son 2 días de atraso: 5 % x 2 = 10 % del precio.')
+        expect(dias.body.respuesta).toContain('pagarías $10.00')
+    })
+
+    test('ninguna respuesta de penalizaciones supera 5 lineas', async () => {
+        for (const mensaje of ['cuanto deberia pagar por un recurso que no entregue a tiempo', 'si el 26 a las 11 tenia que entregar y lo entregue el 26 a las 13, cuanto pago',
+            'cuanto pago si lo devolvi tarde el 45', 'cuanto me cobran por entregar tarde']) {
+            expect(lineas((await preguntar(mensaje, true)).body.respuesta).length).toBeLessThanOrEqual(5)
+        }
+        for (const id of ['penalizaciones', 'perdida_dano', 'pagar_penalizacion', 'plazo', 'recordatorios']) {
+            expect(lineas(respuestaDe(id)).length).toBeLessThanOrEqual(5)
+        }
+        for (const pregunta of PREGUNTAS_FRECUENTES) expect(lineas(pregunta.respuesta).length).toBeLessThanOrEqual(5)
     })
 
     test('si no se pueden interpretar las fechas pide los datos', async () => {
@@ -98,15 +116,17 @@ describe('E1. Cuanto pagaria por no devolver a tiempo', () => {
         Prestamo.find.mockReturnValue(consulta([{_id: 'v1', estado: 'entregado', cantidad: 1, recurso: {nombre: 'Proyector', precio: 100},
             fechaRetiroProgramada: new Date(Date.now() - 4 * DIA), fechaDevolucion: new Date(Date.now() - 30 * 36e5)}]))
         const res = await preguntar('cuanto tendria que pagar por devolver tarde?', true)
-        expect(res.body.respuesta).toContain('Tus préstamos vencidos: Proyector lleva 2 día(s) de atraso: hoy acumulas $10.00')
+        expect(res.body.respuesta).toContain('Tu préstamo vencido de Proyector ya acumula $10.00 (2 días de atraso): devuélvelo cuanto antes.')
+        // el ejemplo usa el precio real del prestamo vencido
+        expect(res.body.respuesta).toContain('Ejemplo con Proyector ($100.00): 2 horas tarde = 4 % = $4.00.')
         expect(Prestamo.find).toHaveBeenCalledWith(expect.objectContaining({usuario: ESTUDIANTE._id, estado: 'entregado'}))
     })
 
     test('las tarifas salen de las variables de entorno (nunca escritas a mano)', async () => {
         process.env.PENALIZACION_ATRASO_DIA = '6'
         const res = await preguntar('cuanto me cobran por entregar tarde')
-        expect(res.body.respuesta).toContain('Por atraso: 6 % del precio x días')
-        expect(res.body.respuesta).toContain('tope 6 % el primer día')
+        expect(res.body.respuesta).toContain('Atraso: 6 % del precio por día')
+        expect(res.body.respuesta).toContain('2 % por hora (tope 6 %)')
     })
 })
 

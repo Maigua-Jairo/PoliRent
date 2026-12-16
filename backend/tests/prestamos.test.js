@@ -10,6 +10,7 @@ import Notificacion from '../src/models/Notificacion.js'
 import {crearTokenJWT} from '../src/helpers/jwtHelper.js'
 import {minutosDelDia} from '../src/helpers/politicasHelper.js'
 import {consulta, documento} from './ayudantes.js'
+import {simularPerdidas} from './ayudantes.js'
 
 // HU-003 / HU-007: solicitud con terminos y docente de referencia, entrega y devolucion con penalizaciones (sin base de datos)
 
@@ -165,6 +166,7 @@ describe('Entrega y devolucion', () => {
         jest.spyOn(Prestamo, 'findOne').mockImplementation(() => consulta(prestamo))
         jest.spyOn(Recurso, 'findById').mockImplementation(() => consulta(recurso))
         jest.spyOn(Penalizacion, 'insertMany').mockImplementation(async (lista) => lista.map((p, i) => ({_id: `pen${i}`, estado: 'pendiente', ...p})))
+        simularPerdidas(Recurso, () => recurso)
     })
 
     test('devolucion en buen estado y a tiempo: recurso disponible y sin penalizaciones', async () => {

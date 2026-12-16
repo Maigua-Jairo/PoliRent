@@ -45,7 +45,13 @@ Las variables del **backend** son secretas y solo se configuran en el servicio d
 | `GEMINI_API_KEY` (opcional; sin ella se usa el asistente local) | ✅ | — |
 | `GEMINI_MODEL`, `GEMINI_TIMEOUT_MS` (opcionales) | ✅ | — |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` (correo de recuperación y de notificaciones) | ✅ | — |
-| `NOTIFICAR_POR_CORREO` (true): las notificaciones importantes también se envían por correo (requiere SMTP) | ✅ | — |
+| `NOTIFICAR_POR_CORREO` (true): las notificaciones importantes también se envían por correo (requiere un proveedor de correo) | ✅ | — |
+| `CORREO_PROVIDER` (auto): `auto` (Brevo si hay `BREVO_API_KEY`, si no SMTP), `brevo` o `smtp` | ✅ | — |
+| `BREVO_API_KEY`, `CORREO_REMITENTE`, `CORREO_REMITENTE_NOMBRE` (PoliRent): correo por la API HTTP de Brevo (funciona en Render gratuito) | ✅ | — |
+| `CORREO_LOGO_URL` (opcional): imagen http(s) del logo en la cabecera de los correos; sin ella se escribe "PoliRent" | ✅ | — |
+| `VERIFICAR_CORREO` (true): exige verificar el correo al registrarse (solo si hay proveedor de correo) | ✅ | — |
+| `BACKEND_PUBLIC_URL` (en desarrollo `http://localhost:4000`): URL pública del backend para el enlace de verificación | ✅ | — |
+| `VERIFICACION_HORAS` (24), `VERIFICACION_ESPERA_SEG` (60): validez del enlace y espera mínima entre reenvíos | ✅ | — |
 | `INSTITUTIONAL_EMAIL_DOMAIN` | ✅ | — |
 | `PENALIZACION_ATRASO_DIA` (5), `PENALIZACION_DANIO` (20), `PENALIZACION_PERDIDA` (100): penalizaciones en % del precio del recurso (por unidad) | ✅ | — |
 | `PENALIZACION_ATRASO_HORA` (2): % del precio por hora de atraso en préstamos del mismo día (tope: `PENALIZACION_ATRASO_DIA`) | ✅ | — |
@@ -63,7 +69,10 @@ Las variables del **backend** son secretas y solo se configuran en el servicio d
 ## Despliegue en Render
 
 - **Backend** (Web Service): raíz `backend`, build `npm install`, start `npm start`.
-- **Correo**: el plan gratuito de Render bloquea los puertos SMTP salientes (25, 465 y 587), así que con `SMTP_*` el correo puede no salir en producción (se registra el error en consola y la acción sigue normalmente). Para que funcione hay que usar un plan con SMTP habilitado o cambiar `config/mailer.js` por una API de correo por HTTP (no implementado).
+- **Correo**: el plan gratuito de Render bloquea los puertos SMTP salientes (25, 465 y 587), así que con `SMTP_*` el correo puede no salir en producción (se registra el error en consola y la acción sigue normalmente). En producción usa **Brevo** (API HTTP):
+  1. Crea la clave en Brevo > **SMTP & API** > **API Keys** > *Generate a new API key* y guárdala en `BREVO_API_KEY` (solo en Render, nunca en el repositorio).
+  2. Verifica el remitente en Brevo > **Senders** (*Add a sender* y confirma el correo que llega) y pon ese correo en `CORREO_REMITENTE`; Brevo rechaza remitentes sin verificar.
+  3. Pon `BACKEND_PUBLIC_URL` con la URL pública del backend para que el enlace de verificación funcione.
 - **Frontend** (Static Site): raíz `frontend`, build `npm install && npm run build`, carpeta publicada `dist`. Agregar la regla *Rewrite* `/*` → `/index.html` para que las rutas de React (`/perfil`, `/login`, …) funcionen al recargar la página.
 
 ## Administradores

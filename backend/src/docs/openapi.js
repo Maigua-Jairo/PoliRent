@@ -68,9 +68,20 @@ const conEjemplo = (cuerpo, example) => ({...cuerpo, content: {...cuerpo.content
 // respuesta de la entrega (como siempre) o de la devolucion (con penalizaciones)
 const respuestaMovimiento = {type: 'object', properties: {
     msg: {type: 'string'}, accion: {type: 'string', enum: ['entrega', 'devolucion']}, prestamo: ref('Prestamo'),
-    recurso: {type: 'object', properties: {_id: ID_SCHEMA, nombre: {type: 'string'}, estado: {type: 'string', enum: ESTADOS}}},
+    recurso: {type: 'object', properties: {_id: ID_SCHEMA, nombre: {type: 'string'}, estado: {type: 'string', enum: ESTADOS},
+        cantidad: {type: 'integer', description: 'Solo con condicion `perdido`: unidades que le quedan al recurso', example: 2},
+        cantidadPerdida: {type: 'integer', description: 'Solo con condicion `perdido`: unidades perdidas acumuladas', example: 1}}},
     penalizaciones: {type: 'array', items: ref('Penalizacion'), description: 'Solo en la devolucion'},
-    totalPenalizado: {type: 'number', description: 'Solo en la devolucion', example: 10},
+    totalPenalizado: {type: 'number', description: 'Solo en la devolucion. Suma de todos los conceptos (atraso + perdida o dano se suman, sin tope conjunto)', example: 5.1},
+    desglosePenalizaciones: {type: 'array', description: 'Solo en la devolucion: cada concepto calculado, con su porcentaje del precio x cantidad y la formula', items: {
+        type: 'object', properties: {
+            tipo: {type: 'string', enum: ['atraso', 'danio', 'perdida']},
+            monto: {type: 'number', example: 5},
+            porcentaje: {type: 'number', example: 100},
+            formula: {type: 'string', example: '$5.00 x 1 unidad(es) x 100 % = $5.00'}
+        }
+    }},
+    resumenPenalizaciones: {type: 'string', description: 'Solo en la devolucion: desglose para mostrar ("" sin penalizaciones)', example: 'Debes $5.10: perdida $5.00 + atraso $0.10'},
     advertencias: {type: 'array', items: {type: 'string'}, description: 'Solo en la devolucion', example: ['El recurso no tiene precio registrado: no se generaron penalizaciones']}
 }}
 
@@ -78,7 +89,7 @@ const reglasMovimiento = [
     '- Solo de **lunes a viernes** entre las **07:00 y las 18:00 (hora de Ecuador)** (`HORARIO_INICIO`, `HORARIO_FIN`; `VALIDAR_HORARIO=false` y `VALIDAR_FINES_DE_SEMANA=false` lo desactivan). En sabado o domingo: 400 `No se atiende los fines de semana`. Declarar una perdida (`condicion: perdido`) no valida el horario ni el dia.',
     '- Se guarda quien entrega o recibe (`responsable`, obligatorio), la condicion (entrega por defecto `bueno`), `observaciones` obligatorias y la foto obligatoria `evidencia`.',
     '- **Entrega** (el acto fisico del administrador): solo desde `aprobado` (no dos veces); pasa a `entregado` y el recurso a `prestado` (aprobar no cambia el estado del recurso). Un recurso en `mantenimiento` o sin unidades libres no se entrega. No se entrega antes de la hora de retiro programada (`fechaRetiroProgramada`, o `fechaEntregaProgramada` en solicitudes antiguas) menos `ENTREGA_TOLERANCIA_MIN` (30 min por defecto): 400 `Esta solicitud esta programada para retirarse el dd/MM/yyyy HH:mm, no se puede entregar antes`. Las solicitudes sin retiro programado no se validan.',
-    '- **Devolucion**: `entregado` pasa a `devuelto` y el codigo QR se elimina. `devolucion.recibidoPor` es quien recibe el recurso. Con condicion `bueno` el recurso vuelve a `disponible` (o sigue `prestado` si quedan otras unidades entregadas; un recurso en `mantenimiento` se queda asi); cualquier otra condicion lo deja en `mantenimiento`.',
+    '- **Devolucion**: `entregado` pasa a `devuelto` y el codigo QR se elimina. `devolucion.recibidoPor` es quien recibe el recurso. Con condicion `bueno` el recurso vuelve a `disponible` (o sigue `prestado` si quedan otras unidades entregadas; un recurso en `mantenimiento` se queda asi); `danado` o `incompleto` lo dejan en `mantenimiento`. Con `perdido` se descuentan del inventario las unidades del prestamo (`$inc` atomico, nunca por debajo de 0), se acumulan en `Recurso.cantidadPerdida` y se guardan en `devolucion.cantidadPerdida`; si el recurso se queda sin unidades pasa a `mantenimiento`, si no sigue `disponible` (o `prestado`). La perdida cobra el 100 % de precio x cantidad (mas el atraso si lo hubo).',
     '  Se crean las penalizaciones segun el precio POR UNIDAD x la `cantidad` del prestamo (valores por defecto, ver GET /api/terminos): atraso 5 % por dia o fraccion; si el retiro y la devolucion estaban programados el mismo dia, 2 % por hora o fraccion (`PENALIZACION_ATRASO_HORA`) hasta 5 % mientras el atraso sea menor a 24 h; dano/incompleto 20 %, perdida 100 %. Si coinciden el atraso y una condicion, ambos montos se suman; el tope del 100 % aplica solo al componente de atraso. El estudiante recibe `Devolucion registrada de <recurso>` con el monto y tipo de la penalizacion (tambien por correo).'
 ].join('\n')
 
@@ -144,7 +155,8 @@ export default {
                     correo: {type: 'string', example: 'ana.lopez@epn.edu.ec'},
                     telefono: {type: 'string', example: '0991234567'},
                     facultad: {type: 'string', nullable: true, enum: [...FACULTADES, null], description: 'Nombre completo de la facultad (estudiante y administrador). null si un administrador antiguo aun no la eligio; un usuario antiguo puede conservar un nombre de la lista anterior hasta que la cambie', example: 'Escuela de Formación de Tecnólogos'},
-                    rol: {type: 'string', enum: ['estudiante', 'administrador']}
+                    rol: {type: 'string', enum: ['estudiante', 'administrador']},
+                    emailVerificado: {type: 'boolean', description: 'false solo en cuentas nuevas que aun no abrieron el enlace de verificacion (las cuentas anteriores y los administradores valen true)', example: true}
                 }
             },
             Recurso: {
@@ -159,6 +171,7 @@ export default {
                     imagen: {type: 'string', example: 'https://res.cloudinary.com/.../recurso.jpg'},
                     precio: {type: 'number', minimum: 0, maximum: 100000, default: 0, description: 'Precio de reposicion POR UNIDAD en dolares: base de las penalizaciones (se multiplica por la cantidad prestada)', example: 45},
                     cantidad: {type: 'integer', minimum: 1, maximum: 1000, default: 1, description: 'Unidades del recurso en el inventario (entero de 1 a `MAX_CANTIDAD_RECURSO`, 1000; nunca decimales ni objetos). Los recursos antiguos sin el campo valen 1', example: 3},
+                    cantidadPerdida: {type: 'integer', minimum: 0, default: 0, description: 'Unidades perdidas acumuladas (se descuentan de `cantidad` al registrar una perdida; los recursos antiguos cuentan 0). `cantidad` puede llegar a 0: el recurso queda en `mantenimiento` hasta reponerlo con `PUT /api/recursos/{id}`', example: 1},
                     cantidadDisponible: {type: 'integer', minimum: 0, description: 'Unidades libres EN ESTE MOMENTO: cantidad menos las comprometidas por prestamos `aprobado` cuyo intervalo [retiro, devolucion) incluye ahora y todos los `entregado` (0 en mantenimiento). Se calcula, no se guarda. Para un horario futuro decide `POST /api/prestamos`', example: 2},
                     createdAt: {type: 'string', format: 'date-time'},
                     updatedAt: {type: 'string', format: 'date-time'}
@@ -184,6 +197,7 @@ export default {
                     recibidoPor: {type: 'string', description: 'Solo en `devolucion`: persona de la asociacion que RECIBIO el recurso de vuelta (no el estudiante que lo trae)', example: 'Maria Lopez'},
                     observaciones: {type: 'string', description: 'Notas registradas por el responsable'},
                     condicion: {type: 'string', enum: CONDICIONES, description: 'Condicion del recurso en la entrega o devolucion'},
+                    cantidadPerdida: {type: 'integer', description: 'Solo en una devolucion `perdido`: unidades perdidas (la cantidad del prestamo)', example: 1},
                     evidencia: {type: 'object', nullable: true, properties: {url: {type: 'string', example: 'https://res.cloudinary.com/.../evidencia.jpg'}}}
                 }
             },
@@ -337,7 +351,13 @@ export default {
                     }
                 })},
                 responses: {
-                    201: ok('Usuario registrado', {type: 'object', properties: {msg: {type: 'string'}, usuario: ref('Usuario')}}),
+                    201: {description: 'Usuario registrado. Con proveedor de correo (Brevo o SMTP) y `VERIFICAR_CORREO` activo la cuenta queda con `emailVerificado: false` y se envia el enlace de verificacion (el token nunca va en la respuesta); sin proveedor se crea ya verificada', content: {'application/json': {
+                        schema: {type: 'object', properties: {msg: {type: 'string'}, usuario: ref('Usuario')}},
+                        examples: {
+                            conVerificacion: {summary: 'Con proveedor de correo', value: {msg: 'Cuenta creada. Revisa tu correo institucional para verificarla'}},
+                            sinProveedor: {summary: 'Sin proveedor de correo', value: {msg: 'Usuario registrado correctamente, ya puedes iniciar sesion'}}
+                        }
+                    }}},
                     400: error('Campo vacio o de otro tipo, correo de otro dominio, datos invalidos o correo/cedula ya registrados', 'Usa tu correo institucional @epn.edu.ec')
                 }
             }
@@ -359,7 +379,8 @@ export default {
                     401: {description: 'Correo no registrado o contraseña incorrecta (codigo de siempre del login)', content: {'application/json': {schema: ref('Error'), examples: {
                         correoNoRegistrado: {summary: 'El correo no existe', value: {msg: 'Correo no registrado'}},
                         contrasenaIncorrecta: {summary: 'Correo correcto, contraseña mala', value: {msg: 'Contraseña incorrecta'}}
-                    }}}}
+                    }}}},
+                    403: error('Cuenta nueva que aun no verifico su correo (se valida despues de la contraseña). No es 401: el frontend debe ofrecer `POST /api/auth/reenviar-verificacion`', 'Verifica tu correo: te enviamos un enlace de verificacion')
                 }
             }
         },
@@ -429,6 +450,29 @@ export default {
                 responses: {
                     200: ok('Contraseña restablecida', {type: 'object', properties: {msg: {type: 'string'}}}),
                     400: error('Token invalido o expirado, o contraseñas que no coinciden', 'Token de recuperacion invalido o expirado')
+                }
+            }
+        },
+
+        '/api/auth/verificar-correo': {
+            get: {
+                tags: ['Cuenta (HU-001)'], summary: 'Verificar el correo con el enlace recibido (publico)', operationId: 'verificarCorreo',
+                description: 'Es el enlace del correo de verificacion (`BACKEND_PUBLIC_URL/api/auth/verificar-correo?token=...`): funciona sin pantalla nueva en el frontend. Busca el hash SHA-256 del token, valida la caducidad (`VERIFICACION_HORAS`, 24) y el uso unico, marca `emailVerificado: true` y borra el token en una sola operacion. Responde una pagina HTML minima (sin scripts ni recursos externos) con un boton a `FRONTEND_URL/login` si esta configurado. El token solo se acepta como texto hexadecimal de 64 caracteres (nada de objetos, arreglos ni operadores).',
+                parameters: [query('token', 'Token del enlace (64 caracteres hexadecimales)', {type: 'string', pattern: '^[a-f0-9]{64}$'})],
+                responses: {
+                    200: {description: 'Pagina "Cuenta verificada": "Tu correo quedo confirmado. Ya puedes iniciar sesion en PoliRent." (con el boton "Ir a iniciar sesion" si hay FRONTEND_URL)', content: {'text/html': {schema: {type: 'string'}}}},
+                    400: {description: 'Pagina "No pudimos verificar tu cuenta": "El enlace no es valido o ya expiro. Pide uno nuevo desde la pantalla de inicio de sesion." (token ausente, manipulado, expirado o ya usado)', content: {'text/html': {schema: {type: 'string'}}}}
+                }
+            }
+        },
+        '/api/auth/reenviar-verificacion': {
+            post: {
+                tags: ['Cuenta (HU-001)'], summary: 'Pedir un nuevo enlace de verificacion (publico)', operationId: 'reenviarVerificacion',
+                description: 'Responde siempre lo mismo, exista o no el correo. Solo envia si la cuenta existe, esta sin verificar y paso `VERIFICACION_ESPERA_SEG` (60) desde el ultimo envio; el token nuevo invalida el anterior.',
+                requestBody: {required: true, content: json({type: 'object', required: ['correo'], properties: {correo: {type: 'string', example: 'ana.lopez@epn.edu.ec'}}})},
+                responses: {
+                    200: ok('Solicitud procesada', {type: 'object', properties: {msg: {type: 'string'}}}, {msg: 'Si el correo esta registrado y sin verificar, enviaremos un nuevo enlace'}),
+                    400: error('Correo invalido', 'Debes enviar un correo valido')
                 }
             }
         },
@@ -630,7 +674,7 @@ export default {
                     '- Sin `fechaRetiro` ni `horaRetiro` y fuera del horario (por ejemplo a las 20:00) se toma la proxima apertura de lunes a viernes, para no romper a los clientes que no envian el retiro.',
                     '- El retiro no puede ser anterior a ahora (`La fecha y hora de retiro no pueden ser anteriores a ahora`) ni estar a mas de `RESERVA_MAX_DIAS_ANTICIPACION` (30) dias.',
                     '',
-                    '**Fines de semana** (`VALIDAR_FINES_DE_SEMANA`, por defecto activo): ni el retiro ni la devolucion se pueden programar en sabado o domingo (dia de Ecuador), tampoco con el valor por defecto de hoy: 400 `No se atiende los fines de semana; elige un dia de lunes a viernes para el retiro` (o `para la devolucion`). Enviar la solicitud un sabado para el lunes si se puede.',
+                    '**Fines de semana** (`VALIDAR_FINES_DE_SEMANA`, por defecto activo): ni el retiro ni la devolucion se pueden programar en sabado o domingo (dia de Ecuador), tampoco con el valor por defecto de hoy: 400 `No se atiende los fines de semana; elige un dia de lunes a viernes` (el mismo para el retiro y la devolucion). Enviar la solicitud un sabado para el lunes si se puede.',
                     '',
                     '**Cantidad y horario ocupado**',
                     '- `cantidad` opcional: entero de 1 a `MAX_CANTIDAD_POR_SOLICITUD` (10) y nunca mayor que la cantidad del recurso (`Solo hay N unidad(es) de este recurso`).',
@@ -673,14 +717,14 @@ export default {
                         cantidad: {value: {msg: 'Solo hay 2 unidad(es) de este recurso'}},
                         cantidadInvalida: {value: {msg: 'La cantidad debe ser un numero entero entre 1 y 10'}},
                         mantenimiento: {value: {msg: 'El recurso no esta disponible: esta en mantenimiento'}},
-                        finDeSemana: {value: {msg: 'No se atiende los fines de semana; elige un dia de lunes a viernes para el retiro'}},
+                        finDeSemana: {value: {msg: 'No se atiende los fines de semana; elige un dia de lunes a viernes'}},
                         alias: {value: {msg: 'Envia solo fechaRetiro (fechaEntrega es su nombre anterior)'}},
                         orden: {value: {msg: 'La hora de devolucion debe ser posterior a la hora de retiro'}},
                         pasado: {value: {msg: 'La fecha y hora de retiro no pueden ser anteriores a ahora'}},
                         dosCampos: {value: {msg: 'Envia la hora de devolucion en un solo campo'}},
                         horario: {value: {msg: 'La hora de retiro debe estar entre las 07:00 y las 18:00 (hora de Ecuador)'}},
                         anticipacion: {value: {msg: 'El retiro no se puede programar con mas de 30 dias de anticipacion'}},
-                        deuda: {value: {msg: 'Tienes penalizaciones pendientes por $9.00. Regularizalas con la asociacion antes de solicitar otro recurso'}}
+                        deuda: {value: {msg: 'Tienes penalizaciones pendientes por $9.00. Debes realizar el pago antes de solicitar otro recurso'}}
                     }}}},
                     401: r401, 403: r403, 404: error('Recurso inexistente', 'Recurso no encontrado')
                 }
@@ -837,7 +881,7 @@ export default {
                         totalPenalizado: 4.5, advertencias: []
                     }),
                     400: {description: 'Id o datos invalidos, prestamo no entregado, falta la evidencia, fin de semana o fuera de horario', content: {'application/json': {schema: ref('Error'), examples: {
-                        evidencia: {value: {msg: 'Adjunta una foto de evidencia del estado del recurso'}},
+                        evidencia: {value: {msg: 'Adjunta una foto de evidencia del movimiento'}},
                         finDeSemana: {value: {msg: MSG_FIN_SEMANA}}
                     }}}},
                     401: r401, 403: r403, 404: error('No existe', 'Solicitud no encontrada'),
@@ -856,7 +900,14 @@ export default {
                         properties: {
                             generadoEn: {type: 'string', format: 'date-time'},
                             estudiantes: {type: 'integer'},
-                            recursos: {type: 'object', properties: {total: {type: 'integer'}, porEstado: {type: 'object', additionalProperties: {type: 'integer'}}, porCategoria: {type: 'object', additionalProperties: {type: 'integer'}}}},
+                            recursos: {type: 'object', properties: {
+                                total: {type: 'integer', description: 'Recursos registrados (documentos)'},
+                                porEstado: {type: 'object', additionalProperties: {type: 'integer'}}, porCategoria: {type: 'object', additionalProperties: {type: 'integer'}},
+                                perdidos: {type: 'integer', description: 'Unidades perdidas (suma de `cantidadPerdida`)', example: 3},
+                                unidades: {type: 'object', description: 'Unidades del inventario: `porEstado` (cantidad actual por estado del recurso) + `perdidas` = `total`', properties: {
+                                    total: {type: 'integer', example: 6}, porEstado: {type: 'object', additionalProperties: {type: 'integer'}, example: {disponible: 2, prestado: 1, mantenimiento: 0}}, perdidas: {type: 'integer', example: 3}
+                                }}
+                            }},
                             prestamos: {type: 'object', properties: {
                                 total: {type: 'integer'}, porEstado: ref('ResumenPorEstado'), ultimos30Dias: {type: 'integer'},
                                 tasaAprobacion: {type: 'number', description: 'Porcentaje de solicitudes resueltas que fueron aprobadas'},
@@ -888,8 +939,9 @@ export default {
                                 vecesPrestado: {type: 'integer'},
                                 ocupacion30Dias: {type: 'number', description: 'Porcentaje (0-100) de los ultimos 30 dias que estuvo entregado', example: 72.5},
                                 incidentes: {type: 'integer', description: 'Devoluciones en condicion distinta de bueno'},
+                                unidadesPerdidas: {type: 'integer', description: 'Unidades a reponer: `cantidadPerdida` del recurso (o, en perdidas anteriores a ese campo, las unidades de esos prestamos)', example: 1},
                                 razones: {type: 'array', items: {type: 'string', enum: ['perdido', 'danos_frecuentes', 'alta_demanda', 'en_mantenimiento']},
-                                    description: 'alta_demanda: ocupacion >= 60 %; danos_frecuentes: al menos una devolucion danado/incompleto; perdido: al menos una perdida; en_mantenimiento: estado actual'}
+                                    description: 'alta_demanda: ocupacion >= 60 %; danos_frecuentes: al menos una devolucion danado/incompleto; perdido: unidades perdidas (`unidadesPerdidas` > 0); en_mantenimiento: estado actual'}
                             }}}
                         }
                     }),
@@ -927,7 +979,8 @@ export default {
                     200: {description: 'Reporte en JSON o CSV', content: {
                         'application/json': {schema: {type: 'object', properties: {desde: {type: 'string', nullable: true}, hasta: {type: 'string', nullable: true}, total: {type: 'integer'}, recursos: {type: 'array', items: {type: 'object', properties: {
                             recurso: {type: 'string'}, categoria: {type: 'string'}, estado: {type: 'string'}, precio: {type: 'number'}, solicitudes: {type: 'integer'}, vecesPrestado: {type: 'integer'},
-                            ultimaEntrega: {type: 'string', format: 'date-time', nullable: true}, incidentes: {type: 'integer'}, penalizado: {type: 'number'}
+                            ultimaEntrega: {type: 'string', format: 'date-time', nullable: true}, incidentes: {type: 'integer'}, penalizado: {type: 'number'},
+                            cantidad: {type: 'integer', description: 'Unidades actuales (columna CSV `Unidades`)'}, unidadesPerdidas: {type: 'integer', description: 'Columna CSV `Unidades perdidas`'}
                         }}}}}},
                         'text/csv': {schema: {type: 'string'}}
                     }},

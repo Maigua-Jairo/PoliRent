@@ -95,7 +95,9 @@ const PrestamoSchema = new Schema({
         responsableNombre: String,
         observaciones: String,
         condicion: {type: String, enum: CONDICIONES},
-        evidencia: {url: String, publicId: String}
+        evidencia: {url: String, publicId: String},
+        // solo con condicion 'perdido': unidades perdidas (la cantidad del prestamo)
+        cantidadPerdida: Number
     }
 },{
     timestamps: true,

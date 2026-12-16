@@ -76,6 +76,12 @@ const limitesMotivoCancelacion = () => {
 // con NOTIFICAR_POR_CORREO=false las notificaciones no se envian por correo (solo quedan en la campana)
 const notificarPorCorreo = () => process.env.NOTIFICAR_POR_CORREO !== 'false'
 
+// verificacion de la cuenta por correo al registrarse (solo si ademas hay un proveedor de correo configurado)
+const verificarCorreoActivo = () => process.env.VERIFICAR_CORREO !== 'false'
+// horas de validez del enlace de verificacion y segundos minimos entre dos reenvios
+const horasVerificacion = () => numeroEntorno('VERIFICACION_HORAS', 24) || 24
+const esperaReenvioSeg = () => numeroEntorno('VERIFICACION_ESPERA_SEG', 60)
+
 // tarifas en porcentaje del precio del recurso (por unidad; se multiplica por la cantidad prestada)
 const tarifas = () => ({
     atrasoPorDia: numeroEntorno('PENALIZACION_ATRASO_DIA', 5),
@@ -145,7 +151,8 @@ const diaHabilDesde = (fecha) => {
 }
 
 const MSG_FIN_DE_SEMANA = 'No se atiende los fines de semana'
-const mensajeFinDeSemana = (que) => `${MSG_FIN_DE_SEMANA}; elige un dia de lunes a viernes para ${que}`
+// mismo mensaje para el retiro y la devolucion programados (corto y directo)
+const mensajeFinDeSemana = () => `${MSG_FIN_DE_SEMANA}; elige un dia de lunes a viernes`
 
 // "dd/MM/yyyy HH:mm" en hora de Ecuador (para mensajes y notificaciones)
 const formatearFechaHora = (fecha) => {
@@ -222,27 +229,36 @@ const DESCRIPCIONES = {
     incompleto: 'Recurso devuelto incompleto'
 }
 
-// penalizaciones de una devolucion. Cada concepto se calcula sobre precio x cantidad y, cuando coinciden,
-// se suman; el tope aplica al calculo del atraso, no al total conjunto.
+// nombre corto de cada concepto en el desglose ("perdida $5.00 + atraso $0.10")
+const ETIQUETAS = {perdido: 'perdida', danado: 'dano', incompleto: 'incompleto'}
+
+// penalizaciones de una devolucion. Cada concepto se calcula sobre precio x cantidad y, cuando coinciden
+// (atraso + perdida, atraso + dano), se suman sin tope conjunto: el unico tope es el del atraso (100 % por
+// prestamo, o el % diario en el primer dia de un prestamo del mismo dia). Cada concepto trae porcentaje y formula.
 const calcularPenalizaciones = ({precio, cantidad = 1, fechaRetiro = null, fechaDevolucion, fechaDevolucionReal, condicion = 'bueno'}) => {
     const unidades = cantidadValida(cantidad)
-    const base = (Number(precio) || 0) * unidades
+    const precioUnidad = Number(precio) || 0
+    const base = precioUnidad * unidades
     if(base <= 0) return {penalizaciones: [], total: 0, sinPrecio: true}
     const t = tarifas()
-    const tope = base * t.tope / 100
     const penalizaciones = []
+    const porCondicion = (tipo, porcentaje, descripcion) => {
+        const monto = redondear(base * porcentaje / 100)
+        penalizaciones.push({tipo, monto, porcentaje, etiqueta: ETIQUETAS[condicion], descripcion,
+            formula: `${dolares(precioUnidad)} x ${unidades} unidad(es) x ${porcentaje} % = ${dolares(monto)}`})
+    }
 
     if(condicion === 'perdido'){
-        penalizaciones.push({tipo: 'perdida', monto: redondear(Math.min(base * t.perdida / 100, tope)), descripcion: 'Recurso perdido'})
+        porCondicion('perdida', t.perdida, 'Recurso perdido')
     }else if(['danado', 'incompleto'].includes(condicion)){
-        penalizaciones.push({tipo: 'danio', monto: redondear(Math.min(base * t.danio / 100, tope)), descripcion: DESCRIPCIONES[condicion]})
+        porCondicion('danio', t.danio, DESCRIPCIONES[condicion])
     }
 
     const atraso = calcularPenalizacionAtraso({fechaRetiro, fechaDevolucion, fechaReal: fechaDevolucionReal, precio, cantidad: unidades})
     if(atraso.unidades > 0){
         const porHora = atraso.tipoCalculo === 'hora'
         penalizaciones.push({
-            tipo: 'atraso', monto: atraso.monto, dias: atraso.dias,
+            tipo: 'atraso', monto: atraso.monto, porcentaje: atraso.porcentaje, etiqueta: 'atraso', formula: atraso.formula, dias: atraso.dias,
             ...(porHora ? {horas: atraso.horas} : {}),
             descripcion: porHora
                 ? `Atraso de ${atraso.horas} hora(s) en la devolucion (prestamo del mismo dia)`
@@ -252,6 +268,21 @@ const calcularPenalizaciones = ({precio, cantidad = 1, fechaRetiro = null, fecha
     const validas = penalizaciones.filter(p => p.monto > 0)
     return {penalizaciones: validas, total: redondear(validas.reduce((s, p) => s + p.monto, 0)), sinPrecio: false}
 }
+
+/**
+ * Lista de penalizaciones de una devolucion con su total (funcion pura; la usan la devolucion y el asistente).
+ * El atraso se mide hasta fechaDevolucionReal (en la devolucion, el momento en que se registra).
+ * @returns {{items: Array<{tipo, monto, porcentaje, formula, etiqueta, descripcion}>, total: number, sinPrecio: boolean}}
+ */
+const calcularPenalizacionesDevolucion = (datos) => {
+    const {penalizaciones, total, sinPrecio} = calcularPenalizaciones(datos)
+    return {items: penalizaciones, total, sinPrecio}
+}
+
+// "Debes $5.10: perdida $5.00 + atraso $0.10" ("" sin penalizaciones)
+const resumenPenalizaciones = (items = [], total) => items.length
+    ? `Debes ${dolares(total ?? items.reduce((s, p) => s + p.monto, 0))}: ${items.map(p => `${p.etiqueta ?? p.tipo} ${dolares(p.monto)}`).join(' + ')}`
+    : ''
 
 // terminos y condiciones que el estudiante acepta al solicitar
 const textoTerminos = () => {
@@ -281,8 +312,8 @@ const textoTerminos = () => {
 export {
     ZONA_HORARIA, TOPE_PORCENTAJE, TERMINOS_VERSION, CONDICIONES, MS_DIA, MS_HORA, DIAS_MAX_PRESTAMO, MSG_FIN_DE_SEMANA,
     tarifas, horario, horarioActivo, finesDeSemanaActivo, esFinDeSemana, diaHabilDesde, mensajeFinDeSemana, minutosDelDia, dentroDeHorario, mensajeHorario,
-    normalizarFechaDevolucion, limiteMaximoDevolucion, calcularAtraso, calcularPenalizacionAtraso, calcularPenalizaciones, textoTerminos,
-    maxCantidadPorSolicitud, maxCantidadRecurso, limitesMotivoCancelacion, notificarPorCorreo,
+    normalizarFechaDevolucion, limiteMaximoDevolucion, calcularAtraso, calcularPenalizacionAtraso, calcularPenalizaciones, calcularPenalizacionesDevolucion, resumenPenalizaciones, textoTerminos,
+    maxCantidadPorSolicitud, maxCantidadRecurso, limitesMotivoCancelacion, notificarPorCorreo, verificarCorreoActivo, horasVerificacion, esperaReenvioSeg,
     maxSolicitudesActivas, limitesMotivoRechazo, toleranciaEntregaMin, reservaMaxDiasAnticipacion, horasRecordatorio, intervaloRecordatorioMin,
     fechaEcuador, esFechaISO, esHora, combinarFechaHora, diaSiguiente, formatearFechaHora
 }

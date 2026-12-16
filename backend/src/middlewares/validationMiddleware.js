@@ -471,10 +471,10 @@ const validarSolicitudPrestamo = (req, res, next) => {
     }
     // sabado y domingo no se atiende (dia de la semana en Ecuador); enviar la solicitud en fin de semana si se puede
     if(finesDeSemanaActivo() && esFinDeSemana(retiro.fecha)){
-        return res.status(400).json({msg: mensajeFinDeSemana('el retiro')})
+        return res.status(400).json({msg: mensajeFinDeSemana()})
     }
     if(finesDeSemanaActivo() && esFinDeSemana(devolucion.fecha)){
-        return res.status(400).json({msg: mensajeFinDeSemana('la devolucion')})
+        return res.status(400).json({msg: mensajeFinDeSemana()})
     }
     if(horarioActivo() && !dentroDeHorario(retiro.fecha)){
         return res.status(400).json({msg: mensajeHoraFuera('retiro')})

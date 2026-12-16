@@ -123,7 +123,7 @@ describe('F2. Swagger documenta los cambios de la revision', () => {
         for (const dia of [cuerpo.example.fechaRetiro, cuerpo.example.fechaDevolucion]) expect([0, 6]).not.toContain(new Date(`${dia}T12:00:00Z`).getUTCDay())
         const ejemplos = Object.values(solicitud.responses[400].content['application/json'].examples).map(e => e.value.msg)
         expect(ejemplos).toEqual(expect.arrayContaining([
-            'No se atiende los fines de semana; elige un dia de lunes a viernes para el retiro',
+            'No se atiende los fines de semana; elige un dia de lunes a viernes',
             expect.stringMatching(/^El recurso no esta disponible en ese horario/),
             'Solo hay 2 unidad(es) de este recurso'
         ]))
