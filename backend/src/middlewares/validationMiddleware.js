@@ -36,7 +36,7 @@ const errorCedula = (cedula) => {
 }
 
 // solo "usuario@epn.edu.ec" exacto (sin distinguir mayusculas): rechaza a@epn.edu.ec.com, a@xepn.edu.ec, a@b@epn.edu.ec y espacios internos
-const dominioInstitucional = () => (process.env.INSTITUTIONAL_EMAIL_DOMAIN || 'epn.edu.ec').trim().toLowerCase()
+const dominioInstitucional = () => 'epn.edu.ec'
 const errorCorreoInstitucional = (correo) => {
     if(!textoValido(correo)) return 'El campo correo es obligatorio'
     const dominio = dominioInstitucional()
@@ -114,12 +114,16 @@ const validarRegistro = (req, res, next) => {
     next()
 }
 
-// valida los datos recibidos al iniciar sesion (no exige el dominio institucional: el administrador puede tener otro)
+// valida los datos recibidos al iniciar sesion
 const validarLogin = (req, res, next) => {
     const cuerpo = req.body ?? {}
     const error = CAMPOS_LOGIN.map(([campo, nombre, max]) => errorCampoObligatorio(cuerpo[campo], nombre, max)).find(Boolean)
     if(error){
         return res.status(400).json({msg: error})
+    }
+    const errorCorreo = errorCorreoInstitucional(cuerpo.correo)
+    if(errorCorreo){
+        return res.status(400).json({msg: errorCorreo})
     }
     next()
 }
@@ -228,12 +232,16 @@ const errorPrecioRecurso = (precio) => {
 }
 
 // etiquetas: arreglo de textos (JSON) o texto separado por comas (multipart); maximo 15, de 2 a 30 caracteres y sin repetir
-const errorEtiquetasRecurso = (valor) => {
+const errorEtiquetasRecurso = (valor, obligatorio = false) => {
+    if(obligatorio && (valor === undefined || valor === null || (typeof valor === 'string' && !valor.trim()))){
+        return 'El campo etiquetas es obligatorio'
+    }
     const lista = typeof valor === 'string' ? valor.split(',') : valor
     if(!Array.isArray(lista) || !lista.every(e => typeof e === 'string')){
         return 'Las etiquetas del recurso deben ser una lista de textos o un texto separado por comas'
     }
     const limpias = lista.map(limpiarTexto).filter(Boolean)
+    if(obligatorio && !limpias.length) return 'El campo etiquetas es obligatorio'
     if(limpias.length > ETIQUETAS_MAX) return `El recurso puede tener maximo ${ETIQUETAS_MAX} etiquetas`
     if(!limpias.every(e => e.length >= ETIQUETA_LARGO.min && e.length <= ETIQUETA_LARGO.max)){
         return `Cada etiqueta del recurso debe tener entre ${ETIQUETA_LARGO.min} y ${ETIQUETA_LARGO.max} caracteres`
@@ -255,8 +263,8 @@ const imagenTextoValida = (imagen) => typeof imagen === 'string'
     && (imagen.trim() === '' || (imagen.trim().length <= 500 && /^https?:\/\/\S+$/i.test(imagen.trim())))
 const MSG_IMAGEN = 'La imagen debe ser una URL http(s) valida o un archivo'
 
-// errores de los campos enviados (solo los presentes); `creando` exige nombre y categoria
-const erroresRecurso = (cuerpo, creando) => {
+// errores de los campos enviados; al crear se exigen nombre, categoria, precio, etiquetas e imagen
+const erroresRecurso = (cuerpo, creando, tieneArchivo = false) => {
     const {nombre, descripcion, categoria, estado, imagen, precio, etiquetas, cantidad} = cuerpo
     const sistema = CAMPOS_SISTEMA_RECURSO.find(c => cuerpo[c] !== undefined)
     return [
@@ -264,11 +272,13 @@ const erroresRecurso = (cuerpo, creando) => {
         (creando || nombre !== undefined) && errorNombreRecurso(nombre),
         (creando || categoria !== undefined) && errorCategoriaRecurso(categoria),
         descripcion !== undefined && errorDescripcionRecurso(descripcion),
+        creando && (precio === undefined || precio === null || (typeof precio === 'string' && !precio.trim())) && 'El campo precio es obligatorio',
         precio !== undefined && errorPrecioRecurso(precio),
         cantidad !== undefined && errorCantidadRecurso(cantidad),
-        etiquetas !== undefined && errorEtiquetasRecurso(etiquetas),
+        (creando || etiquetas !== undefined) && errorEtiquetasRecurso(etiquetas, creando),
         estado !== undefined && errorEstadoRecurso(estado),
-        imagen !== undefined && !imagenTextoValida(imagen) && MSG_IMAGEN
+        imagen !== undefined && !imagenTextoValida(imagen) && MSG_IMAGEN,
+        creando && !tieneArchivo && (typeof imagen !== 'string' || !imagen.trim()) && 'El campo imagen es obligatorio'
     ].find(Boolean)
 }
 
@@ -279,7 +289,7 @@ const normalizarNombreRecurso = (req) => {
 
 // valida los datos recibidos al registrar un recurso
 const validarRecurso = (req, res, next) => {
-    const error = erroresRecurso(req.body ?? {}, true)
+    const error = erroresRecurso(req.body ?? {}, true, Boolean(req.file))
     if(error){
         return res.status(400).json({msg: error})
     }

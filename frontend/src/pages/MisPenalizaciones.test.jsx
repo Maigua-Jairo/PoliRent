@@ -23,7 +23,14 @@ vi.mock('../services/notificacionService.js', () => ({
 }))
 vi.mock('../components/recomendaciones/AsistenteFlotante.jsx', () => ({ default: () => null }))
 
-const usuario = { id: '1', nombres: 'Jairo', apellidos: 'Maigua', rol: 'estudiante' }
+const usuario = {
+  id: '1',
+  nombres: 'Jairo',
+  apellidos: 'Maigua',
+  correo: 'jairo.maigua@epn.edu.ec',
+  cedula: '1712345675',
+  rol: 'estudiante',
+}
 const respuesta = {
   total: 1,
   totalAdeudado: 12,
@@ -226,6 +233,11 @@ describe('Mis penalizaciones', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Detalle de penalización' })).toBeInTheDocument()
     expect(screen.getByText('Días de atraso')).toBeInTheDocument()
     expect(screen.getByText('Motivo de anulación')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Datos del estudiante' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Datos de la penalización' })).toBeInTheDocument()
+    expect(screen.getAllByText('Jairo Maigua')).toHaveLength(2)
+    expect(screen.getByText('jairo.maigua@epn.edu.ec')).toBeInTheDocument()
+    expect(screen.getAllByRole('separator')).toHaveLength(1)
     const pestanas = screen.getByRole('tablist', { name: 'Secciones de la penalización' })
     expect(within(pestanas).getAllByRole('tab')).toHaveLength(3)
     expect(within(pestanas).getAllByRole('tab').map((pestana) => pestana.textContent))

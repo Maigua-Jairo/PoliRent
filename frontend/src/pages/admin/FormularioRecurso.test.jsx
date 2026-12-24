@@ -76,6 +76,8 @@ describe('Formulario de recursos', () => {
     await usuario.type(screen.getByLabelText(/Precio de reposición por unidad/), '99.99')
     await usuario.type(screen.getByLabelText(/Etiquetas/), 'Robótica, Arduino')
     await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
+    const imagen = new File(['imagen'], 'arduino.png', { type: 'image/png' })
+    await usuario.upload(screen.getByLabelText('Seleccionar imagen'), imagen)
     await usuario.click(screen.getByRole('button', { name: 'Anterior' }))
     expect(screen.getByLabelText(/Descripción/)).toHaveValue('Recurso para prácticas')
     await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
@@ -89,8 +91,30 @@ describe('Formulario de recursos', () => {
       cantidad: 1,
       precio: 99.99,
       etiquetas: ['Robótica', 'Arduino'],
+      imagen,
     }))
     expect(await screen.findByText('Gestión de recursos')).toBeInTheDocument()
+  })
+
+  test('exige precio, etiquetas e imagen al registrar un recurso', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+    await completarCamposMinimos(usuario)
+    await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
+
+    expect(await screen.findByText('El precio es obligatorio.')).toBeInTheDocument()
+    expect(screen.getByText('Ingresa al menos una etiqueta.')).toBeInTheDocument()
+    expect(crearRecurso).not.toHaveBeenCalled()
+
+    await usuario.type(screen.getByLabelText(/Precio de reposición por unidad/), '12.5')
+    await usuario.type(screen.getByLabelText(/Etiquetas/), 'arduino')
+    await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await usuario.click(screen.getByRole('button', { name: 'Registrar recurso' }))
+
+    expect(await screen.findByText('Selecciona una imagen.')).toBeInTheDocument()
+    expect(crearRecurso).not.toHaveBeenCalled()
   })
 
   test('valida descripción, precio y etiquetas antes de enviar', async () => {
@@ -118,7 +142,13 @@ describe('Formulario de recursos', () => {
     await completarCamposMinimos(usuario)
     await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
     await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await usuario.type(screen.getByLabelText(/Precio de reposición por unidad/), '25')
+    await usuario.type(screen.getByLabelText(/Etiquetas/), 'proyector')
     await usuario.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await usuario.upload(
+      screen.getByLabelText('Seleccionar imagen'),
+      new File(['imagen'], 'proyector.png', { type: 'image/png' }),
+    )
     await usuario.click(screen.getByRole('button', { name: 'Registrar recurso' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Ya existe un recurso con ese nombre')

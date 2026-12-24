@@ -9,7 +9,9 @@ import {
 } from '../../components/dashboard/comunes.jsx'
 import { ESTADOS_PRESTAMO, filtrarPrestamosAdmin } from '../../utils/prestamos.js'
 
-const ESTADOS_HISTORIAL = ESTADOS_PRESTAMO.map((estado) =>
+const ESTADOS_HISTORIAL = ESTADOS_PRESTAMO
+  .filter((estado) => estado.valor !== 'entregado')
+  .map((estado) =>
   estado.valor === 'pendiente' ? { ...estado, etiqueta: 'Pendiente' } : estado,
 )
 
@@ -30,7 +32,7 @@ export default function AdminHistorial() {
     <div className="space-y-6 motion-safe:animate-aparecer">
       <div>
         <h1 className={tituloPaginaAdmin}>Historial de préstamos</h1>
-        <p className={subtituloPaginaAdmin}>Seguimiento del histórico de solicitudes y movimientos del inventario.</p>
+        <p className={subtituloPaginaAdmin}>Este módulo te permite dar seguimiento al historial de solicitudes y movimientos del inventario.</p>
       </div>
 
       <FiltrosTablaAdmin

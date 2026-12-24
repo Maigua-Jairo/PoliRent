@@ -75,7 +75,7 @@ export default function AdminSolicitudDetalle() {
 
       <header>
         <h1 className={tituloPaginaAdmin}>Detalle de la solicitud</h1>
-        <p className={subtituloPaginaAdmin}>Información del préstamo y de la persona solicitante.</p>
+        <p className={subtituloPaginaAdmin}>Este módulo te permite consultar la información del préstamo y de la persona solicitante.</p>
       </header>
 
       <article className={`${tarjetaAdmin} overflow-hidden`}>
@@ -90,13 +90,21 @@ export default function AdminSolicitudDetalle() {
           </div>
         </header>
 
+        <section aria-labelledby="titulo-informacion-estudiante" className="p-5 sm:p-6">
+          <h3 id="titulo-informacion-estudiante" className={tituloSeccionAdmin}>Información del estudiante</h3>
+          <dl className="mt-5 grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+            <DatoSolicitud etiqueta="Estudiante">{nombreUsuario(prestamo.usuario)}</DatoSolicitud>
+            <DatoSolicitud etiqueta="Correo">{prestamo.usuario?.correo ?? 'No disponible'}</DatoSolicitud>
+            <DatoSolicitud etiqueta="Cédula">{prestamo.usuario?.cedula ?? 'No disponible'}</DatoSolicitud>
+          </dl>
+        </section>
+
+        <hr className="mx-5 border-polirent-cyan/20 sm:mx-6 dark:border-polirent-cyan/15" />
+
         <section aria-labelledby="titulo-informacion-solicitud" className="p-5 sm:p-6">
           <h3 id="titulo-informacion-solicitud" className={tituloSeccionAdmin}>Información del préstamo</h3>
           <dl className="mt-5 grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
             <DatoSolicitud etiqueta="Código de solicitud">{prestamo._id}</DatoSolicitud>
-            <DatoSolicitud etiqueta="Estudiante">{nombreUsuario(prestamo.usuario)}</DatoSolicitud>
-            <DatoSolicitud etiqueta="Correo">{prestamo.usuario?.correo ?? 'No disponible'}</DatoSolicitud>
-            <DatoSolicitud etiqueta="Cédula">{prestamo.usuario?.cedula ?? 'No disponible'}</DatoSolicitud>
             <DatoSolicitud etiqueta="Recurso">{recurso.nombre ?? 'Recurso eliminado'}</DatoSolicitud>
             <DatoSolicitud etiqueta="Categoría">{recurso.categoria ?? 'No disponible'}</DatoSolicitud>
             <DatoSolicitud etiqueta="Fecha de solicitud">{formatearFechaHora(prestamo.createdAt)}</DatoSolicitud>

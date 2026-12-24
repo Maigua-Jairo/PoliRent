@@ -336,7 +336,7 @@ export default {
         '/api/registro': {
             post: {
                 tags: ['Cuenta (HU-001)'], summary: 'Registrar un estudiante', operationId: 'registro',
-                description: 'Siempre crea un usuario con rol `estudiante` (el campo `rol` se ignora: ningun endpoint crea administradores; el sistema trabaja con un unico administrador asignado en la base de datos).\n\nReglas: cada campo es obligatorio y de texto (`El campo contraseña es obligatorio`, `El campo correo debe ser texto`...); cedula ecuatoriana valida de 10 digitos; correo exactamente `usuario@epn.edu.ec` (`INSTITUTIONAL_EMAIL_DOMAIN`, sin distinguir mayusculas; se rechazan `a@epn.edu.ec.com`, `a@xepn.edu.ec`, `a@b@epn.edu.ec` y espacios: `Usa tu correo institucional @epn.edu.ec`); telefono `09XXXXXXXX`; contraseña de 8 a 72 caracteres con mayusculas, minusculas y numeros.',
+                description: 'Siempre crea un usuario con rol `estudiante` (el campo `rol` se ignora: ningun endpoint crea administradores; el sistema trabaja con un unico administrador asignado en la base de datos).\n\nReglas: cada campo es obligatorio y de texto (`El campo contraseña es obligatorio`, `El campo correo debe ser texto`...); cedula ecuatoriana valida de 10 digitos; correo exactamente `usuario@epn.edu.ec` (sin distinguir mayusculas; se rechazan `a@epn.edu.ec.com`, `a@xepn.edu.ec`, `a@b@epn.edu.ec` y espacios: `Usa tu correo institucional @epn.edu.ec`); telefono `09XXXXXXXX`; contraseña de 8 a 72 caracteres con mayusculas, minusculas y numeros.',
                 requestBody: {required: true, content: json({
                     type: 'object',
                     required: ['nombres', 'apellidos', 'cedula', 'correo', 'telefono', 'facultad', 'password'],
@@ -365,17 +365,17 @@ export default {
         '/api/login': {
             post: {
                 tags: ['Cuenta (HU-001)'], summary: 'Iniciar sesion', operationId: 'login',
-                description: 'No exige el dominio institucional (el administrador puede usar otro correo). Los mensajes distinguen `Correo no registrado` de `Contraseña incorrecta` por pedido del revisor; esto permite saber que correos estan registrados.',
+                description: 'Solo acepta correos del dominio institucional `@epn.edu.ec`. Los mensajes distinguen `Correo no registrado` de `Contraseña incorrecta` por pedido del revisor; esto permite saber que correos estan registrados.',
                 requestBody: {required: true, content: json({
                     type: 'object', required: ['correo', 'password'],
                     properties: {
-                        correo: {type: 'string', maxLength: 100, description: 'Correo con el que se registro la cuenta', example: 'ana.lopez@epn.edu.ec'},
+                        correo: {type: 'string', maxLength: 100, pattern: '^[a-zA-Z0-9._%+-]+@epn\\.edu\\.ec$', description: 'Correo institucional con el que se registro la cuenta', example: 'ana.lopez@epn.edu.ec'},
                         password: {type: 'string', format: 'password', maxLength: 72, description: 'Contraseña de la cuenta', example: 'Clave1234'}
                     }
                 })},
                 responses: {
                     200: ok('Sesion iniciada', {type: 'object', properties: {msg: {type: 'string'}, token: {type: 'string', description: 'JWT para usar como Bearer'}, usuario: ref('Usuario')}}),
-                    400: error('Campo vacio, solo espacios o de otro tipo (con su nombre)', 'El campo contraseña es obligatorio'),
+                    400: error('Campo vacio, correo no institucional o de otro tipo (con su nombre)', 'Usa tu correo institucional @epn.edu.ec'),
                     401: {description: 'Correo no registrado o contraseña incorrecta (codigo de siempre del login)', content: {'application/json': {schema: ref('Error'), examples: {
                         correoNoRegistrado: {summary: 'El correo no existe', value: {msg: 'Correo no registrado'}},
                         contrasenaIncorrecta: {summary: 'Correo correcto, contraseña mala', value: {msg: 'Contraseña incorrecta'}}
@@ -494,10 +494,10 @@ export default {
             },
             post: {
                 tags: ['Recursos (HU-002, HU-005, HU-006)'], summary: 'Registrar un recurso (administrador)', operationId: 'crearRecurso', security: conToken,
-                description: 'Acepta JSON o `multipart/form-data`. Para subir una imagen usa multipart con el campo `imagen` (JPG, PNG o WEBP, maximo 2 MB). En multipart las `etiquetas` se envian separadas por comas (`robotica,arduino`).\n\nCada error nombra el campo (`El nombre del recurso debe tener entre 3 y 80 caracteres`). Objetos o arreglos donde se espera texto responden 400, y los campos del sistema (`_id`, `imagenId`, `createdAt`, `updatedAt`, `__v`) no se pueden enviar. El nombre es unico: se compara sin distinguir mayusculas ni tildes en todas las categorias (`Ya existe un recurso con ese nombre`).',
+                description: 'Acepta JSON o `multipart/form-data`. Para subir una imagen usa multipart con el campo `imagen` (JPG, PNG o WEBP, maximo 2 MB); también puede enviarse una URL http(s). El precio de reposicion, al menos una etiqueta y una imagen son obligatorios al crear. En multipart las `etiquetas` se envian separadas por comas (`robotica,arduino`).\n\nCada error nombra el campo (`El nombre del recurso debe tener entre 3 y 80 caracteres`). Objetos o arreglos donde se espera texto responden 400, y los campos del sistema (`_id`, `imagenId`, `createdAt`, `updatedAt`, `__v`) no se pueden enviar. El nombre es unico: se compara sin distinguir mayusculas ni tildes en todas las categorias (`Ya existe un recurso con ese nombre`).',
                 requestBody: {required: true, content: {
                     'application/json': {schema: {
-                        type: 'object', required: ['nombre', 'categoria'],
+                        type: 'object', required: ['nombre', 'categoria', 'etiquetas', 'precio', 'imagen'],
                         properties: {
                             nombre: {type: 'string', minLength: 3, maxLength: 80, description: 'Nombre del recurso; se guardan sin espacios sobrantes', example: 'Sensores ultrasonicos'},
                             descripcion: {type: 'string', maxLength: 500, description: 'Vacia o de 10 a 500 caracteres: para que sirve y que incluye', example: 'Paquete de 4 sensores HC-SR04'},
@@ -505,19 +505,19 @@ export default {
                             etiquetas: {type: 'array', maxItems: 15, uniqueItems: true, items: {type: 'string', minLength: 2, maxLength: 30}, example: ['sensores', 'distancia', 'robotica']},
                             estado: {type: 'string', enum: ESTADOS, default: 'disponible'},
                             cantidad: {type: 'integer', minimum: 1, maximum: 1000, default: 1, description: 'Unidades del recurso en el inventario (entero de 1 a `MAX_CANTIDAD_RECURSO`, 1000; nunca decimales ni objetos). Los recursos antiguos sin el campo valen 1', example: 3},
-                            imagen: {type: 'string', maxLength: 500, pattern: '^https?://', description: 'URL http(s) de una imagen ya publicada (alternativa a subir archivo)', example: 'https://res.cloudinary.com/demo/image/upload/sensores-ultrasonicos.jpg'},
-                            precio: {type: 'number', minimum: 0, exclusiveMinimum: true, maximum: 100000, multipleOf: 0.01, description: 'Precio de reposicion en dolares, mayor que 0, con hasta 2 decimales (base de las penalizaciones). Opcional: sin precio no se generan penalizaciones', example: 45.5}
+                            imagen: {type: 'string', maxLength: 500, pattern: '^https?://', description: 'Obligatoria: URL http(s) de una imagen ya publicada (alternativa a subir archivo)', example: 'https://res.cloudinary.com/demo/image/upload/sensores-ultrasonicos.jpg'},
+                            precio: {type: 'number', minimum: 0, exclusiveMinimum: true, maximum: 100000, multipleOf: 0.01, description: 'Obligatorio: precio de reposicion en dolares, mayor que 0 y con hasta 2 decimales (base de las penalizaciones)', example: 45.5}
                         }
                     }},
                     'multipart/form-data': {schema: {
-                        type: 'object', required: ['nombre', 'categoria'],
+                        type: 'object', required: ['nombre', 'categoria', 'etiquetas', 'precio', 'imagen'],
                         properties: {
                             nombre: {type: 'string', minLength: 3, maxLength: 80, example: 'Sensores ultrasonicos'},
                             descripcion: {type: 'string', maxLength: 500, description: 'Vacia o de 10 a 500 caracteres', example: 'Paquete de 4 sensores HC-SR04 para medir distancia'},
                             categoria: {type: 'string', enum: CATEGORIAS},
-                            etiquetas: {type: 'string', description: 'Separadas por comas: maximo 15, de 2 a 30 caracteres cada una y sin repetir', example: 'robotica,arduino'},
+                            etiquetas: {type: 'string', description: 'Obligatorias, separadas por comas: maximo 15, de 2 a 30 caracteres cada una y sin repetir', example: 'robotica,arduino'},
                             estado: {type: 'string', enum: ESTADOS},
-                            precio: {type: 'string', description: 'Numero mayor que 0 y de maximo 100000, con hasta 2 decimales', example: '45.50'},
+                            precio: {type: 'string', description: 'Obligatorio: numero mayor que 0 y de maximo 100000, con hasta 2 decimales', example: '45.50'},
                             cantidad: {type: 'string', pattern: '^\\d+$', description: 'Entero de 1 a 1000 (en multipart llega como texto)', example: '3'},
                             imagen: {type: 'string', format: 'binary'}
                         }

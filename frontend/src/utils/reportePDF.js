@@ -95,7 +95,7 @@ const ESQUEMAS = {
       ['Días de atraso', (fila) => numero(fila.diasAtraso)],
       ['Estado', (fila) => ESTADOS_PENALIZACION[fila.estado] ?? fila.estado],
       ['Registro', (fila) => fecha(fila.fechaRegistro ?? fila.registradaEl)],
-      ['Pago', (fila) => fecha(fila.fechaPago)],
+      ['Fecha pago', (fila) => fecha(fila.fechaPago)],
     ],
     filas: (datos) => datos.penalizaciones ?? [],
   },
@@ -104,6 +104,17 @@ const ESQUEMAS = {
 export const columnasReportePrestamos = ESQUEMAS.prestamos.columnas.map(([etiqueta]) => etiqueta)
 export const columnasReporteRecursos = ESQUEMAS.recursos.columnas.map(([etiqueta]) => etiqueta)
 export const columnasReportePenalizaciones = ESQUEMAS.penalizaciones.columnas.map(([etiqueta]) => etiqueta)
+
+export const calcularMontoTotalRecaudado = (penalizaciones = []) => Math.round(
+  penalizaciones.reduce((total, penalizacion) => {
+    if (Array.isArray(penalizacion.desglose)) {
+      return total + penalizacion.desglose
+        .filter((componente) => componente.estado === 'pagada')
+        .reduce((monto, componente) => monto + (Number(componente.monto) || 0), 0)
+    }
+    return total + (penalizacion.estado === 'pagada' ? Number(penalizacion.monto) || 0 : 0)
+  }, 0) * 100,
+) / 100
 
 export const generarReportePDF = (tipo, datos, rango) => {
   const esquema = ESQUEMAS[tipo]
@@ -127,7 +138,6 @@ export const generarReportePDF = (tipo, datos, rango) => {
       return [
         ['Registros', String(filas.length)],
         ['Unidades', String(filas.reduce((total, fila) => total + (Number(fila.cantidad) || 0), 0))],
-        ['Penalización', moneda(filas.reduce((total, fila) => total + (Number(fila.penalizacionTotal) || 0), 0))],
       ]
     }
     if (tipo === 'recursos') {
@@ -139,8 +149,7 @@ export const generarReportePDF = (tipo, datos, rango) => {
     }
     return [
       ['Registros', String(filas.length)],
-      ['Monto total', moneda(filas.reduce((total, fila) => total + (Number(fila.monto) || 0), 0))],
-      ['No anuladas', String(filas.filter((fila) => fila.estado !== 'anulada').length)],
+      ['Monto total recaudado', moneda(calcularMontoTotalRecaudado(filas))],
     ]
   })()
 

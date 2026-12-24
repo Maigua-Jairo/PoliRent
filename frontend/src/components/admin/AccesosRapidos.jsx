@@ -18,15 +18,15 @@ function Contenido({ icono, tono, texto }) {
 }
 
 /* ---------- Atajos a las tareas frecuentes del administrador ---------- */
-export default function AccesosRapidos({ onReporte }) {
+export default function AccesosRapidos() {
   return (
     <section aria-labelledby="titulo-accesos" className={`${tarjetaAdmin} h-full p-5`}>
       <h2 id="titulo-accesos" className="text-lg font-bold text-polirent-cyan dark:text-polirent-cyan">
         Accesos rápidos
       </h2>
       <div className="mt-4 grid grid-cols-2 gap-3">
-        <Link to="/admin/recursos" className={acceso}>
-          <Contenido icono={iconos.lapiz} tono="bg-polirent-deep text-white" texto="Gestionar herramientas" />
+        <Link to="/admin/recursos" className={`${acceso} items-center text-center`}>
+          <Contenido icono={iconos.lapiz} tono="bg-polirent-deep text-white" texto="Recursos" />
         </Link>
         <a href="#solicitudes-recientes" className={acceso}>
           <Contenido icono={iconos.solicitudes} tono="bg-polirent-cyan/20 text-polirent-deep dark:bg-polirent-cyan/15 dark:text-polirent-cyan" texto="Aprobar solicitudes" />
@@ -34,9 +34,9 @@ export default function AccesosRapidos({ onReporte }) {
         <a href="#inventario" className={acceso}>
           <Contenido icono={iconos.recursos} tono="bg-polirent-pink/20 text-polirent-deep dark:bg-polirent-pink/15 dark:text-polirent-pink" texto="Ver inventario" />
         </a>
-        <button type="button" onClick={onReporte} className={acceso}>
+        <Link to="/admin/metricas" className={acceso}>
           <Contenido icono={iconos.descargar} tono="bg-polirent-lime text-polirent-deep" texto="Generar reporte" />
-        </button>
+        </Link>
       </div>
     </section>
   )

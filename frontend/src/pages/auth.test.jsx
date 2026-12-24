@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import Login from './Login.jsx'
 import Register from './Register.jsx'
+import RecuperarClave from './RecuperarClave.jsx'
 import { useAuthStore } from '../store/authStore.js'
 import * as authService from '../services/authService.js'
 
@@ -12,6 +13,7 @@ vi.mock('../services/authService.js', async (importOriginal) => ({
   iniciarSesion: vi.fn(),
   registrarUsuario: vi.fn(),
   obtenerFacultades: vi.fn(),
+  solicitarRecuperacion: vi.fn(),
 }))
 
 const facultades = [
@@ -72,12 +74,12 @@ describe('Login', () => {
     authService.iniciarSesion.mockRejectedValue({ response: { data: { msg: 'Contraseña incorrecta' } } })
     renderEn('/login', <Login />)
 
-    await userEvent.type(screen.getByLabelText('Correo electrónico'), 'admin@ejemplo.com')
+    await userEvent.type(screen.getByLabelText('Correo electrónico'), 'admin@epn.edu.ec')
     await userEvent.type(screen.getByLabelText('Contraseña'), 'Mala1234')
     await userEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Contraseña incorrecta')
-    expect(authService.iniciarSesion).toHaveBeenCalledWith({ correo: 'admin@ejemplo.com', password: 'Mala1234' })
+    expect(authService.iniciarSesion).toHaveBeenCalledWith({ correo: 'admin@epn.edu.ec', password: 'Mala1234' })
     expect(useAuthStore.getState().token).toBeNull()
   })
 
@@ -85,11 +87,22 @@ describe('Login', () => {
     authService.iniciarSesion.mockRejectedValue({ response: { data: { msg: 'Correo no registrado' } } })
     renderEn('/login', <Login />)
 
-    await userEvent.type(screen.getByLabelText('Correo electrónico'), 'admin@ejemplo.com')
+    await userEvent.type(screen.getByLabelText('Correo electrónico'), 'admin@epn.edu.ec')
     await userEvent.type(screen.getByLabelText('Contraseña'), 'Clave1234')
     await userEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Correo no registrado')
+  })
+
+  test('rechaza correos no institucionales antes de llamar al backend', async () => {
+    renderEn('/login', <Login />)
+
+    await userEvent.type(screen.getByLabelText('Correo electrónico'), 'admin@ejemplo.com')
+    await userEvent.type(screen.getByLabelText('Contraseña'), 'Clave1234')
+    await userEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
+
+    expect(await screen.findByText('Usa tu correo institucional @epn.edu.ec')).toBeInTheDocument()
+    expect(authService.iniciarSesion).not.toHaveBeenCalled()
   })
 })
 
@@ -99,6 +112,17 @@ describe('Registro', () => {
     expect(await screen.findByRole('option', { name: 'Escuela de Formación de Tecnólogos' })).toBeInTheDocument()
     expect(screen.getAllByRole('option')).toHaveLength(10)
     expect(authService.obtenerFacultades).toHaveBeenCalled()
+  })
+
+  test('rechaza un correo no institucional antes de registrar la cuenta', async () => {
+    renderEn('/registro', <Register />)
+    await screen.findByRole('option', { name: 'Ingeniería de Sistemas' })
+
+    await userEvent.type(screen.getByLabelText('Correo institucional'), 'juan@gmail.com')
+    await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+    expect(await screen.findByText('Usa tu correo institucional @epn.edu.ec')).toBeInTheDocument()
+    expect(authService.registrarUsuario).not.toHaveBeenCalled()
   })
 
   test('envía los datos completos y redirige al login con el mensaje', async () => {
@@ -125,6 +149,24 @@ describe('Registro', () => {
       telefono: '0991234567',
       facultad: 'FIS',
       password: 'Clave1234',
+    })
+  })
+
+  describe('Recuperar contraseña', () => {
+    test('muestra el mensaje de confirmación sin exponer el token de desarrollo', async () => {
+      authService.solicitarRecuperacion.mockResolvedValue({
+        msg: 'Si el correo esta registrado, enviaremos un enlace de recuperacion',
+        token: 'token-de-prueba',
+      })
+      renderEn('/recuperar-clave', <RecuperarClave />)
+
+      await userEvent.type(screen.getByLabelText('Correo electrónico'), 'camachodeivid5678@gmail.com')
+      await userEvent.click(screen.getByRole('button', { name: 'Solicitar recuperación' }))
+
+      expect(await screen.findByRole('status')).toHaveTextContent('Si el correo esta registrado')
+      expect(screen.queryByText(/Modo desarrollo/i)).not.toBeInTheDocument()
+      expect(screen.queryByText('token-de-prueba')).not.toBeInTheDocument()
+      expect(authService.solicitarRecuperacion).toHaveBeenCalledWith('camachodeivid5678@gmail.com')
     })
   })
 

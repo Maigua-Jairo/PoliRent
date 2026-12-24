@@ -86,14 +86,17 @@ describe('Dashboard del administrador (HU-003)', () => {
       expect(accion.querySelector('svg')).toHaveAttribute('stroke-width', '2')
     }
 
+    expect(screen.queryByRole('region', { name: 'Accesos rápidos' })).not.toBeInTheDocument()
+
     const resumen = within(screen.getByRole('region', { name: 'Resumen' }))
-    const tarjetaTotal = resumen.getByText('Total de herramientas').closest('article')
+    const tarjetaTotal = resumen.getByText('Total de Recursos').closest('article')
     expect(tarjetaTotal).toHaveTextContent('3')
     expect(tarjetaTotal).toHaveClass('bg-polirent-surface', 'ring-polirent-cyan/25', 'dark:bg-slate-900')
     expect(tarjetaTotal.querySelector('p.mt-1')).toHaveClass('text-polirent-deep', 'dark:text-polirent-lime', 'tabular-nums')
     expect(resumen.getByText('Préstamos activos').closest('article')).toHaveTextContent('1')
     expect(resumen.getByText('Solicitudes pendientes').closest('article')).toHaveTextContent('1')
     expect(screen.queryByText('Usuarios registrados')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Reporte rápido' })).not.toBeInTheDocument()
 
     const tecnicos = within(screen.getByRole('region', { name: 'Resumen de inventario' })).getByText('Técnicos').closest('tr')
     // total 2, disponibles 1, en uso 1
@@ -129,7 +132,7 @@ describe('Dashboard del administrador (HU-003)', () => {
     const navegacion = within(screen.getByRole('navigation', { name: 'Principal' }))
 
     expect(navegacion.getByRole('link', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page')
-    expect(navegacion.getByRole('link', { name: 'Recursos' })).toHaveAttribute('href', '/admin/recursos')
+    expect(navegacion.getByRole('link', { name: 'Recursos y usuarios' })).toHaveAttribute('href', '/admin/recursos')
     for (const titulo of ['Gestión de Recursos', 'Solicitudes', 'Reportes', 'Cuenta']) {
       expect(navegacion.queryByText(titulo)).not.toBeInTheDocument()
     }

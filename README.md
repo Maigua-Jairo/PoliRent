@@ -77,4 +77,4 @@ Las variables del **backend** son secretas y solo se configuran en el servicio d
 
 ## Administradores
 
-El registro público siempre crea cuentas con rol `estudiante` (ningún endpoint crea administradores). El sistema trabaja con un único administrador, que también elige su facultad desde su perfil (`GET /api/facultades`). Para convertir una cuenta en administrador, cambia su campo `rol` a `administrador` directamente en la colección `usuarios` de MongoDB.
+El registro público siempre crea cuentas con rol `estudiante` (ningún endpoint crea administradores). El sistema trabaja con un único administrador, que también elige su facultad desde su perfil (`GET /api/facultades`). Para convertir una cuenta en administrador, cambia su campo `rol` a `administrador` directamente en la colección `usuarios` de MongoDB. En **Recursos y usuarios**, el administrador puede consultar las cuentas (`GET /api/usuarios`, con filtro opcional por rol) y eliminar estudiantes (`DELETE /api/usuarios/:id`); no existe una acción de bloqueo reversible y no se puede eliminar a un administrador ni a un estudiante con un recurso sin devolver.

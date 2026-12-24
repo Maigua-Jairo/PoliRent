@@ -57,10 +57,11 @@ describe('B1. Registro: solo correo institucional exacto y campos con su nombre'
         expect(res.body.usuario.correo).toBe('juan.perez@epn.edu.ec')
     })
 
-    test('el dominio sale de INSTITUTIONAL_EMAIL_DOMAIN', async () => {
+    test('rechaza otro dominio aunque la variable de entorno sea modificada', async () => {
         process.env.INSTITUTIONAL_EMAIL_DOMAIN = 'otra.edu.ec'
-        const res = await registrar({})
-        expect(res.body.msg).toBe('Usa tu correo institucional @otra.edu.ec')
+        const res = await registrar({correo: 'juan@otra.edu.ec'})
+        expect(res.status).toBe(400)
+        expect(res.body.msg).toBe('Usa tu correo institucional @epn.edu.ec')
     })
 
     test.each([
@@ -106,9 +107,17 @@ describe('B1. Login con mensajes distintos', () => {
         expect(res.body.msg).toBe(msg)
     })
 
-    test('el login no exige el dominio institucional (administrador)', async () => {
-        jest.spyOn(Usuario, 'findOne').mockResolvedValue({_id: 'a1', rol: 'administrador', versionSesion: 0, nombres: 'Luis', apellidos: 'Paz', matchPassword: async () => true})
+    test('el login rechaza correos no institucionales antes de buscar la cuenta', async () => {
+        const buscarUsuario = jest.spyOn(Usuario, 'findOne')
         const res = await login({correo: 'directiva@gmail.com', password: 'Clave1234'})
+        expect(res.status).toBe(400)
+        expect(res.body.msg).toBe('Usa tu correo institucional @epn.edu.ec')
+        expect(buscarUsuario).not.toHaveBeenCalled()
+    })
+
+    test('permite al administrador iniciar sesion con su correo institucional', async () => {
+        jest.spyOn(Usuario, 'findOne').mockResolvedValue({_id: 'a1', rol: 'administrador', versionSesion: 0, nombres: 'Luis', apellidos: 'Paz', matchPassword: async () => true})
+        const res = await login({correo: 'directiva@epn.edu.ec', password: 'Clave1234'})
         expect(res.status).toBe(200)
         // el administrador ahora tiene facultad: uno antiguo sin facultad la recibe en null
         expect(res.body.usuario.facultad).toBeNull()

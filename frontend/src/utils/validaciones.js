@@ -1,6 +1,7 @@
 export const DOMINIO_INSTITUCIONAL = '@epn.edu.ec'
 
 const CORREO_EPN = /^[a-zA-Z0-9._%+-]+@epn\.edu\.ec$/i
+const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const SOLO_LETRAS = /^[A-Za-zÁÉÍÓÚáéíóúÑñÜü]+(\s[A-Za-zÁÉÍÓÚáéíóúÑñÜü]+)*$/
 const FACULTADES_ANTERIORES = {
   'ingenieria en sistemas': 'FIS',
@@ -25,6 +26,15 @@ export const validarCorreoLogin = (correo = '') => {
   const valor = correo.trim()
   if (!valor) return 'El campo correo es obligatorio'
   if (valor.length > 100) return 'El campo correo debe tener máximo 100 caracteres'
+  if (!CORREO_EPN.test(valor)) return 'Usa tu correo institucional @epn.edu.ec'
+  return ''
+}
+
+export const validarCorreoRecuperacion = (correo = '') => {
+  const valor = correo.trim()
+  if (!valor) return 'El campo correo es obligatorio'
+  if (valor.length > 100) return 'El campo correo debe tener máximo 100 caracteres'
+  if (!CORREO_VALIDO.test(valor)) return 'Ingresa un correo válido'
   return ''
 }
 

@@ -16,6 +16,7 @@ import {
 import { iconos } from '../components/layout/iconos.jsx'
 import { obtenerMensajeError } from '../services/authService.js'
 import { consultarMisPenalizaciones } from '../services/penalizacionService.js'
+import { useAuthStore } from '../store/authStore.js'
 import { etiquetaTipoPenalizacion, tieneEstadoPenalizacion } from '../utils/penalizaciones.js'
 
 const ETIQUETAS_ESTADO = {
@@ -59,6 +60,7 @@ function DatoDetalle({ etiqueta, valor }) {
 export default function DetallePenalizacionEstudiante() {
   const { id } = useParams()
   const { state } = useLocation()
+  const usuario = useAuthStore((store) => store.usuario)
   const coincideId = useCallback(
     (item) => item?._id === id || item?.componentes?.some((componente) => componente.idOriginal === id),
     [id],
@@ -115,7 +117,7 @@ export default function DetallePenalizacionEstudiante() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className={tituloPaginaPanel}>Detalle de penalización</h1>
-            <p className={subtituloPaginaPanel}>Consulta el cálculo, estado y comprobantes relacionados con esta penalización.</p>
+            <p className={subtituloPaginaPanel}>Este módulo te permite consultar el cálculo, estado y comprobantes relacionados con esta penalización.</p>
           </div>
           {penalizacion && (
             <SelectorSeccionesPenalizacion
@@ -143,8 +145,19 @@ export default function DetallePenalizacionEstudiante() {
           {seccionActiva === 'detalle' && (
             <>
           <section aria-labelledby="titulo-detalle-penalizacion" className={`${tarjetaPanel} p-5 sm:p-7`}>
-            <h2 id="titulo-detalle-penalizacion" className={tituloSeccionPanel}>Información completa</h2>
-            <dl className="mt-5 grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+            <h2 id="titulo-detalle-penalizacion" className={tituloSeccionPanel}>Detalle de penalización</h2>
+            <div className="mt-5">
+              <h3 className="text-sm font-bold text-polirent-deep dark:text-slate-100">Datos del estudiante</h3>
+              <dl className="mt-3 grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+                <DatoDetalle etiqueta="Estudiante" valor={[usuario?.nombres, usuario?.apellidos].filter(Boolean).join(' ') || 'No disponible'} />
+                <DatoDetalle etiqueta="Correo" valor={usuario?.correo ?? 'No disponible'} />
+                <DatoDetalle etiqueta="Cédula" valor={usuario?.cedula ?? 'No disponible'} />
+              </dl>
+            </div>
+            <hr role="separator" className="my-5 border-polirent-cyan/20 dark:border-polirent-cyan/15" />
+            <div>
+              <h3 className="text-sm font-bold text-polirent-deep dark:text-slate-100">Datos de la penalización</h3>
+              <dl className="mt-3 grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
               <DatoDetalle etiqueta="ID" valor={penalizacion._id} />
               <DatoDetalle etiqueta="Fecha de registro" valor={formatearFechaHora(penalizacion.fechaRegistro ?? penalizacion.createdAt)} />
               <DatoDetalle etiqueta="Tipo" valor={etiquetaTipoPenalizacion(penalizacion)} />
@@ -162,6 +175,7 @@ export default function DetallePenalizacionEstudiante() {
                 <DatoDetalle etiqueta="Descripción" valor={penalizacion.descripcion || 'Sin descripción'} />
               </div>
             </dl>
+            </div>
           </section>
 
             </>

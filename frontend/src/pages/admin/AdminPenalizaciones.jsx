@@ -61,7 +61,7 @@ export default function AdminPenalizaciones() {
       <header>
         <h1 className={tituloPaginaAdmin}>Gestión de penalizaciones</h1>
         <p className={subtituloPaginaAdmin}>
-          Consulta, filtra y administra las penalizaciones registradas.
+          Este módulo te permite consultar, filtrar y administrar las penalizaciones registradas.
         </p>
       </header>
 

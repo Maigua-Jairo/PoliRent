@@ -56,7 +56,7 @@ export default function MisSolicitudes() {
     <div className="space-y-6 motion-safe:animate-aparecer">
       <div>
         <h1 className={tituloPaginaPanel}>Mis Solicitudes</h1>
-        <p className={subtituloPaginaPanel}>Consulta el estado de tus solicitudes y gestiona tus préstamos.</p>
+        <p className={subtituloPaginaPanel}>Este módulo te permite consultar el estado de tus solicitudes y gestionar tus préstamos.</p>
       </div>
 
       <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta>

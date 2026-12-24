@@ -67,7 +67,7 @@ export default function Perfil() {
     <div className="mx-auto max-w-4xl space-y-6 motion-safe:animate-aparecer">
       <div>
         <h1 className={tituloPaginaPanel}>Configuración de cuenta</h1>
-        <p className={subtituloPaginaPanel}>Gestiona tu información personal y preferencias.</p>
+        <p className={subtituloPaginaPanel}>Este módulo te permite gestionar tu información personal y preferencias.</p>
       </div>
 
       <Alerta>{errorCarga}</Alerta>
@@ -343,16 +343,26 @@ function FormularioClave() {
 
 /* ---------- Preferencias de notificaciones (provisional: aún no existen en el backend) ---------- */
 function PreferenciasNotificaciones() {
-  const opciones = [
-    'Avisarme por correo cuando cambie el estado de una solicitud.',
-    'Recordarme un día antes de la fecha de devolución.',
-  ]
+  const administrador = esAdministrador(useAuthStore((state) => state.usuario))
+  const opciones = administrador
+    ? [
+      'Avisarme cuando se registre una penalización por un recurso prestado.',
+      'Avisarme cuando se confirme o rechace el comprobante de pago de una penalización.',
+    ]
+    : [
+      'Avisarme por correo cuando cambie el estado de una solicitud.',
+      'Recordarme un día antes de la fecha de devolución.',
+    ]
   return (
     <section className={tarjetaPerfil} aria-labelledby="titulo-notificaciones">
       <h2 id="titulo-notificaciones" className={tituloSeccionPanel}>
         Notificaciones
       </h2>
-      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Estas preferencias estarán disponibles próximamente.</p>
+      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        {administrador
+          ? 'Estas preferencias de pagos estarán disponibles próximamente. Mientras tanto, recibirás los avisos en la campana y por correo según la configuración del sistema.'
+          : 'Estas preferencias estarán disponibles próximamente.'}
+      </p>
       <ul className="mt-5 space-y-3">
         {opciones.map((opcion) => (
           <li key={opcion}>

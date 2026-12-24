@@ -49,7 +49,7 @@ const navegacionPorRol = (usuario) => {
     return [
       { items: [{ to: '/admin', etiqueta: 'Inicio', icono: iconos.inicio, end: true }] },
       {
-        items: [{ to: '/admin/recursos', etiqueta: 'Recursos', icono: iconos.recursos }],
+        items: [{ to: '/admin/recursos', etiqueta: 'Recursos y usuarios', icono: iconos.gestion }],
       },
       {
         items: [

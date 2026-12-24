@@ -140,6 +140,9 @@ export default function AdminPenalizacionDetalle() {
   const recursoBasico = penalizacion?.recurso && typeof penalizacion.recurso === 'object' ? penalizacion.recurso : null
   const recurso = datos.recurso ?? recursoBasico
   const usuario = penalizacion?.usuario
+  const filasComprobante = penalizacion?.componentes?.length ? penalizacion.componentes : penalizacion ? [penalizacion] : []
+  const urlComprobante = penalizacion?.comprobante?.url
+    ?? filasComprobante.find((fila) => fila.comprobante?.url)?.comprobante?.url
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 motion-safe:animate-aparecer">
@@ -154,7 +157,7 @@ export default function AdminPenalizacionDetalle() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
           <h1 className={tituloPaginaAdmin}>Detalle de penalización</h1>
-          <p className={subtituloPaginaAdmin}>Consulta la información completa de la penalización y del recurso.</p>
+          <p className={subtituloPaginaAdmin}>Este módulo te permite consultar la información completa de la penalización y del recurso.</p>
           </div>
           {penalizacion && (
             <SelectorSeccionesPenalizacion
@@ -187,14 +190,22 @@ export default function AdminPenalizacionDetalle() {
             {seccionActiva === 'detalle' && (
               <>
                 <section aria-labelledby="titulo-detalle-penalizacion" className={`${tarjetaAdmin} p-5 sm:p-7`}>
-                  <h2 id="titulo-detalle-penalizacion" className={tituloSeccionAdmin}>Información de la penalización</h2>
-                  <dl className="mt-5 grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                    <DatoDetalle etiqueta="ID" valor={penalizacion._id} />
-                    <DatoDetalle etiqueta="Fecha de registro" valor={formatearFechaHora(penalizacion.fechaRegistro ?? penalizacion.createdAt)} />
-                    <DatoDetalle etiqueta="Última actualización" valor={formatearFechaHora(penalizacion.updatedAt)} />
+                  <h2 id="titulo-detalle-penalizacion" className={tituloSeccionAdmin}>Detalle de penalización</h2>
+                  <div className="mt-5">
+                    <h3 className="text-sm font-bold text-polirent-deep dark:text-slate-100">Datos del estudiante</h3>
+                    <dl className="mt-3 grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
                     <DatoDetalle etiqueta="Estudiante" valor={nombreUsuario(usuario)} />
                     <DatoDetalle etiqueta="Correo" valor={usuario?.correo ?? 'No disponible'} />
                     <DatoDetalle etiqueta="Cédula" valor={usuario?.cedula ?? 'No disponible'} />
+                    </dl>
+                  </div>
+                  <hr role="separator" className="my-5 border-polirent-cyan/20 dark:border-polirent-cyan/15" />
+                  <div>
+                    <h3 className="text-sm font-bold text-polirent-deep dark:text-slate-100">Datos de la penalización</h3>
+                    <dl className="mt-3 grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+                    <DatoDetalle etiqueta="ID" valor={penalizacion._id} />
+                    <DatoDetalle etiqueta="Fecha de registro" valor={formatearFechaHora(penalizacion.fechaRegistro ?? penalizacion.createdAt)} />
+                    <DatoDetalle etiqueta="Última actualización" valor={formatearFechaHora(penalizacion.updatedAt)} />
                     <DatoDetalle etiqueta="Tipo" valor={etiquetaTipoPenalizacion(penalizacion)} />
                     <DatoDetalle etiqueta="Días de atraso" valor={penalizacion.diasAtraso ?? 'No aplica'} />
                     <DatoDetalle etiqueta="Horas de atraso" valor={penalizacion.horasAtraso ?? 'No aplica'} />
@@ -211,7 +222,7 @@ export default function AdminPenalizacionDetalle() {
                       </dd>
                     </div>
                     <DatoDetalle
-                      etiqueta="Pagada el"
+                      etiqueta="Pago realizado el"
                       valor={penalizacion.fechaPago ? formatearFechaHora(penalizacion.fechaPago) : 'No registrada'}
                     />
                     <DatoDetalle etiqueta="Última revisión" valor={formatearFechaHora(penalizacion.fechaRevision)} />
@@ -221,6 +232,7 @@ export default function AdminPenalizacionDetalle() {
                       <DatoDetalle etiqueta="Descripción de la penalización" valor={penalizacion.descripcion || 'Sin descripción'} />
                     </div>
                   </dl>
+                  </div>
                 </section>
 
               </>
@@ -236,9 +248,9 @@ export default function AdminPenalizacionDetalle() {
                       <h3 className="text-xl font-bold text-polirent-cyan dark:text-polirent-cyan">{recurso.nombre ?? 'Recurso sin nombre'}</h3>
                       <dl className="mt-4 grid gap-4 sm:grid-cols-2">
                         <DatoDetalle etiqueta="Categoría" valor={buscarCategoria(recurso.categoria).etiqueta} />
-                        <DatoDetalle etiqueta="Estado del recurso" valor={buscarEstado(recurso.estado).etiqueta} />
+                        <DatoDetalle etiqueta="Estado" valor={buscarEstado(recurso.estado).etiqueta} />
                         <DatoDetalle
-                          etiqueta="Precio de reposición"
+                          etiqueta="Valor"
                           valor={Number(recurso.precio) > 0 ? formatearMoneda(recurso.precio) : 'Sin precio registrado'}
                         />
                         <DatoDetalle etiqueta="Etiquetas" valor={recurso.etiquetas?.length ? recurso.etiquetas.join(', ') : 'Sin etiquetas'} />
@@ -257,79 +269,62 @@ export default function AdminPenalizacionDetalle() {
             {seccionActiva === 'comprobante' && (
               <section aria-labelledby="titulo-detalle-comprobante" className={`${tarjetaAdmin} p-5 sm:p-7`}>
                 <h2 id="titulo-detalle-comprobante" className={tituloSeccionAdmin}>Comprobante de pago</h2>
-                {penalizacion.componentes?.length > 0 ? (
-                  <div className="mt-5 overflow-x-auto">
-                    <table className="w-full min-w-[720px] text-left text-sm">
-                      <thead className={`text-xs font-bold ${cabeceraTablaAdmin}`}>
-                        <tr>
-                          {['Concepto', 'Estado', 'Monto', 'Comprobante'].map((columna) => (
-                            <th key={columna} scope="col" className="px-5 py-3">{columna}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-polirent-cyan/10 dark:divide-polirent-cyan/10">
-                        {penalizacion.componentes.map((componente, indice) => (
-                          <tr key={componente.idOriginal ?? `${componente.tipo}-${indice}`} className="text-slate-700 dark:text-slate-200">
-                            <td className="px-5 py-3 font-semibold">{etiquetaTipoPenalizacion(componente)}</td>
-                            <td className="px-5 py-3">{ETIQUETAS_ESTADO[componente.estado] ?? componente.estado}</td>
-                            <td className="whitespace-nowrap px-5 py-3">{formatearMoneda(componente.monto)}</td>
-                            <td className="max-w-64 px-5 py-3">
-                              {componente.comprobante?.url ? (
-                                <div className="space-y-1">
-                                  <a className="font-semibold text-polirent-deep underline hover:text-[#01384f] dark:text-polirent-cyan dark:hover:text-white" href={componente.comprobante.url} target="_blank" rel="noopener noreferrer">
-                                    Ver comprobante
-                                  </a>
-                                  <p className="text-xs">Método: {componente.comprobante.metodoPago === 'transferencia' ? 'Transferencia' : 'Depósito'}</p>
-                                  <p className="break-words text-xs">Referencia: {componente.comprobante.referencia || 'No indicada'}</p>
-                                  <p className="text-xs">Enviado: {formatearFechaHora(componente.comprobante.subidoEn)}</p>
-                                  <p className="break-words text-xs">Observaciones: {componente.comprobante.observaciones || 'No indicadas'}</p>
-                                </div>
-                              ) : 'No hay comprobante registrado.'}
-                              {componente.motivoRechazoComprobante && (
-                                <p className="mt-1 break-words text-xs text-amber-700 dark:text-amber-300">
-                                  Rechazado: {componente.motivoRechazoComprobante}
+                <div className="mt-5 overflow-x-auto">
+                  <table className="w-full min-w-[720px] text-left text-sm">
+                    <thead className={`text-xs font-bold ${cabeceraTablaAdmin}`}>
+                      <tr>
+                        {['Concepto', 'Estado', 'Monto', 'Detalle', 'Comprobante'].map((columna) => (
+                          <th key={columna} scope="col" className="px-5 py-3">{columna}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-polirent-cyan/10 dark:divide-polirent-cyan/10">
+                      {filasComprobante.map((fila, indice) => {
+                        const comprobante = fila.comprobante
+                        return (
+                          <tr key={fila.idOriginal ?? `${fila.tipo}-${indice}`} className="text-slate-700 dark:text-slate-200">
+                            <td className="px-5 py-3 font-semibold">{etiquetaTipoPenalizacion(fila)}</td>
+                            <td className="px-5 py-3">{ETIQUETAS_ESTADO[fila.estado] ?? fila.estado}</td>
+                            <td className="whitespace-nowrap px-5 py-3">{formatearMoneda(fila.monto)}</td>
+                            <td className="max-w-64 space-y-1 px-5 py-3">
+                              {comprobante ? (
+                                <>
+                                  <p>Método: {comprobante.metodoPago === 'transferencia' ? 'Transferencia' : 'Depósito'}</p>
+                                  <p className="break-words">Referencia: {comprobante.referencia || 'No indicada'}</p>
+                                  <p>Enviado: {formatearFechaHora(comprobante.subidoEn)}</p>
+                                  <p className="break-words">Observaciones: {comprobante.observaciones || 'No indicadas'}</p>
+                                </>
+                              ) : (
+                                <p>{fila.motivoRechazoComprobante
+                                  ? `Comprobante rechazado: ${fila.motivoRechazoComprobante}`
+                                  : 'No hay comprobante registrado.'}</p>
+                              )}
+                              {fila.motivoRechazoComprobante && comprobante && (
+                                <p className="break-words text-amber-700 dark:text-amber-300">
+                                  Rechazado: {fila.motivoRechazoComprobante}
                                 </p>
                               )}
                             </td>
+                            {indice === 0 && (
+                              <td rowSpan={filasComprobante.length} className="px-5 py-3 text-center align-middle">
+                                {urlComprobante ? (
+                                <a
+                                  href={urlComprobante}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex whitespace-nowrap rounded-lg bg-polirent-deep px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#01384f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-polirent-cyan dark:bg-polirent-cyan dark:text-[#012434] dark:hover:bg-[#68d2e3]"
+                                >
+                                  Ver comprobante
+                                </a>
+                                ) : '—'}
+                              </td>
+                            )}
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : penalizacion.comprobante?.url ? (
-                  <div className="mt-5 grid gap-5 sm:grid-cols-[12rem_minmax(0,1fr)]">
-                    <a
-                      href={penalizacion.comprobante.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label="Abrir comprobante de pago en una pestaña nueva"
-                      className="block overflow-hidden rounded-xl ring-1 ring-polirent-cyan/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-polirent-cyan dark:ring-polirent-cyan/20"
-                    >
-                      <img
-                        src={penalizacion.comprobante.url}
-                        alt={`Comprobante de pago de ${nombreUsuario(usuario)}`}
-                        className="h-48 w-full object-cover"
-                      />
-                    </a>
-                    <dl className="grid content-start gap-4 sm:grid-cols-2">
-                      <DatoDetalle etiqueta="Referencia" valor={penalizacion.comprobante.referencia || 'No indicada'} />
-                      <DatoDetalle
-                        etiqueta="Método de pago"
-                        valor={penalizacion.comprobante.metodoPago === 'transferencia' ? 'Transferencia' : 'Depósito'}
-                      />
-                      <DatoDetalle etiqueta="Enviado el" valor={formatearFechaHora(penalizacion.comprobante.subidoEn)} />
-                      <div className="sm:col-span-2">
-                        <DatoDetalle etiqueta="Observaciones" valor={penalizacion.comprobante.observaciones || 'Sin observaciones'} />
-                      </div>
-                    </dl>
-                  </div>
-                ) : (
-                  <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
-                    {penalizacion.motivoRechazoComprobante
-                      ? `Comprobante rechazado: ${penalizacion.motivoRechazoComprobante}`
-                      : 'No hay un comprobante registrado.'}
-                  </p>
-                )}
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </section>
             )}
 

@@ -132,7 +132,10 @@ describe('Datos sensibles', () => {
 
 describe('Recursos: etiquetas e imagen como texto', () => {
     beforeEach(() => sesion(ADMIN))
-    const crear = (cuerpo) => request(app).post('/api/recursos').set('Authorization', token(ADMIN)).send({nombre: 'Proyector', categoria: 'academico', ...cuerpo})
+    const crear = (cuerpo) => request(app).post('/api/recursos').set('Authorization', token(ADMIN)).send({
+        nombre: 'Proyector', categoria: 'academico', precio: 20, etiquetas: ['proyector'],
+        imagen: 'https://res.cloudinary.com/demo/proyector.jpg', ...cuerpo
+    })
 
     // limites nuevos (revision de la tesis): maximo 15 etiquetas, de 2 a 30 caracteres y sin repetir; cada error nombra el problema
     test.each([
@@ -152,7 +155,9 @@ describe('Recursos: etiquetas e imagen como texto', () => {
         jest.spyOn(Recurso, 'findOne').mockReturnValue(consulta(null))
         jest.spyOn(Recurso, 'create').mockImplementation(async (datos) => datos)
         const res = await request(app).post('/api/recursos').set('Authorization', token(ADMIN))
-            .field('nombre', 'Proyector').field('categoria', 'academico').field('etiquetas', 'proyector, presentacion')
+            .field('nombre', 'Proyector').field('categoria', 'academico')
+            .field('precio', '20').field('etiquetas', 'proyector, presentacion')
+            .field('imagen', 'https://res.cloudinary.com/demo/proyector.jpg')
         expect(res.status).toBe(201)
         expect(Recurso.create).toHaveBeenCalledWith(expect.objectContaining({etiquetas: ['proyector', 'presentacion']}))
     })

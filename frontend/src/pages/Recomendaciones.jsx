@@ -131,7 +131,7 @@ export default function Recomendaciones() {
     <div className="space-y-6 motion-safe:animate-aparecer">
       <header>
         <h1 className={tituloPaginaPanel}>Recomendaciones inteligentes</h1>
-        <p className={subtituloPaginaPanel}>Describe tu proyecto y explora recursos sugeridos para tus necesidades.</p>
+        <p className={subtituloPaginaPanel}>Este módulo te permite describir tu proyecto y explorar recursos sugeridos para tus necesidades.</p>
       </header>
 
       <div className="grid items-start gap-6 xl:grid-cols-12">
@@ -172,7 +172,7 @@ export default function Recomendaciones() {
               role="note"
               className="border-l-2 border-amber-400/60 pl-2 text-xs leading-relaxed text-slate-500 dark:border-amber-500/50 dark:text-slate-400"
             >
-              La IA puede equivocarse; verifica la información y usa tu propio criterio antes de tomar decisiones.
+              La IA puede cometer errores; verifica la información y usa un criterio crítico antes de tomar una decisión.
             </p>
             <div className="flex items-end gap-3">
               <button

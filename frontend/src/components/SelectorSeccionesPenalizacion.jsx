@@ -3,7 +3,13 @@ import { useRef } from 'react'
 const clasesBoton =
   'min-h-10 shrink-0 whitespace-nowrap rounded-lg border px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-polirent-cyan'
 
-export default function SelectorSeccionesPenalizacion({ secciones, activa, onCambiar, idBase }) {
+export default function SelectorSeccionesPenalizacion({
+  secciones,
+  activa,
+  onCambiar,
+  idBase,
+  ariaLabel = 'Secciones de la penalización',
+}) {
   const botones = useRef([])
 
   const navegarConTeclado = (evento, indice) => {
@@ -22,7 +28,7 @@ export default function SelectorSeccionesPenalizacion({ secciones, activa, onCam
   return (
     <div
       role="tablist"
-      aria-label="Secciones de la penalización"
+      aria-label={ariaLabel}
       aria-orientation="horizontal"
       className="flex min-w-0 max-w-full flex-nowrap gap-1 overflow-x-auto pb-1"
     >

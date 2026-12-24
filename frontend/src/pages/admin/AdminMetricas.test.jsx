@@ -19,9 +19,9 @@ vi.mock('../../services/reporteService.js', () => ({
 vi.mock('../../utils/reporte.js', () => ({ descargarArchivo: vi.fn() }))
 
 const prestamos = [
-  { estado: 'entregado', solicitadoEl: '2026-10-10T12:00:00.000Z', correo: 'ana@epn.edu.ec' },
-  { estado: 'pendiente', solicitadoEl: '2026-10-11T12:00:00.000Z', correo: 'luis@epn.edu.ec' },
-  { estado: 'cancelado', solicitadoEl: '2026-10-12T12:00:00.000Z', correo: 'ana@epn.edu.ec' },
+  { estado: 'entregado', solicitadoEl: fechaSolicitud(2), correo: 'ana@epn.edu.ec' },
+  { estado: 'pendiente', solicitadoEl: fechaSolicitud(5), correo: 'luis@epn.edu.ec' },
+  { estado: 'cancelado', solicitadoEl: fechaSolicitud(1), correo: 'ana@epn.edu.ec' },
 ]
 const recursos = [
   { recurso: 'Multímetro', categoria: 'tecnico', vecesPrestado: 2 },
@@ -33,6 +33,13 @@ const formatDate = (date) => {
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
+}
+
+function fechaSolicitud(diasAntes) {
+  const fecha = new Date()
+  fecha.setDate(fecha.getDate() - diasAntes)
+  fecha.setHours(12, 0, 0, 0)
+  return fecha.toISOString()
 }
 
 beforeEach(() => {
@@ -77,7 +84,7 @@ beforeEach(() => {
 })
 
 describe('Métricas y reportes', () => {
-  test('consulta reportes con el período de los últimos 30 días', async () => {
+  test('muestra en Resumen los indicadores, penalizaciones y recursos por reponer', async () => {
     render(<AdminMetricas />)
 
     const hoy = new Date()
@@ -87,27 +94,69 @@ describe('Métricas y reportes', () => {
       expect(consultarReportePrestamos).toHaveBeenCalledWith({ desde: formatDate(desde), hasta: formatDate(hoy) })
       expect(consultarReporteRecursos).toHaveBeenCalledWith({ desde: formatDate(desde), hasta: formatDate(hoy) })
     })
-    expect(await screen.findByText('Multímetro')).toBeInTheDocument()
-    expect(screen.getByText('Solicitudes Totales').nextElementSibling).toHaveTextContent('3')
-    expect(screen.getByText('Usuarios Activos').nextElementSibling).toHaveTextContent('2')
-    expect(screen.getByText('2 préstamos')).toBeInTheDocument()
-    expect(screen.getByText('Pendientes').nextElementSibling).toHaveTextContent('2')
-    expect(screen.getByText('Parciales').nextElementSibling).toHaveTextContent('1')
-    expect(screen.getByText('Daños frecuentes')).toBeInTheDocument()
-    expect(screen.getByText('65 % de ocupación')).toBeInTheDocument()
-    const recaudacion = within(screen.getByRole('region', { name: 'Recaudación de penalizaciones' }))
+    const resumen = within(await screen.findByRole('tabpanel', { name: 'Resumen' }))
+    expect(resumen.getByText('Total de Recursos').nextElementSibling).toHaveTextContent('4')
+    expect(resumen.getByText('Solicitudes Totales').nextElementSibling).toHaveTextContent('3')
+    expect(resumen.getByText('Solicitudes Aprobadas').nextElementSibling).toHaveTextContent('1')
+    expect(resumen.getByText('Usuarios Activos').nextElementSibling).toHaveTextContent('2')
+    expect(resumen.getByText('Pendientes').nextElementSibling).toHaveTextContent('2')
+    expect(resumen.getByText('Parciales').nextElementSibling).toHaveTextContent('1')
+    expect(resumen.getByText('Daños frecuentes')).toBeInTheDocument()
+    expect(resumen.getByText('65 % de ocupación')).toBeInTheDocument()
+    expect(resumen.queryByRole('region', { name: 'Recaudación de penalizaciones' })).not.toBeInTheDocument()
+    expect(resumen.queryByText('Tendencia de Préstamos')).not.toBeInTheDocument()
+  })
+
+  test('separa recaudación y tendencias en sus propias pestañas', async () => {
+    const user = userEvent.setup()
+    render(<AdminMetricas />)
+    await screen.findByRole('tabpanel', { name: 'Resumen' })
+
+    await user.click(screen.getByRole('tab', { name: 'Recaudación por penalizaciones' }))
+    const recaudacion = within(screen.getByRole('tabpanel', { name: 'Recaudación por penalizaciones' }))
     expect(recaudacion.getByText('Total recaudado').parentElement).toHaveTextContent('$47,50')
     expect(recaudacion.getByText('Osciloscopio')).toBeInTheDocument()
     expect(recaudacion.getByText('Libro de cálculo')).toBeInTheDocument()
     expect(recaudacion.getByText('Daño o incompleto')).toBeInTheDocument()
     expect(recaudacion.getAllByText('73,7 %')).toHaveLength(2)
     expect(recaudacion.getAllByText('2 penalizaciones')).toHaveLength(2)
+
+    await user.click(screen.getByRole('tab', { name: 'Tendencias y reportes' }))
+    const analisis = within(screen.getByRole('tabpanel', { name: 'Tendencias y reportes' }))
+    expect(analisis.getByText('Tendencia de Préstamos')).toBeInTheDocument()
+    expect(analisis.getByText('Distribución por Categoría')).toBeInTheDocument()
+    expect(analisis.getByText('Recursos Más Solicitados')).toBeInTheDocument()
+    expect(analisis.getByText('2 préstamos')).toBeInTheDocument()
+    expect(analisis.getByText('Reporte Rápido')).toBeInTheDocument()
+  })
+
+  test('mantiene visibles los reportes disponibles cuando falla una consulta', async () => {
+    const user = userEvent.setup()
+    consultarReportePenalizaciones.mockRejectedValue({
+      response: { data: { msg: 'No se pudo consultar penalizaciones' } },
+    })
+    render(<AdminMetricas />)
+
+    const resumen = within(await screen.findByRole('tabpanel', { name: 'Resumen' }))
+    expect(resumen.getByText('Solicitudes Totales').nextElementSibling).toHaveTextContent('3')
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo consultar penalizaciones')
+
+    await user.click(screen.getByRole('tab', { name: 'Tendencias y reportes' }))
+    const analisis = within(screen.getByRole('tabpanel', { name: 'Tendencias y reportes' }))
+    expect(analisis.getByRole('img', { name: 'Solicitudes por día dentro del período seleccionado' })).toBeInTheDocument()
+    expect(analisis.getByRole('img', { name: 'Solicitudes por día dentro del período seleccionado' }).querySelector('polyline').getAttribute('points')).toContain(',40')
+    expect(analisis.getByText('Multímetro')).toBeInTheDocument()
+    expect(analisis.getByRole('button', { name: 'Generar Reporte PDF' })).toBeEnabled()
+
+    await user.click(analisis.getByRole('button', { name: /Reporte de penalizaciones/ }))
+    expect(analisis.getByRole('button', { name: 'Generar Reporte PDF' })).toBeDisabled()
   })
 
   test('genera el PDF de préstamos con el rango visible', async () => {
     const user = userEvent.setup()
     render(<AdminMetricas />)
-    await screen.findByText('Multímetro')
+    await screen.findByRole('tabpanel', { name: 'Resumen' })
+    await user.click(screen.getByRole('tab', { name: 'Tendencias y reportes' }))
     await user.click(screen.getByRole('button', { name: 'Generar Reporte PDF' }))
 
     await waitFor(() => {
@@ -123,7 +172,7 @@ describe('Métricas y reportes', () => {
     const user = userEvent.setup()
     render(<AdminMetricas />)
 
-    await screen.findByText('Multímetro')
+    await screen.findByRole('tabpanel', { name: 'Resumen' })
     await user.selectOptions(screen.getByRole('combobox', { name: 'Período de métricas' }), '90')
     const hoy = new Date()
     const desde = new Date(hoy)
@@ -132,7 +181,8 @@ describe('Métricas y reportes', () => {
       expect(consultarReportePrestamos).toHaveBeenLastCalledWith({ desde: formatDate(desde), hasta: formatDate(hoy) })
     })
 
-    await user.click(await screen.findByRole('button', { name: /Reporte de recursos/ }))
+    await user.click(screen.getByRole('tab', { name: 'Tendencias y reportes' }))
+    await user.click(screen.getByRole('button', { name: /Reporte de recursos/ }))
     await user.click(screen.getByRole('button', { name: 'Generar Reporte PDF' }))
 
     await waitFor(() => {
@@ -147,7 +197,7 @@ describe('Métricas y reportes', () => {
   test('permite aplicar un rango personalizado y bloquea fechas invertidas', async () => {
     const user = userEvent.setup()
     render(<AdminMetricas />)
-    await screen.findByText('Multímetro')
+    await screen.findByRole('tabpanel', { name: 'Resumen' })
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Período de métricas' }), 'personalizado')
     const fechaDesde = screen.getByLabelText('Fecha desde')
@@ -186,10 +236,11 @@ describe('Métricas y reportes', () => {
     const user = userEvent.setup()
     render(<AdminMetricas />)
 
-    await screen.findByText('Multímetro')
+    await screen.findByRole('tabpanel', { name: 'Resumen' })
     const hoy = new Date()
     const desde = new Date(hoy)
     desde.setDate(desde.getDate() - 29)
+    await user.click(screen.getByRole('tab', { name: 'Tendencias y reportes' }))
     await user.click(screen.getByRole('button', { name: /Reporte de penalizaciones/ }))
     expect(screen.getByText(/3 registros/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Generar Reporte PDF' }))
