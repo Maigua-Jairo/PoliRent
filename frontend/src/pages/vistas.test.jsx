@@ -63,6 +63,14 @@ beforeEach(() => {
 })
 
 describe('Landing (HU-001)', () => {
+  test('muestra la portada y dirige al registro al comenzar como invitado', () => {
+    renderApp('/')
+
+    expect(screen.getByRole('heading', { level: 1, name: /Tu proyecto, nuestras herramientas/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Comenzar ahora/ })).toHaveAttribute('href', '/registro')
+    expect(screen.getByRole('link', { name: /Explorar recursos/ })).toHaveAttribute('href', '#recursos')
+  })
+
   test('la sección Recursos muestra el catálogo completo del backend', async () => {
     recursoService.listarRecursos.mockResolvedValue({
       total: 1,

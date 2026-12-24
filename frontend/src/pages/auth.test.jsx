@@ -114,6 +114,17 @@ describe('Registro', () => {
     expect(authService.obtenerFacultades).toHaveBeenCalled()
   })
 
+  test('rechaza un correo no institucional antes de registrar la cuenta', async () => {
+    renderEn('/registro', <Register />)
+    await screen.findByRole('option', { name: 'Ingeniería de Sistemas' })
+
+    await userEvent.type(screen.getByLabelText('Correo institucional'), 'juan@gmail.com')
+    await userEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+    expect(await screen.findByText('Usa tu correo institucional @epn.edu.ec')).toBeInTheDocument()
+    expect(authService.registrarUsuario).not.toHaveBeenCalled()
+  })
+
   test('envía los datos completos y redirige al login con el mensaje', async () => {
     authService.registrarUsuario.mockResolvedValue({ msg: 'Usuario registrado correctamente, ya puedes iniciar sesión' })
     renderEn('/registro', <Register />)

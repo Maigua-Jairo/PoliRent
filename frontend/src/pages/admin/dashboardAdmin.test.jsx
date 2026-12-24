@@ -132,7 +132,7 @@ describe('Dashboard del administrador (HU-003)', () => {
     const navegacion = within(screen.getByRole('navigation', { name: 'Principal' }))
 
     expect(navegacion.getByRole('link', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page')
-    expect(navegacion.getByRole('link', { name: 'Recursos' })).toHaveAttribute('href', '/admin/recursos')
+    expect(navegacion.getByRole('link', { name: 'Recursos y usuarios' })).toHaveAttribute('href', '/admin/recursos')
     for (const titulo of ['Gestión de Recursos', 'Solicitudes', 'Reportes', 'Cuenta']) {
       expect(navegacion.queryByText(titulo)).not.toBeInTheDocument()
     }

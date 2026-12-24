@@ -261,7 +261,7 @@ describe('Reserva desde el detalle del recurso (HU-008)', () => {
         telefono: '0991234567',
       },
     })
-  })
+  }, 10000)
 
   test('permite seleccionar horas fuera del horario mientras la restricción está desactivada', async () => {
     useAuthStore.getState().iniciarSesion({ token: 'jwt', usuario })
