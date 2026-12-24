@@ -150,6 +150,7 @@ describe('Dashboard del estudiante', () => {
     renderPanel()
 
     expect(screen.getByRole('heading', { level: 1, name: /¡Hola, Jairo!/ })).toBeInTheDocument()
+    expect(screen.getByText('Grandes proyectos comienzan con los recursos adecuados')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Recomendaciones para ti' })).toHaveClass(
       'text-polirent-cyan',
       'dark:text-polirent-cyan',
@@ -289,7 +290,7 @@ describe('Dashboard del estudiante', () => {
 
     await user.click(screen.getByRole('button', { name: 'Abrir asistente PoliRent' }))
     expect(screen.getByRole('note')).toHaveTextContent(
-      'Usa criterio crítico con las respuestas de la inteligencia artificial y valida la información antes de tomar una decisión.',
+      'La IA puede cometer errores; verifica la información y usa un criterio crítico antes de tomar una decisión.',
     )
     const entrada = screen.getByRole('textbox', { name: 'Escribe una pregunta o describe tu proyecto' })
     await user.type(entrada, 'hola')

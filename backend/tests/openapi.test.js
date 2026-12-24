@@ -80,4 +80,11 @@ describe('Swagger: ids, campos y reglas de la revision', () => {
         expect(Object.keys(especificacion.components.schemas.Movimiento.properties)).toEqual(expect.arrayContaining(['entregadoPor', 'recibidoPor']))
         expect(especificacion.components.schemas.Penalizacion.properties).toHaveProperty('diasAtraso')
     })
+
+    test('documenta precio, etiquetas e imagen como obligatorios al registrar recursos', () => {
+        const crear = especificacion.paths['/api/recursos'].post.requestBody.content
+        const requeridos = ['precio', 'etiquetas', 'imagen']
+        expect(crear['application/json'].schema.required).toEqual(expect.arrayContaining(requeridos))
+        expect(crear['multipart/form-data'].schema.required).toEqual(expect.arrayContaining(requeridos))
+    })
 })

@@ -1,13 +1,11 @@
 import { useCallback, useState } from 'react'
 import Alerta from '../../components/Alerta.jsx'
 import BienvenidaAdmin from '../../components/admin/BienvenidaAdmin.jsx'
-import AccesosRapidos from '../../components/admin/AccesosRapidos.jsx'
 import SolicitudesRecientes from '../../components/admin/SolicitudesRecientes.jsx'
 import GraficoCategorias from '../../components/admin/GraficoCategorias.jsx'
 import GraficoSolicitudes from '../../components/admin/GraficoSolicitudes.jsx'
 import ResumenInventario from '../../components/admin/ResumenInventario.jsx'
 import UltimasActividades from '../../components/admin/UltimasActividades.jsx'
-import ReporteRapido from '../../components/admin/ReporteRapido.jsx'
 import DialogoRechazo from '../../components/admin/DialogoRechazo.jsx'
 import { TarjetaResumen } from '../../components/dashboard/Resumen.jsx'
 import { iconos } from '../../components/layout/iconos.jsx'
@@ -16,7 +14,6 @@ import { aprobarPrestamo } from '../../services/prestamoService.js'
 import { obtenerMensajeError } from '../../services/authService.js'
 import { useAuthStore } from '../../store/authStore.js'
 import { inventarioPorCategoria, ultimasActividades } from '../../utils/estadisticas.js'
-import { descargarArchivo, generarReporteCSV } from '../../utils/reporte.js'
 
 /* ---------- Panel principal del administrador (HU-003) ---------- */
 export default function DashboardAdmin() {
@@ -57,21 +54,9 @@ export default function DashboardAdmin() {
     if (tipo === 'exito') recargar()
   }
 
-  const generarReporte = () => {
-    const fecha = new Date().toISOString().slice(0, 10)
-    descargarArchivo(generarReporteCSV(prestamos, recursos), `reporte-polirent-${fecha}.csv`)
-  }
-
   return (
     <div className="space-y-6 motion-safe:animate-aparecer">
-      <div className="grid gap-6 xl:grid-cols-12">
-        <div className="min-w-0 xl:col-span-8">
-          <BienvenidaAdmin usuario={usuario} />
-        </div>
-        <div className="min-w-0 xl:col-span-4">
-          <AccesosRapidos onReporte={generarReporte} />
-        </div>
-      </div>
+      <BienvenidaAdmin usuario={usuario} />
 
       <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta>
       <Alerta>{error}</Alerta>
@@ -79,7 +64,7 @@ export default function DashboardAdmin() {
 
       <section aria-label="Resumen" className="grid gap-4 sm:grid-cols-3">
         <TarjetaResumen
-          titulo="Total de herramientas"
+          titulo="Total de Recursos"
           valor={recursos.length}
           detalle="en inventario"
           icono={iconos.recursos}
@@ -118,7 +103,6 @@ export default function DashboardAdmin() {
         <div className="min-w-0 space-y-6 xl:col-span-4">
           <GraficoCategorias inventario={inventario} cargando={cargando} />
           <GraficoSolicitudes prestamos={prestamos} ahora={ahora} cargando={cargando} />
-          <ReporteRapido onReporte={generarReporte} deshabilitado={cargando} />
         </div>
       </div>
 

@@ -185,4 +185,38 @@ describe('Perfil (HU-002)', () => {
     expect(screen.getByLabelText('Contraseña actual')).toBeInTheDocument()
     expect(screen.queryByLabelText('Teléfono')).not.toBeInTheDocument()
   })
+
+  test('la pestaña Notificaciones se enfoca en penalizaciones y comprobantes de pago', async () => {
+    const administrador = { ...usuario, rol: 'administrador' }
+    authService.obtenerPerfil.mockResolvedValue({ usuario: administrador })
+    useAuthStore.getState().iniciarSesion({ token: 'jwt', usuario: administrador })
+    renderApp('/perfil?seccion=notificaciones')
+
+    expect(await screen.findByText(/Estas preferencias de pagos estarán disponibles próximamente/)).toBeInTheDocument()
+    const penalizacion = screen.getByRole('checkbox', {
+      name: 'Avisarme cuando se registre una penalización por un recurso prestado.',
+    })
+    const comprobante = screen.getByRole('checkbox', {
+      name: 'Avisarme cuando se confirme o rechace el comprobante de pago de una penalización.',
+    })
+
+    expect(penalizacion).toBeDisabled()
+    expect(comprobante).toBeDisabled()
+    expect(screen.getByText(/recibirás los avisos en la campana y por correo/)).toBeInTheDocument()
+  })
+
+  test('la pestaña Notificaciones conserva las opciones anteriores para estudiantes', async () => {
+    authService.obtenerPerfil.mockResolvedValue({ usuario })
+    useAuthStore.getState().iniciarSesion({ token: 'jwt', usuario })
+    renderApp('/perfil?seccion=notificaciones')
+
+    expect(await screen.findByText('Estas preferencias estarán disponibles próximamente.')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', {
+      name: 'Avisarme por correo cuando cambie el estado de una solicitud.',
+    })).toBeDisabled()
+    expect(screen.getByRole('checkbox', {
+      name: 'Recordarme un día antes de la fecha de devolución.',
+    })).toBeDisabled()
+    expect(screen.queryByText(/preferencias de pagos/)).not.toBeInTheDocument()
+  })
 })

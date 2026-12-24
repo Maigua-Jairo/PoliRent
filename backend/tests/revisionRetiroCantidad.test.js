@@ -357,7 +357,10 @@ describe('B2. Recurso: cantidad y cantidadDisponible', () => {
         jest.spyOn(Recurso, 'findOne').mockReturnValue(consulta(null))
         jest.spyOn(Recurso, 'create').mockImplementation(async (datos) => ({_id: ID_RECURSO, ...datos}))
     })
-    const crear = (cambios) => request(app).post('/api/recursos').set('Authorization', token(ADMIN)).send({nombre: 'Laptop gamer', categoria: 'tecnico', ...cambios})
+    const crear = (cambios) => request(app).post('/api/recursos').set('Authorization', token(ADMIN)).send({
+        nombre: 'Laptop gamer', categoria: 'tecnico', precio: 100, etiquetas: ['computadora'],
+        imagen: 'https://res.cloudinary.com/demo/laptop.jpg', ...cambios
+    })
 
     test.each([0, -1, 1.5, 1001, '2.5', 'diez', {$gt: 1}, [3]])('cantidad %j -> 400', async (cantidad) => {
         const res = await crear({cantidad})

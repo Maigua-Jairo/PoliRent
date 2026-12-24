@@ -137,7 +137,7 @@ export default function DetallePrestamo() {
       {migas}
       <header>
         <h1 className={tituloPaginaPanel}>Detalle del préstamo</h1>
-        <p className={subtituloPaginaPanel}>Consulta la programación, estado y movimientos de tu solicitud.</p>
+        <p className={subtituloPaginaPanel}>Este módulo te permite consultar la programación, estado y movimientos de tu solicitud.</p>
       </header>
       <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta>
 

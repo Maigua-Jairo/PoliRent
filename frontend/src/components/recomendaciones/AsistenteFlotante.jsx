@@ -118,7 +118,7 @@ export default function AsistenteFlotante() {
             role="note"
             className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-[11px] leading-relaxed text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200"
           >
-            Usa criterio crítico con las respuestas de la inteligencia artificial y valida la información antes de tomar una decisión.
+            La IA puede cometer errores; verifica la información y usa un criterio crítico antes de tomar una decisión.
           </p>
 
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-slate-50 p-3 dark:bg-slate-950/60" aria-live="polite">

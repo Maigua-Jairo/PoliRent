@@ -140,7 +140,7 @@ export default function GestionRecursos() {
     <div className="space-y-6 motion-safe:animate-aparecer">
       <div>
         <h1 className={tituloPaginaAdmin}>Gestión de Recursos</h1>
-        <p className={subtituloPaginaAdmin}>Administra las herramientas, categorías y disponibilidad.</p>
+        <p className={subtituloPaginaAdmin}>Este módulo te permite administrar los recursos, categorías y disponibilidad.</p>
       </div>
 
       <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta>

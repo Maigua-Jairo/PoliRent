@@ -72,14 +72,14 @@ describe('Recomendaciones inteligentes (HU-009)', () => {
       'text-polirent-cyan',
       'dark:text-polirent-cyan',
     )
-    expect(screen.getByText('Describe tu proyecto y explora recursos sugeridos para tus necesidades.')).toHaveClass(
+    expect(screen.getByText('Este módulo te permite describir tu proyecto y explorar recursos sugeridos para tus necesidades.')).toHaveClass(
       'text-slate-500',
       'dark:text-slate-400',
     )
     const aviso = screen.getByRole('note')
     const campoConsulta = screen.getByLabelText('Describe tu proyecto')
     expect(aviso).toHaveTextContent(
-      'La IA puede equivocarse; verifica la información y usa tu propio criterio antes de tomar decisiones.',
+      'La IA puede cometer errores; verifica la información y usa un criterio crítico antes de tomar una decisión.',
     )
     expect(aviso.nextElementSibling).toContainElement(campoConsulta)
     expect(screen.getByText(/¡Hola, Jairo!/)).toBeInTheDocument()

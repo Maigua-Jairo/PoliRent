@@ -25,21 +25,26 @@ describe('presentación ortográfica de los términos', () => {
 })
 
 describe('validaciones de fecha y hora del préstamo', () => {
-  test('no restringe temporalmente el rango de fechas ni el horario en el frontend', () => {
-    expect(validarFechaEntrega('2026-11-24', '10:00', AHORA)).toBe('')
-    expect(validarFechaEntrega('2026-12-26', '10:00', AHORA)).toBe('')
+  test('el retiro no puede ser anterior a hoy ni superar 30 días de anticipación', () => {
+    expect(validarFechaEntrega('2026-11-24', '10:00', AHORA)).toMatch(/anterior a hoy/)
+    expect(validarFechaEntrega('2026-12-25', '10:00', AHORA)).toBe('')
+    expect(validarFechaEntrega('2026-12-26', '10:00', AHORA)).toMatch(/30 días de anticipación/)
   })
 
-  test('conserva la validación para que la devolución sea posterior el mismo día', () => {
+  test('la devolución es posterior al retiro y admite una fecha igual solo con hora posterior', () => {
     expect(validarFechaDevolucion('2026-11-25', '2026-11-25', '10:00', '11:00', AHORA)).toBe('')
     expect(validarFechaDevolucion('2026-11-25', '2026-11-25', '11:00', '11:00', AHORA))
-      .toMatch(/posterior a la hora de entrega/)
+      .toMatch(/posterior a la hora de retiro/)
     expect(validarFechaDevolucion('2026-11-25', '2026-11-25', '11:00', '10:30', AHORA))
-      .toMatch(/posterior a la hora de entrega/)
+      .toMatch(/posterior a la hora de retiro/)
+    expect(validarFechaDevolucion('2026-11-24', '2026-11-25', '', '', AHORA)).toMatch(/posterior a hoy/)
+    expect(validarFechaDevolucion('2026-11-26', '2026-11-27', '', '', AHORA)).toMatch(/anterior a la fecha de retiro/)
   })
 
-  test('no limita temporalmente la fecha de devolución por rango', () => {
-    expect(validarFechaDevolucion('2027-01-01', '2026-12-01', '10:00', '18:42', AHORA)).toBe('')
+  test('la devolución no puede superar 30 días calendario desde el retiro', () => {
+    expect(validarFechaDevolucion('2026-12-26', '2026-11-26', '10:00', '18:00', AHORA)).toBe('')
+    expect(validarFechaDevolucion('2026-12-27', '2026-11-26', '10:00', '18:00', AHORA))
+      .toMatch(/no puede superar los 30 días/)
   })
 
   test('usa la próxima apertura como entrega predeterminada fuera del horario', () => {

@@ -291,6 +291,8 @@ describe('Reserva desde el detalle del recurso (HU-008)', () => {
 
     await llegarATerminos()
     expect(await screen.findByText(/Si el recurso se devuelve dañado/)).toBeInTheDocument()
+    expect(screen.getByText('El recurso no puede salir del campus de la EPN y debe utilizarse únicamente dentro de sus instalaciones.'))
+      .toBeInTheDocument()
     const fecha = screen.queryByLabelText('Fecha de devolución')
     const motivo = screen.getByLabelText(/Motivo/)
     const terminos = screen.getByRole('region', { name: 'Términos y condiciones' })

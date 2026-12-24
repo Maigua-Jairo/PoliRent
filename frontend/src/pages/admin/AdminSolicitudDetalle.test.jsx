@@ -25,7 +25,7 @@ beforeEach(() => {
 })
 
 describe('Detalle administrativo de solicitud', () => {
-  test('muestra la información del préstamo y permite volver a la tabla', () => {
+  test('separa la información del estudiante de los datos del préstamo', () => {
     render(
       <MemoryRouter initialEntries={['/admin/solicitudes/64b0000000000000000000a2']}>
         <Routes>
@@ -35,10 +35,18 @@ describe('Detalle administrativo de solicitud', () => {
     )
 
     expect(screen.getByRole('heading', { name: 'Detalle de la solicitud' })).toBeInTheDocument()
-    expect(screen.getByText('ana@epn.edu.ec')).toBeInTheDocument()
-    expect(screen.getByText('Proyecto académico')).toBeInTheDocument()
-    expect(screen.getByText('María López')).toBeInTheDocument()
-    expect(screen.getByText('2')).toBeInTheDocument()
+    const estudiante = screen.getByRole('region', { name: 'Información del estudiante' })
+    const informacionPrestamo = screen.getByRole('region', { name: 'Información del préstamo' })
+    const separador = screen.getByRole('separator')
+
+    expect(estudiante).toHaveTextContent('ana@epn.edu.ec')
+    expect(estudiante).toHaveTextContent('1720000000')
+    expect(estudiante).not.toHaveTextContent('Proyecto académico')
+    expect(informacionPrestamo).toHaveTextContent('Proyecto académico')
+    expect(informacionPrestamo).toHaveTextContent('María López')
+    expect(informacionPrestamo).toHaveTextContent('2')
+    expect(estudiante.compareDocumentPosition(separador) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(separador.compareDocumentPosition(informacionPrestamo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Solicitudes de préstamo' })).toHaveAttribute('href', '/admin/solicitudes')
   })
 

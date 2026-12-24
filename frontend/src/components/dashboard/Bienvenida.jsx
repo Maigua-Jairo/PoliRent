@@ -35,7 +35,7 @@ export default function Bienvenida({ usuario }) {
           </p>
         </div>
         <p className="hidden max-w-xs -rotate-6 text-right font-script text-3xl leading-tight font-bold text-white md:block">
-          Grandes proyectos comienzan con las herramientas adecuadas
+          Grandes proyectos comienzan con los recursos adecuados
           <svg className="mt-1 ml-auto h-3 w-40 text-white/90" viewBox="0 0 160 12" fill="none" aria-hidden="true">
             <path d="M2 10C40 3 100 1 158 4" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
           </svg>

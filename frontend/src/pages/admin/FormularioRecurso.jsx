@@ -184,7 +184,9 @@ export default function FormularioRecurso() {
               {edicion ? 'Editar recurso' : 'Nuevo recurso'}
             </h1>
             <p id="descripcion-formulario-recurso" className={subtituloPaginaAdmin}>
-              {edicion ? 'Actualiza la información del recurso en el catálogo.' : 'Registra un recurso técnico, académico o recreativo.'}
+              {edicion
+                ? 'Este módulo te permite actualizar la información del recurso en el catálogo.'
+                : 'Este módulo te permite registrar un recurso técnico, académico o recreativo.'}
             </p>
           </div>
         </header>
@@ -303,7 +305,8 @@ export default function FormularioRecurso() {
 
           <div>
             <label htmlFor="precio-recurso" className={etiqueta}>
-              Precio de reposición por unidad <span className="font-normal text-slate-400">(opcional)</span>
+              Precio de reposición por unidad{' '}
+              <span className="font-normal text-slate-400">{edicion ? '(opcional)' : '(obligatorio)'}</span>
             </label>
             <input
               id="precio-recurso"
@@ -314,21 +317,32 @@ export default function FormularioRecurso() {
               inputMode="decimal"
               aria-invalid={!!errors.precio}
               aria-describedby={errors.precio ? 'precio-recurso-error' : 'precio-recurso-ayuda'}
+              aria-required={!edicion}
               className={inputClass(errors.precio, false)}
-              {...register('precio', { validate: regla(validarPrecioRecurso) })}
+              {...register('precio', {
+                validate: regla((valor) => {
+                  if (!edicion && !String(valor ?? '').trim()) return 'El precio es obligatorio.'
+                  return validarPrecioRecurso(valor)
+                }),
+              })}
             />
             {errors.precio ? (
               <p id="precio-recurso-error" className={errorTexto}>{errors.precio.message}</p>
             ) : (
               <p id="precio-recurso-ayuda" className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-                Deja vacío si no aplica; en edición, dejarlo vacío conserva el valor actual.
+                {edicion
+                  ? 'En edición, dejarlo vacío conserva el valor actual.'
+                  : 'Ingresa el precio de reposición por unidad.'}
               </p>
             )}
           </div>
 
           <div>
             <label htmlFor="etiquetas-recurso" className={etiqueta}>
-              Etiquetas <span className="font-normal text-slate-400">(opcional, separadas por comas)</span>
+              Etiquetas{' '}
+              <span className="font-normal text-slate-400">
+                ({edicion ? 'opcional' : 'obligatorias'}, separadas por comas)
+              </span>
             </label>
             <input
               id="etiquetas-recurso"
@@ -336,8 +350,14 @@ export default function FormularioRecurso() {
               value={etiquetas}
               aria-invalid={!!errors.etiquetas}
               aria-describedby={errors.etiquetas ? 'etiquetas-recurso-error' : 'etiquetas-recurso-ayuda'}
+              aria-required={!edicion}
               className={inputClass(errors.etiquetas, false)}
-              {...register('etiquetas', { validate: regla(validarEtiquetasRecurso) })}
+              {...register('etiquetas', {
+                validate: regla((valor) => {
+                  if (!edicion && !normalizarEtiquetasRecurso(valor).length) return 'Ingresa al menos una etiqueta.'
+                  return validarEtiquetasRecurso(valor)
+                }),
+              })}
             />
             {errors.etiquetas ? (
               <p id="etiquetas-recurso-error" className={errorTexto}>{errors.etiquetas.message}</p>
@@ -351,7 +371,12 @@ export default function FormularioRecurso() {
 
         <div hidden={paso !== 4} className="grid gap-5 sm:col-span-2 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <span className={etiqueta}>Imagen <span className="font-normal text-slate-400">(opcional, JPG/PNG/WEBP, máx. 2 MB)</span></span>
+            <span className={etiqueta}>
+              Imagen{' '}
+              <span className="font-normal text-slate-400">
+                ({edicion ? 'opcional' : 'obligatoria'}, JPG/PNG/WEBP, máx. 2 MB)
+              </span>
+            </span>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
               {vistaPrevia ? (
                 <img src={vistaPrevia} alt="Vista previa de la nueva imagen" className="h-28 w-36 rounded-xl object-cover ring-1 ring-slate-200 dark:ring-slate-700" />
@@ -373,7 +398,13 @@ export default function FormularioRecurso() {
                   className="sr-only"
                   aria-invalid={!!errors.imagen}
                   aria-describedby={errors.imagen ? 'imagen-error' : undefined}
-                  {...register('imagen', { validate: (lista) => validarImagen(lista?.[0]) || true })}
+                  aria-required={!edicion}
+                  {...register('imagen', {
+                    validate: (lista) => {
+                      if (!edicion && !lista?.[0]) return 'Selecciona una imagen.'
+                      return validarImagen(lista?.[0]) || true
+                    },
+                  })}
                 />
                 {archivo && <p className="max-w-56 truncate text-xs text-slate-500 dark:text-slate-400">{archivo.name}</p>}
                 {imagenActual && !archivo && (

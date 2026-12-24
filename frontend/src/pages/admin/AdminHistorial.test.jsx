@@ -49,6 +49,7 @@ describe('Historial de préstamos del administrador', () => {
     expect(estados.getByRole('option', { name: 'Todos los estados' })).toBeInTheDocument()
     expect(estados.getByRole('option', { name: 'Devuelto' })).toBeInTheDocument()
     expect(estados.getByRole('option', { name: 'Pendiente' })).toHaveValue('pendiente')
+    expect(estados.queryByRole('option', { name: 'En préstamo' })).not.toBeInTheDocument()
     expect(estados.queryByRole('option', { name: 'En revisión' })).not.toBeInTheDocument()
     expect(estados.getByRole('option', { name: 'Devuelto' })).toBeInTheDocument()
     expect(tabla.getByText('Pendiente')).toBeInTheDocument()

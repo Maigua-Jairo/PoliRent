@@ -3,6 +3,7 @@ import {
   columnasReportePrestamos,
   columnasReporteRecursos,
   columnasReportePenalizaciones,
+  calcularMontoTotalRecaudado,
   generarReportePDF,
   obtenerMotivosIncidente,
 } from './reportePDF.js'
@@ -41,8 +42,12 @@ describe('generarReportePDF', () => {
     ]))
   })
 
-  test('omite la penalización total del reporte de préstamos', () => {
+  test('omite la penalización del resumen del reporte de préstamos', async () => {
     expect(columnasReportePrestamos).not.toContain('Penalización total')
+    const archivo = generarReportePDF('prestamos', {
+      prestamos: [{ cantidad: 2, penalizacionTotal: 5 }],
+    }, rango)
+    expect(await archivo.text()).not.toContain('Penalización')
   })
 
   test('muestra la cantidad de préstamos y los motivos de incidentes en recursos', () => {
@@ -60,9 +65,43 @@ describe('generarReportePDF', () => {
 
   test('renombra las fechas del reporte de penalizaciones', () => {
     expect(columnasReportePenalizaciones).toContain('Registro')
-    expect(columnasReportePenalizaciones).toContain('Pago')
+    expect(columnasReportePenalizaciones).toContain('Fecha pago')
+    expect(columnasReportePenalizaciones).not.toContain('Pago')
     expect(columnasReportePenalizaciones).not.toContain('Registrada el')
     expect(columnasReportePenalizaciones).not.toContain('Pagada el')
+  })
+
+  test('resume solo los montos recaudados y omite la cantidad de penalizaciones no anuladas', async () => {
+    const archivo = generarReportePDF('penalizaciones', {
+      penalizaciones: [
+        { monto: 12, estado: 'pagada' },
+        { monto: 8, estado: 'pendiente' },
+        {
+          monto: 10,
+          estado: 'parcial',
+          desglose: [
+            { monto: 4, estado: 'pagada' },
+            { monto: 6, estado: 'en_revision' },
+          ],
+        },
+      ],
+    }, rango)
+    const textoPDF = await archivo.text()
+
+    expect(calcularMontoTotalRecaudado([
+      { monto: 12, estado: 'pagada' },
+      { monto: 8, estado: 'pendiente' },
+      {
+        monto: 10,
+        estado: 'parcial',
+        desglose: [
+          { monto: 4, estado: 'pagada' },
+          { monto: 6, estado: 'en_revision' },
+        ],
+      },
+    ])).toBe(16)
+    expect(textoPDF).toContain('Monto total recaudado')
+    expect(textoPDF).not.toContain('No anuladas')
   })
 
   test('ninguno de los tres reportes incluye la columna Facultad', () => {

@@ -60,7 +60,7 @@ export default function AdminEntrega() {
       <div className="space-y-4">
         <div>
           <h1 className={tituloPaginaAdmin}>Entrega y devolución</h1>
-          <p className={subtituloPaginaAdmin}>Registra la entrega de recursos aprobados y su devolución.</p>
+          <p className={subtituloPaginaAdmin}>Este módulo te permite registrar la entrega de recursos aprobados y su devolución.</p>
         </div>
         <div role="tablist" aria-label="Tipo de movimiento" className="flex flex-wrap gap-2 border-b border-polirent-cyan/20 dark:border-polirent-cyan/15">
           {[

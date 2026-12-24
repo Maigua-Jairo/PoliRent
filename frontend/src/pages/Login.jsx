@@ -64,7 +64,7 @@ export default function Login() {
             id="correo"
             type="email"
             autoComplete="email"
-            placeholder="usuario@ejemplo.com"
+            placeholder="usuario@epn.edu.ec"
             aria-invalid={!!errors.correo}
             aria-describedby={errors.correo ? 'correo-error' : undefined}
             className={inputClass(errors.correo)}

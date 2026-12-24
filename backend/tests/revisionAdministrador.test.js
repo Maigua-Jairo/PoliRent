@@ -73,7 +73,10 @@ describe('A2. Crear recursos con validaciones completas', () => {
         jest.spyOn(Recurso, 'findOne').mockReturnValue(consulta(null))
         jest.spyOn(Recurso, 'create').mockImplementation(async (datos) => ({_id: ID, ...datos}))
     })
-    const valido = {nombre: 'Balon de voley', categoria: 'recreativo', descripcion: 'Balon oficial de voleibol', precio: 25.5}
+    const valido = {
+        nombre: 'Balon de voley', categoria: 'recreativo', descripcion: 'Balon oficial de voleibol',
+        precio: 25.5, etiquetas: ['voley', 'deporte'], imagen: 'https://res.cloudinary.com/demo/balon.jpg'
+    }
     const crear = (cambios) => request(app).post('/api/recursos').set('Authorization', token(ADMIN)).send({...valido, ...cambios})
 
     test.each([
@@ -81,6 +84,11 @@ describe('A2. Crear recursos con validaciones completas', () => {
         ['con nombre vacio', {nombre: ''}, 'El nombre del recurso es obligatorio'],
         ['con nombre de solo espacios', {nombre: '     '}, 'El nombre del recurso es obligatorio'],
         ['con categoria vacia', {categoria: ''}, 'La categoria del recurso es obligatoria'],
+        ['sin precio', {precio: undefined}, 'El campo precio es obligatorio'],
+        ['sin etiquetas', {etiquetas: undefined}, 'El campo etiquetas es obligatorio'],
+        ['con etiquetas vacias', {etiquetas: []}, 'El campo etiquetas es obligatorio'],
+        ['sin imagen', {imagen: undefined}, 'El campo imagen es obligatorio'],
+        ['con imagen vacia', {imagen: ''}, 'El campo imagen es obligatorio'],
         ['con nombre como objeto (operador NoSQL)', {nombre: {$ne: null}}, 'El nombre del recurso debe ser texto'],
         ['con nombre corto', {nombre: '  ab  '}, 'El nombre del recurso debe tener entre 3 y 80 caracteres'],
         ['con nombre largo', {nombre: 'a'.repeat(81)}, 'El nombre del recurso debe tener entre 3 y 80 caracteres'],
@@ -113,7 +121,9 @@ describe('A2. Crear recursos con validaciones completas', () => {
 
     test('acepta el precio como texto con 2 decimales (multipart)', async () => {
         const res = await request(app).post('/api/recursos').set('Authorization', token(ADMIN))
-            .field('nombre', 'Balon de voley').field('categoria', 'recreativo').field('precio', '25.50')
+            .field('nombre', 'Balon de voley').field('categoria', 'recreativo')
+            .field('precio', '25.50').field('etiquetas', 'voley,deporte')
+            .field('imagen', 'https://res.cloudinary.com/demo/balon.jpg')
         expect(res.status).toBe(201)
         expect(Recurso.create).toHaveBeenCalledWith(expect.objectContaining({precio: 25.5}))
     })

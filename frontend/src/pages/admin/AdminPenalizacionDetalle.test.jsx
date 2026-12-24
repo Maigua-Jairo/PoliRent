@@ -85,10 +85,14 @@ describe('Detalle de penalización del administrador', () => {
     expect(screen.getByText('Ana Pérez')).toBeInTheDocument()
     expect(screen.getByText('ana@epn.edu.ec')).toBeInTheDocument()
     expect(screen.getByText('Cédula')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Datos del estudiante' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Datos de la penalización' })).toBeInTheDocument()
+    expect(screen.getAllByRole('separator')).toHaveLength(1)
     expect(screen.getByText('Atraso')).toBeInTheDocument()
     expect(screen.getByText('3')).toBeInTheDocument()
     expect(screen.getByText('Devolución tardía del equipo')).toBeInTheDocument()
     expect(screen.getByText('No registrada')).toBeInTheDocument()
+    expect(screen.getByText('Pago realizado el')).toBeInTheDocument()
     expect(screen.getByText('Se comprobó la devolución a tiempo')).toBeInTheDocument()
     expect(screen.getByText('La imagen no es legible')).toBeInTheDocument()
     expect(screen.getByText('Última revisión')).toBeInTheDocument()
@@ -99,15 +103,21 @@ describe('Detalle de penalización del administrador', () => {
     expect(imagenRecurso).toHaveClass('h-48', 'w-full', 'object-cover')
     expect(screen.getByText('Cámara para trabajos audiovisuales')).toBeInTheDocument()
     expect(screen.getByText('Mantenimiento')).toBeInTheDocument()
+    expect(screen.getByText('Estado')).toBeInTheDocument()
+    expect(screen.getByText('Valor')).toBeInTheDocument()
+    expect(screen.queryByText('Estado del recurso')).not.toBeInTheDocument()
+    expect(screen.queryByText('Precio de reposición')).not.toBeInTheDocument()
 
     await user.click(within(pestanas).getByRole('tab', { name: 'Comprobante' }))
     expect(screen.getByRole('heading', { name: 'Comprobante de pago' })).toBeInTheDocument()
-    const imagenComprobante = screen.getByRole('img', { name: 'Comprobante de pago de Ana Pérez' })
-    expect(imagenComprobante).toHaveAttribute('src', penalizacion.comprobante.url)
-    expect(imagenComprobante).toHaveClass('h-48', 'w-full', 'object-cover')
-    expect(screen.getByText('TRX-123')).toBeInTheDocument()
-    expect(screen.getByText('Transferencia')).toBeInTheDocument()
-    expect(screen.getByText('Transferencia realizada')).toBeInTheDocument()
+    const tablaComprobante = within(screen.getByRole('table'))
+    expect(tablaComprobante.getAllByRole('columnheader').map((columna) => columna.textContent))
+      .toEqual(['Concepto', 'Estado', 'Monto', 'Detalle', 'Comprobante'])
+    expect(tablaComprobante.getByRole('link', { name: 'Ver comprobante' }))
+      .toHaveAttribute('href', penalizacion.comprobante.url)
+    expect(screen.getByText(/TRX-123/)).toBeInTheDocument()
+    expect(screen.getByText(/Método: Transferencia/)).toBeInTheDocument()
+    expect(screen.getByText(/Observaciones: Transferencia realizada/)).toBeInTheDocument()
 
     await user.click(within(pestanas).getByRole('tab', { name: 'Préstamo' }))
     expect(screen.getByRole('heading', { name: 'Préstamo asociado' })).toBeInTheDocument()
@@ -133,11 +143,37 @@ describe('Detalle de penalización del administrador', () => {
       tipo: 'compuesta',
       estado: 'parcial',
       componentes: [
-        { tipo: 'danio', monto: 5, estado: 'pagada', descripcion: 'Daño reportado' },
-        { tipo: 'atraso', monto: 7.5, estado: 'pendiente', descripcion: 'Atraso registrado' },
+        {
+          tipo: 'danio',
+          monto: 5,
+          estado: 'pagada',
+          descripcion: 'Daño reportado',
+          comprobante: {
+            url: 'https://imagenes.example/comprobante-danio.webp',
+            metodoPago: 'deposito',
+            referencia: 'DEP-456',
+            subidoEn: '2026-10-12T11:00:00.000Z',
+            observaciones: 'Pago del daño',
+          },
+        },
+        {
+          tipo: 'atraso',
+          monto: 7.5,
+          estado: 'pendiente',
+          descripcion: 'Atraso registrado',
+          comprobante: {
+            url: 'https://imagenes.example/comprobante-atraso.webp',
+            metodoPago: 'transferencia',
+            referencia: 'TRX-789',
+            subidoEn: '2026-10-13T11:00:00.000Z',
+            observaciones: 'Pago del atraso',
+          },
+          motivoRechazoComprobante: 'La imagen estaba borrosa',
+        },
       ],
     }
 
+    const user = userEvent.setup()
     renderDetalle({
       pathname: '/admin/penalizaciones/pen-1',
       state: { penalizacion: compuesta },
@@ -147,5 +183,17 @@ describe('Detalle de penalización del administrador', () => {
     expect(screen.queryByRole('heading', { name: 'Desglose por concepto' })).not.toBeInTheDocument()
     expect(screen.queryByText('Daño reportado')).not.toBeInTheDocument()
     expect(screen.queryByText('Atraso registrado')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: 'Comprobante' }))
+    const tablaComprobante = within(screen.getByRole('table'))
+    expect(tablaComprobante.getAllByRole('columnheader').map((columna) => columna.textContent))
+      .toContain('Detalle')
+    expect(tablaComprobante.getAllByRole('columnheader').map((columna) => columna.textContent))
+      .toContain('Comprobante')
+    const botonesComprobante = tablaComprobante.getAllByRole('link', { name: 'Ver comprobante' })
+    expect(botonesComprobante).toHaveLength(1)
+    expect(botonesComprobante[0]).toHaveAttribute('href', compuesta.comprobante.url)
+    expect(screen.getByText(/DEP-456/)).toBeInTheDocument()
+    expect(screen.getByText(/Rechazado: La imagen estaba borrosa/)).toBeInTheDocument()
   })
 })

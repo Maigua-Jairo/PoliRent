@@ -63,7 +63,7 @@ export default function AdminSolicitudes() {
     <div className="space-y-6 motion-safe:animate-aparecer">
       <div>
         <h1 className={tituloPaginaAdmin}>Solicitudes de préstamo</h1>
-        <p className={subtituloPaginaAdmin}>Revisa y gestiona las solicitudes registradas.</p>
+        <p className={subtituloPaginaAdmin}>Este módulo te permite revisar y gestionar las solicitudes registradas.</p>
       </div>
 
       {aviso.texto && (

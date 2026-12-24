@@ -96,6 +96,7 @@ const DIA = 24 * 60 * 60 * 1000
 
 // Mismas reglas que validarSolicitudPrestamo en backend/src/middlewares/validationMiddleware.js
 export const DIAS_MAX_PRESTAMO = 30
+export const DIAS_MAX_ANTICIPACION = 30
 export const MOTIVO_MAX = 300
 
 const CORRECCIONES_ORTOGRAFICAS_TERMINOS = [
@@ -132,31 +133,57 @@ export const aValorInput = (fecha) =>
 
 export const sumarDias = (fecha, dias) => new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate() + dias)
 
+const fechaEcuador = (fecha) => {
+  const partes = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Guayaquil',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(fecha)
+  const parte = (tipo) => partes.find((p) => p.type === tipo)?.value
+  return `${parte('year')}-${parte('month')}-${parte('day')}`
+}
+
+const fechaInputValida = (valor) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false
+  const fecha = desdeInput(valor)
+  return !Number.isNaN(fecha.getTime()) && aValorInput(fecha) === valor
+}
+
+const sumarDiasISO = (valor, dias) => aValorInput(sumarDias(desdeInput(valor), dias))
+
 export const normalizarFechaRetiro = (fecha, hora = '', ahora = new Date()) => {
   const cierre = new Date(ahora)
   cierre.setHours(18, 0, 0, 0)
   return fecha === aValorInput(ahora) && !hora && ahora > cierre ? undefined : fecha || undefined
 }
 
-export const validarFechaDevolucion = (valor, hoyOMarca, horaRetiro = '', horaDevolucion = '') => {
+export const validarFechaDevolucion = (valor, hoyOMarca, horaRetiro = '', horaDevolucion = '', ahora = new Date()) => {
   if (!valor) return 'Elige la fecha de devolución.'
-  const fecha = desdeInput(valor)
-  if (Number.isNaN(fecha.getTime())) return 'La fecha de devolución no es válida.'
+  if (!fechaInputValida(valor)) return 'La fecha de devolución no es válida.'
 
-  if (typeof hoyOMarca === 'string') {
-    if (horaRetiro && horaDevolucion
-      && valor === hoyOMarca
-      && horaDevolucion <= horaRetiro) {
-      return 'La hora de devolución debe ser posterior a la hora de entrega.'
-    }
+  const fechaRetiro = typeof hoyOMarca === 'string' ? hoyOMarca : fechaEcuador(hoyOMarca ?? ahora)
+  const hoy = fechaEcuador(ahora)
+  if (valor < hoy) return 'La fecha de devolución debe ser posterior a hoy.'
+  if (valor < fechaRetiro) return 'La fecha de devolución no puede ser anterior a la fecha de retiro.'
+  if (valor > sumarDiasISO(fechaRetiro, DIAS_MAX_PRESTAMO)) {
+    return `El préstamo no puede superar los ${DIAS_MAX_PRESTAMO} días.`
+  }
+
+  if (valor === fechaRetiro && horaRetiro && horaDevolucion && horaDevolucion <= horaRetiro) {
+    return 'La hora de devolución debe ser posterior a la hora de retiro.'
   }
   return ''
 }
 
-export const validarFechaEntrega = (valor) => {
+export const validarFechaEntrega = (valor, _hora = '', ahora = new Date()) => {
   if (!valor) return ''
-  const fecha = desdeInput(valor)
-  if (Number.isNaN(fecha.getTime())) return 'La fecha de retiro no es válida.'
+  if (!fechaInputValida(valor)) return 'La fecha de retiro no es válida.'
+  const hoy = fechaEcuador(ahora)
+  if (valor < hoy) return 'La fecha de retiro no puede ser anterior a hoy.'
+  if (valor > sumarDiasISO(hoy, DIAS_MAX_ANTICIPACION)) {
+    return `El retiro no se puede programar con más de ${DIAS_MAX_ANTICIPACION} días de anticipación.`
+  }
   return ''
 }
 

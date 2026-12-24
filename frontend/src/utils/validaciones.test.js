@@ -7,6 +7,7 @@ import {
   validarContrasenaLogin,
   validarCorreoEPN,
   validarCorreoLogin,
+  validarCorreoRecuperacion,
   validarFacultad,
   validarNombre,
   validarTelefono,
@@ -20,11 +21,19 @@ describe('validaciones', () => {
     expect(validarCorreoEPN('')).toBe('El campo correo es obligatorio')
   })
 
-  test('el login acepta correos no institucionales y valida campos requeridos', () => {
-    expect(validarCorreoLogin('admin@ejemplo.com')).toBe('')
+  test('el login exige correo institucional y valida campos requeridos', () => {
+    expect(validarCorreoLogin('admin@epn.edu.ec')).toBe('')
+    expect(validarCorreoLogin('admin@ejemplo.com')).toBe('Usa tu correo institucional @epn.edu.ec')
     expect(validarCorreoLogin('')).toBe('El campo correo es obligatorio')
     expect(validarContrasenaLogin('')).toBe('El campo contraseña es obligatorio')
     expect(validarContrasenaLogin('clave heredada')).toBe('')
+  })
+
+  test('recuperación acepta correos válidos de cualquier dominio', () => {
+    expect(validarCorreoRecuperacion('usuario@gmail.com')).toBe('')
+    expect(validarCorreoRecuperacion('usuario@epn.edu.ec')).toBe('')
+    expect(validarCorreoRecuperacion('usuario-invalido')).toBe('Ingresa un correo válido')
+    expect(validarCorreoRecuperacion('')).toBe('El campo correo es obligatorio')
   })
 
   test('nombre: exige letras y al menos 2 caracteres', () => {

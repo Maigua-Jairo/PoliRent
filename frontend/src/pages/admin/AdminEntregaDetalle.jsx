@@ -79,7 +79,7 @@ export default function AdminEntregaDetalle() {
       <h1 className={tituloPaginaAdmin}>
         Detalle de {tipoMovimiento === 'entrega' ? 'entrega' : 'devolución'}
       </h1>
-      <p className={subtituloPaginaAdmin}>Información del préstamo, responsables y evidencias del movimiento.</p>
+      <p className={subtituloPaginaAdmin}>Este módulo te permite consultar el préstamo, sus responsables y las evidencias del movimiento.</p>
       </div>
       <article className={`${tarjetaAdmin} overflow-hidden`}>
         <header className="flex flex-col gap-4 border-b border-polirent-cyan/20 p-5 sm:flex-row sm:items-center sm:p-6 dark:border-polirent-cyan/15">

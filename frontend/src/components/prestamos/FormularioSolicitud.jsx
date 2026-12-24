@@ -22,6 +22,7 @@ import {
 
 const fechaRetiroParaEnviar = (fecha, hora) => normalizarFechaRetiro(fecha, hora, new Date())
 const PASOS_RESERVA = ['Docente', 'Fechas y unidades', 'Términos', 'Confirmación']
+const CONDICION_USO_CAMPUS = 'El recurso no puede salir del campus de la EPN y debe utilizarse únicamente dentro de sus instalaciones.'
 const CAMPOS_POR_PASO = [
   ['docenteNombre', 'docenteCorreo', 'docenteTelefono'],
   ['fechaRetiro', 'horaRetiro', 'cantidad', 'fechaDevolucion', 'horaDevolucion'],
@@ -345,6 +346,9 @@ export default function FormularioSolicitud({ recurso, terminosInicial = null, o
                 {terminos.condiciones.map((condicion) => (
                   <li key={condicion}>{normalizarOrtografiaTerminos(condicion)}</li>
                 ))}
+                {!terminos.condiciones.some((condicion) => condicion.toLocaleLowerCase().includes('campus de la epn')) && (
+                  <li>{CONDICION_USO_CAMPUS}</li>
+                )}
               </ul>
               <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
                 <input

@@ -129,7 +129,7 @@ export default function MisPenalizaciones() {
       <header>
         <h1 className={tituloPaginaPanel}>Mis penalizaciones</h1>
         <p className={subtituloPaginaPanel}>
-          Revisa tus saldos pendientes, atrasos en curso y el historial de penalizaciones.
+          Este módulo te permite revisar tus saldos pendientes, atrasos en curso y el historial de penalizaciones.
         </p>
       </header>
 
