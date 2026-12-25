@@ -1,0 +1,16 @@
+config:
+  target: "https://backendpolirent.onrender.com"
+  phases:
+    - duration: 30
+      arrivalRate: 5
+      name: "Calentamiento"
+    - duration: 60
+      arrivalRate: 20
+      name: "Carga sostenida"
+scenarios:
+  - name: "Consulta del catalogo"
+    flow:
+      - get:
+          url: "/api/recursos"
+      - get:
+          url: "/api/recursos?categoria=tecnico"
