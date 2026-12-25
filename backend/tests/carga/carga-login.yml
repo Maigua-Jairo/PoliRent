@@ -1,0 +1,20 @@
+config:
+  target: "https://backendpolirent.onrender.com"
+  phases:
+    - duration: 30
+      arrivalRate: 2
+      name: "Calentamiento"
+    - duration: 60
+      arrivalRate: 5
+      name: "Carga sostenida"
+  variables:
+    correo: "{{ $processEnvironment.CARGA_CORREO }}"
+    password: "{{ $processEnvironment.CARGA_PASSWORD }}"
+scenarios:
+  - name: "Inicio de sesion"
+    flow:
+      - post:
+          url: "/api/login"
+          json:
+            correo: "{{ correo }}"
+            password: "{{ password }}"
