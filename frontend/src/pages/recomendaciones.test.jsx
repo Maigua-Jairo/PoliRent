@@ -16,7 +16,12 @@ const RESPUESTA = {
   total: 2,
   recomendaciones: [
     {
-      recurso: { _id: 'r1', nombre: 'Cámara Raspberry Pi HQ', descripcion: 'Cámara de alta resolución', categoria: 'tecnico', imagen: 'https://res.cloudinary.com/demo/camara.jpg' },
+      recurso: {
+         _id: 'r1', 
+         nombre: 'Cámara Raspberry Pi HQ', 
+         descripcion: 'Cámara de alta resolución', 
+         categoria: 'tecnico', 
+         imagen: 'https://res.cloudinary.com/demo/camara.jpg' },
       relevancia: 100,
       terminosCoincidentes: ['vision', 'camara'],
       razon: 'Coincide con tu proyecto en: vision, camara',

@@ -9,12 +9,30 @@ const TIPOS_IMAGEN = ['image/jpeg', 'image/png', 'image/webp']
 const TAMANO_MAXIMO = 2 * 1024 * 1024
 const LIMITE_OBSERVACIONES = 200
 const PASOS_COMPROBANTE = ['Método', 'Comprobante', 'Observaciones']
+const CUENTAS_PAGO = [
+  {
+    id: 'polirent',
+    etiqueta: 'PoliRent EPN — Banco Pichincha',
+    banco: 'Banco Pichincha',
+    tipo: 'Ahorros',
+    numero: '2201234567',
+    titular: 'PoliRent EPN',
+  },
+  {
+    id: 'maigua',
+    etiqueta: 'Maigua Aimacana Jairo Efrain',
+    numero: '2212123186',
+    titular: 'Maigua Aimacana Jairo Efrain',
+    qr: true,
+  },
+]
 const formatearMoneda = (monto) =>
   new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(Number(monto) || 0)
 
 export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) {
   const [archivo, setArchivo] = useState(null)
   const [metodoPago, setMetodoPago] = useState('deposito')
+  const [cuentaPago, setCuentaPago] = useState(CUENTAS_PAGO[0].id)
   const [observaciones, setObservaciones] = useState('')
   const [error, setError] = useState('')
   const [procesando, setProcesando] = useState(false)
@@ -24,6 +42,7 @@ export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) 
   const cerrar = useCallback(() => {
     setArchivo(null)
     setMetodoPago('deposito')
+    setCuentaPago(CUENTAS_PAGO[0].id)
     setObservaciones('')
     setError('')
     setPaso(1)
@@ -52,6 +71,8 @@ export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) 
     if (paso === 2 && !validarArchivo()) return
     setPaso((actual) => actual + 1)
   }
+
+  const cuentaSeleccionada = CUENTAS_PAGO.find((cuenta) => cuenta.id === cuentaPago)
 
   const confirmar = async () => {
     if (paso < PASOS_COMPROBANTE.length) {
@@ -148,30 +169,61 @@ export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) 
           </div>
         </fieldset>
 
-        {paso === 1 && (metodoPago === 'deposito' ? (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-slate-700 dark:bg-slate-800/60">
-            <p className="font-bold text-polirent-cyan">Datos para depósito</p>
-            <dl className="mt-2 grid gap-1 text-slate-600 dark:text-slate-300 sm:grid-cols-2">
-              <dt className="font-semibold">Banco</dt>
-              <dd>Banco Pichincha</dd>
-              <dt className="font-semibold">Tipo de cuenta</dt>
-              <dd>Ahorros</dd>
-              <dt className="font-semibold">Número de cuenta</dt>
-              <dd>2201234567</dd>
-              <dt className="font-semibold">Titular</dt>
-              <dd>PoliRent EPN</dd>
-            </dl>
-          </div>
-        ) : (
-          <div className="grid min-h-36 place-items-center rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center dark:border-slate-700 dark:bg-slate-800/60">
-            <div>
-              <p className="font-bold text-epn-900 dark:text-white">QR para transferencia</p>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                El código QR estará disponible próximamente.
-              </p>
+        {paso === 1 && (
+          <div className="space-y-3">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-slate-700 dark:bg-slate-800/60">
+              <label htmlFor="cuenta-pago" className="block font-bold text-polirent-cyan">
+                Cuenta disponible
+              </label>
+              <select
+                id="cuenta-pago"
+                value={cuentaPago}
+                onChange={(evento) => setCuentaPago(evento.target.value)}
+                className="mt-2 min-h-10 w-full rounded-lg border border-polirent-cyan/35 bg-white px-3 text-polirent-deep focus:border-polirent-cyan focus:ring-4 focus:ring-polirent-cyan/20 focus:outline-none dark:border-polirent-cyan/25 dark:bg-slate-800 dark:text-slate-100"
+              >
+                {CUENTAS_PAGO.map((cuenta) => (
+                  <option key={cuenta.id} value={cuenta.id}>{cuenta.etiqueta}</option>
+                ))}
+              </select>
+              <dl className="mt-3 grid gap-1 text-slate-600 dark:text-slate-300 sm:grid-cols-2">
+                {cuentaSeleccionada.banco && (
+                  <>
+                    <dt className="font-semibold">Banco</dt>
+                    <dd>{cuentaSeleccionada.banco}</dd>
+                  </>
+                )}
+                {cuentaSeleccionada.tipo && (
+                  <>
+                    <dt className="font-semibold">Tipo de cuenta</dt>
+                    <dd>{cuentaSeleccionada.tipo}</dd>
+                  </>
+                )}
+                <dt className="font-semibold">Número de cuenta</dt>
+                <dd>{cuentaSeleccionada.numero}</dd>
+                <dt className="font-semibold">Titular</dt>
+                <dd>{cuentaSeleccionada.titular}</dd>
+              </dl>
             </div>
+            {metodoPago === 'transferencia' && (
+              <div className="rounded-xl border border-polirent-cyan/25 bg-polirent-cyan/5 p-4 text-center dark:border-polirent-cyan/20 dark:bg-slate-800/60">
+                <p className="font-bold text-epn-900 dark:text-white">QR para transferencia</p>
+                {cuentaSeleccionada.qr ? (
+                  <img
+                    src="/images/qr-pago-maigua.png"
+                    alt="Código QR de pago para Maigua Aimacana Jairo Efrain"
+                    loading="lazy"
+                    decoding="async"
+                    className="mx-auto mt-3 h-56 w-56 max-w-full rounded-xl object-contain"
+                  />
+                ) : (
+                  <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                    El código QR está disponible para la cuenta de Maigua Aimacana Jairo Efrain.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
-        ))}
+        )}
 
         <div hidden={paso !== 2}>
           <label htmlFor="comprobante-pago" className="mb-1.5 block font-semibold text-polirent-cyan">

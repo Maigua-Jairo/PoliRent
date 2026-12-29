@@ -579,7 +579,7 @@ export default function AdminMetricas() {
                 </section>
               </div>
 
-              <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+              <div className="grid gap-6 xl:grid-cols-[1.8fr_1fr]">
                 <section className={`${tarjetaAdmin} p-4`}>
                   <h2 className={`mb-4 ${tituloSeccionAdmin}`}>Recursos Más Solicitados</h2>
                   {reportes.errores.recursos ? (

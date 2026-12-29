@@ -84,6 +84,13 @@ afterEach(() => {
 })
 
 describe('Dashboard del estudiante', () => {
+  test('no muestra el lema en la barra lateral del estudiante', () => {
+    useAuthStore.getState().iniciarSesion({ token: 'jwt', usuario })
+    renderPanel()
+
+    expect(screen.queryByText('“La tecnología y el conocimiento también se prestan”')).not.toBeInTheDocument()
+  })
+
   test('sin sesión redirige al login', () => {
     renderPanel()
     expect(screen.getByText('Login')).toBeInTheDocument()

@@ -65,6 +65,7 @@ export default function Login() {
             type="email"
             autoComplete="email"
             placeholder="usuario@epn.edu.ec"
+            maxLength={100}
             aria-invalid={!!errors.correo}
             aria-describedby={errors.correo ? 'correo-error' : undefined}
             className={inputClass(errors.correo)}

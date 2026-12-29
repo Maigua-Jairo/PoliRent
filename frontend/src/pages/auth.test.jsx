@@ -47,6 +47,13 @@ beforeEach(() => {
 })
 
 describe('Login', () => {
+  test('limita el correo y la contraseña a la longitud aceptada por la API', () => {
+    renderEn('/login', <Login />)
+
+    expect(screen.getByLabelText('Correo electrónico')).toHaveAttribute('maxLength', '100')
+    expect(screen.getByLabelText('Contraseña')).toHaveAttribute('maxLength', '72')
+  })
+
   test('muestra errores de validación sin llamar al backend', async () => {
     renderEn('/login', <Login />)
     await userEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
@@ -181,10 +188,14 @@ describe('Registro', () => {
     expect(authService.registrarUsuario).not.toHaveBeenCalled()
   })
 
-  test('alcanza el nuevo límite de longitud para nombres y contraseña en los campos', () => {
+  test('limita todos los campos de registro a la longitud aceptada por la API', () => {
     renderEn('/registro', <Register />)
     expect(screen.getByLabelText('Nombres')).toHaveAttribute('maxLength', '50')
     expect(screen.getByLabelText('Apellidos')).toHaveAttribute('maxLength', '50')
+    expect(screen.getByLabelText('Cédula')).toHaveAttribute('maxLength', '10')
+    expect(screen.getByLabelText('Teléfono')).toHaveAttribute('maxLength', '10')
+    expect(screen.getByLabelText('Correo institucional')).toHaveAttribute('maxLength', '100')
     expect(screen.getByLabelText('Contraseña')).toHaveAttribute('maxLength', '72')
+    expect(screen.getByLabelText('Confirmar contraseña')).toHaveAttribute('maxLength', '72')
   })
 })

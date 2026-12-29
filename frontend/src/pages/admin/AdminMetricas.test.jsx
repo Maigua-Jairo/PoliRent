@@ -128,6 +128,20 @@ describe('Métricas y reportes', () => {
     expect(analisis.getByText('Recursos Más Solicitados')).toBeInTheDocument()
     expect(analisis.getByText('2 préstamos')).toBeInTheDocument()
     expect(analisis.getByText('Reporte Rápido')).toBeInTheDocument()
+    expect(analisis.getByText('Multímetro')).toBeInTheDocument()
+    expect(analisis.getByText('Libro')).toBeInTheDocument()
+    expect(analisis.getByText('Técnico')).toBeInTheDocument()
+    expect(analisis.getByText('Académico')).toBeInTheDocument()
+    expect(analisis.getByRole('img', { name: 'Solicitudes por día dentro del período seleccionado' })
+      .querySelector('polyline').getAttribute('points')).toContain(',40')
+
+    const rejillaTendencia = analisis.getByText('Tendencia de Préstamos').closest('section').parentElement
+    const rejillaRecursos = analisis.getByText('Recursos Más Solicitados').closest('section').parentElement
+    expect(rejillaTendencia.className).toBe(rejillaRecursos.className)
+
+    await user.click(analisis.getByRole('button', { name: /Reporte de penalizaciones/ }))
+    expect(await analisis.findByText(/3 registros/)).toBeInTheDocument()
+    expect(analisis.getByRole('button', { name: 'Generar Reporte PDF' })).toBeEnabled()
   })
 
   test('mantiene visibles los reportes disponibles cuando falla una consulta', async () => {
