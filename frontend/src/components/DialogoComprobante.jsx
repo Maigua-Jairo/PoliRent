@@ -23,7 +23,6 @@ const CUENTAS_PAGO = [
     etiqueta: 'Maigua Aimacana Jairo Efrain',
     numero: '2212123186',
     titular: 'Maigua Aimacana Jairo Efrain',
-    qr: true,
   },
 ]
 const formatearMoneda = (monto) =>
@@ -173,55 +172,50 @@ export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) 
 
         {paso === 1 && (
           <div className="space-y-3">
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-slate-700 dark:bg-slate-800/60">
-              <label htmlFor="cuenta-pago" className="block font-bold text-polirent-cyan">
-                Cuenta disponible
-              </label>
-              <select
-                id="cuenta-pago"
-                value={cuentaPago}
-                onChange={(evento) => setCuentaPago(evento.target.value)}
-                className="mt-2 min-h-10 w-full rounded-lg border border-polirent-cyan/35 bg-white px-3 text-polirent-deep focus:border-polirent-cyan focus:ring-4 focus:ring-polirent-cyan/20 focus:outline-none dark:border-polirent-cyan/25 dark:bg-slate-800 dark:text-slate-100"
-              >
-                {CUENTAS_PAGO.map((cuenta) => (
-                  <option key={cuenta.id} value={cuenta.id}>{cuenta.etiqueta}</option>
-                ))}
-              </select>
-              <dl className="mt-3 grid gap-1 text-slate-600 dark:text-slate-300 sm:grid-cols-2">
-                {cuentaSeleccionada.banco && (
-                  <>
-                    <dt className="font-semibold">Banco</dt>
-                    <dd>{cuentaSeleccionada.banco}</dd>
-                  </>
-                )}
-                {cuentaSeleccionada.tipo && (
-                  <>
-                    <dt className="font-semibold">Tipo de cuenta</dt>
-                    <dd>{cuentaSeleccionada.tipo}</dd>
-                  </>
-                )}
-                <dt className="font-semibold">Número de cuenta</dt>
-                <dd>{cuentaSeleccionada.numero}</dd>
-                <dt className="font-semibold">Titular</dt>
-                <dd>{cuentaSeleccionada.titular}</dd>
-              </dl>
-            </div>
-            {metodoPago === 'transferencia' && (
+            {metodoPago === 'deposito' ? (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-slate-700 dark:bg-slate-800/60">
+                <label htmlFor="cuenta-pago" className="block font-bold text-polirent-cyan">
+                  Cuenta disponible
+                </label>
+                <select
+                  id="cuenta-pago"
+                  value={cuentaPago}
+                  onChange={(evento) => setCuentaPago(evento.target.value)}
+                  className="mt-2 min-h-10 w-full rounded-lg border border-polirent-cyan/35 bg-white px-3 text-polirent-deep focus:border-polirent-cyan focus:ring-4 focus:ring-polirent-cyan/20 focus:outline-none dark:border-polirent-cyan/25 dark:bg-slate-800 dark:text-slate-100"
+                >
+                  {CUENTAS_PAGO.map((cuenta) => (
+                    <option key={cuenta.id} value={cuenta.id}>{cuenta.etiqueta}</option>
+                  ))}
+                </select>
+                <dl className="mt-3 grid gap-1 text-slate-600 dark:text-slate-300 sm:grid-cols-2">
+                  {cuentaSeleccionada.banco && (
+                    <>
+                      <dt className="font-semibold">Banco</dt>
+                      <dd>{cuentaSeleccionada.banco}</dd>
+                    </>
+                  )}
+                  {cuentaSeleccionada.tipo && (
+                    <>
+                      <dt className="font-semibold">Tipo de cuenta</dt>
+                      <dd>{cuentaSeleccionada.tipo}</dd>
+                    </>
+                  )}
+                  <dt className="font-semibold">Número de cuenta</dt>
+                  <dd>{cuentaSeleccionada.numero}</dd>
+                  <dt className="font-semibold">Titular</dt>
+                  <dd>{cuentaSeleccionada.titular}</dd>
+                </dl>
+              </div>
+            ) : (
               <div className="rounded-xl border border-polirent-cyan/25 bg-polirent-cyan/5 p-4 text-center dark:border-polirent-cyan/20 dark:bg-slate-800/60">
                 <p className="font-bold text-epn-900 dark:text-white">QR para transferencia</p>
-                {cuentaSeleccionada.qr ? (
-                  <img
-                    src="/images/qr-pago-maigua.png"
-                    alt="Código QR de pago para Maigua Aimacana Jairo Efrain"
-                    loading="lazy"
-                    decoding="async"
-                    className="mx-auto mt-3 h-56 w-56 max-w-full rounded-xl object-contain"
-                  />
-                ) : (
-                  <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-                    El código QR está disponible para la cuenta de Maigua Aimacana Jairo Efrain.
-                  </p>
-                )}
+                <img
+                  src="/images/qr-pago-maigua.png"
+                  alt="Código QR de pago para Maigua Aimacana Jairo Efrain"
+                  loading="lazy"
+                  decoding="async"
+                  className="mx-auto mt-3 h-56 w-56 max-w-full rounded-xl object-contain"
+                />
               </div>
             )}
           </div>
