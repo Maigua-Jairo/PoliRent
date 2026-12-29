@@ -175,7 +175,9 @@ describe('Penalizaciones del administrador', () => {
     renderSeccion({ onActualizar })
 
     await user.click(screen.getByRole('button', { name: 'Registrar pago de Carlos Méndez por Multímetro digital' }))
-    const dialogo = within(screen.getByRole('alertdialog'))
+    const elementoDialogo = screen.getByRole('alertdialog')
+    expect(elementoDialogo.parentElement).toHaveClass('lg:left-64')
+    const dialogo = within(elementoDialogo)
     expect(dialogo.getByText(/¿Confirmas el pago de/)).toBeInTheDocument()
     await user.click(dialogo.getByRole('button', { name: 'Sí, registrar pago' }))
 

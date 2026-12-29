@@ -328,6 +328,7 @@ export default function PenalizacionesAdmin({
 
       <DialogoConfirmacion
         abierto={Boolean(accion)}
+        excluirBarraLateral
         titulo={
           accion?.tipo === 'pagar'
             ? 'Registrar pago'

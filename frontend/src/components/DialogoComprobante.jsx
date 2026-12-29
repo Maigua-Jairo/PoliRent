@@ -107,6 +107,8 @@ export default function DialogoComprobante({ penalizacion, onCerrar, onExito }) 
     <DialogoConfirmacion
       abierto={Boolean(penalizacion)}
       titulo="Enviar comprobante de pago"
+      excluirBarraLateral
+      desplazable
       textoConfirmar={paso === PASOS_COMPROBANTE.length ? 'Enviar comprobante' : 'Siguiente'}
       textoCancelar="Cancelar"
       onAnterior={paso > 1 ? () => {

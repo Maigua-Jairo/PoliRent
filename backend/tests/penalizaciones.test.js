@@ -59,6 +59,34 @@ describe('GET /api/terminos', () => {
 describe('GET /api/penalizaciones/mis', () => {
     beforeEach(() => sesion(ESTUDIANTE))
 
+    test('incluye la imagen y categoría del recurso para mostrar la ficha de penalización', async () => {
+        const recurso = {
+            _id: '64b7f0f2a1b2c3d4e5f60904',
+            nombre: 'Proyector',
+            precio: 300,
+            categoria: 'tecnico',
+            imagen: 'https://res.cloudinary.com/polirent/proyector.jpg'
+        }
+        const consultaPenalizaciones = consulta([
+            {_id: 'p-imagen', tipo: 'danio', monto: 20, estado: 'pendiente', recurso}
+        ])
+        const populate = jest.spyOn(consultaPenalizaciones, 'populate')
+        jest.spyOn(Penalizacion, 'find').mockImplementation((filtro) =>
+            filtro.estado ? consulta([]) : consultaPenalizaciones
+        )
+        jest.spyOn(Prestamo, 'find').mockReturnValue(consulta([]))
+
+        const res = await request(app).get('/api/penalizaciones/mis').set('Authorization', token(ESTUDIANTE))
+
+        expect(res.status).toBe(200)
+        expect(res.body.penalizaciones[0].recurso).toMatchObject({
+            nombre: 'Proyector',
+            categoria: 'tecnico',
+            imagen: recurso.imagen
+        })
+        expect(populate).toHaveBeenCalledWith('recurso', 'nombre precio imagen categoria')
+    })
+
     test('calcula lo adeudado y el atraso en curso', async () => {
         const lista = [
             {_id: 'p1', tipo: 'danio', monto: 20, estado: 'pendiente', recurso: {nombre: 'Proyector'}},

@@ -38,7 +38,13 @@ const respuesta = {
   atrasoEnCurso: [
     {
       prestamo: 'prestamo-1',
-      recurso: { _id: 'recurso-1', nombre: 'Laptop de laboratorio', precio: 600 },
+      recurso: {
+        _id: 'recurso-1',
+        nombre: 'Laptop de laboratorio',
+        precio: 600,
+        categoria: 'tecnico',
+        imagen: 'https://ejemplo.test/laptop.jpg',
+      },
       diasAtraso: 2,
       montoAcumulado: 3,
     },
@@ -52,7 +58,13 @@ const respuesta = {
       descripcion: 'Daño en el equipo',
       estado: 'pendiente',
       createdAt: '2026-11-10T10:00:00.000Z',
-      recurso: { _id: 'recurso-1', nombre: 'Laptop de laboratorio', precio: 600 },
+      recurso: {
+        _id: 'recurso-1',
+        nombre: 'Laptop de laboratorio',
+        precio: 600,
+        categoria: 'tecnico',
+        imagen: 'https://ejemplo.test/laptop.jpg',
+      },
       prestamo: 'prestamo-1',
     },
   ],
@@ -254,6 +266,10 @@ describe('Mis penalizaciones', () => {
     await usuarioInterfaz.click(within(pestanas).getByRole('tab', { name: 'Comprobante' }))
     expect(screen.getByRole('heading', { name: 'Comprobante de pago' })).toBeInTheDocument()
     expect(screen.getByText('No hay un comprobante registrado.')).toBeInTheDocument()
+
+    await usuarioInterfaz.click(within(pestanas).getByRole('tab', { name: 'Recurso' }))
+    expect(screen.getByRole('img', { name: 'Laptop de laboratorio' }))
+      .toHaveAttribute('src', 'https://ejemplo.test/laptop.jpg')
   })
 
   test('permite enviar un comprobante sin referencia y muestra el estado y el total en revisión', async () => {
@@ -269,7 +285,10 @@ describe('Mis penalizaciones', () => {
     ))
     await usuarioInterfaz.click(await screen.findByRole('tab', { name: 'Comprobante' }))
     await usuarioInterfaz.click(await screen.findByRole('button', { name: 'Subir comprobante' }))
-    const dialogo = within(screen.getByRole('alertdialog'))
+    const elementoDialogo = screen.getByRole('alertdialog')
+    expect(elementoDialogo).toHaveClass('max-h-[calc(100dvh-2rem)]', 'overflow-y-auto')
+    expect(elementoDialogo.parentElement).toHaveClass('lg:left-64')
+    const dialogo = within(elementoDialogo)
     expect(dialogo.getByText('Monto a depositar o transferir')).toBeInTheDocument()
     expect(dialogo.getByText(/\$.*12,00/)).toBeInTheDocument()
     await usuarioInterfaz.click(dialogo.getByRole('radio', { name: 'Transferencia' }))

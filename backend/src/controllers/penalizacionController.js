@@ -113,7 +113,7 @@ const misPenalizaciones = async (req, res) => {
     try{
         const filtro = {usuario: req.usuarioHeader._id}
         const [penalizaciones, resumen] = await Promise.all([
-            Penalizacion.find(filtro).populate('recurso', 'nombre precio').populate('prestamo', '_id').sort({createdAt: -1}),
+            Penalizacion.find(filtro).populate('recurso', 'nombre precio imagen categoria').populate('prestamo', '_id').sort({createdAt: -1}),
             resumenPenalizaciones(req.usuarioHeader._id)
         ])
         const visibles = estado ? penalizaciones.filter(p => coincideEstado(p, estado)) : penalizaciones

@@ -12,6 +12,7 @@ export default function DialogoConfirmacion({
   textoAnterior = 'Anterior',
   rol = 'alertdialog',
   excluirBarraLateral = false,
+  desplazable = false,
   procesando,
   confirmarDeshabilitado = false,
   tonoConfirmar = 'destructivo',
@@ -38,7 +39,9 @@ export default function DialogoConfirmacion({
         aria-modal="true"
         aria-labelledby="dialogo-titulo"
         aria-describedby="dialogo-descripcion"
-        className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-slate-200 motion-safe:animate-aparecer dark:bg-slate-900 dark:ring-slate-800"
+        className={`relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-slate-200 motion-safe:animate-aparecer dark:bg-slate-900 dark:ring-slate-800 ${
+          desplazable ? 'max-h-[calc(100dvh-2rem)] overflow-y-auto' : ''
+        }`}
       >
         <h2 id="dialogo-titulo" className="text-lg font-bold text-polirent-cyan">
           {titulo}

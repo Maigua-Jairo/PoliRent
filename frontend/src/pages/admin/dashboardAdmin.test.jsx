@@ -61,6 +61,12 @@ beforeEach(() => {
 })
 
 describe('Dashboard del administrador (HU-003)', () => {
+  test('no muestra el lema en la barra lateral', () => {
+    renderAdmin()
+
+    expect(screen.queryByText('“La tecnología y el conocimiento también se prestan”')).not.toBeInTheDocument()
+  })
+
   test('un estudiante no puede entrar', () => {
     useAuthStore.getState().iniciarSesion({ token: 'jwt', usuario: { ...admin, rol: 'estudiante' } })
     renderAdmin()

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import CatalogoRecursos from '../components/recursos/CatalogoRecursos.jsx'
@@ -67,6 +67,19 @@ describe('Catálogo público (HU-006/007)', () => {
     expect(imagen).toHaveAttribute('src', 'https://ejemplo.test/arduino.jpg')
     expect(imagen).toHaveClass('object-contain', 'h-full', 'w-full')
     expect(imagen.parentElement).toHaveClass('aspect-[4/3]')
+  })
+
+  test('muestra el respaldo de categoría cuando falla la imagen del recurso', async () => {
+    recursoService.listarRecursos.mockResolvedValue({
+      total: 1,
+      recursos: [{ ...RECURSOS[0], imagen: 'https://ejemplo.test/imagen-inexistente.jpg' }],
+    })
+    renderEn('/recursos')
+
+    fireEvent.error(await screen.findByRole('img', { name: 'Kit Arduino Uno' }))
+
+    expect(await screen.findByRole('img', { name: 'Kit Arduino Uno, sin imagen disponible' }))
+      .toHaveClass('h-full', 'w-full')
   })
 
   test('filtra por categoría (también desde la URL)', async () => {

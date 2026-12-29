@@ -129,22 +129,6 @@ function BarraLateral({ usuario, onNavegar }) {
           <ItemNavegacion key={item.etiqueta} item={item} onNavegar={onNavegar} />
         ))}
       </nav>
-
-      {esAdministrador(usuario) && (
-        <figure className="mt-4 shrink-0 rounded-2xl [@media(max-height:760px)]:hidden border border-white/10 bg-white/5 px-5 py-5 text-center">
-          <blockquote className="text-sm leading-relaxed text-slate-200">
-            “La tecnología y el conocimiento también se prestan”
-          </blockquote>
-          <figcaption className="mt-3 flex items-center justify-center gap-2 text-sm font-bold">
-            <span className="flex h-3 w-5 flex-col overflow-hidden rounded-sm" aria-hidden="true">
-              <span className="flex-1 bg-red-600" />
-              <span className="flex-1 bg-white" />
-              <span className="flex-1 bg-red-600" />
-            </span>
-            EPN
-          </figcaption>
-        </figure>
-      )}
     </div>
   )
 }
