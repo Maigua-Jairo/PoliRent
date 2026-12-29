@@ -183,10 +183,16 @@ describe('Mis penalizaciones', () => {
     await user.click(await screen.findByRole('link', { name: 'Ver detalle de la penalización de Laptop de laboratorio' }))
     await user.click(await screen.findByRole('tab', { name: 'Comprobante' }))
 
-    expect(await screen.findByRole('link', { name: 'Ver comprobante' }))
+    const tabla = within(screen.getByRole('table', { name: 'Detalle de comprobantes por concepto' }))
+    expect(tabla.getAllByRole('columnheader').map((columna) => columna.textContent))
+      .toEqual(['Concepto', 'Estado', 'Monto', 'Detalle', 'Comprobante'])
+    const filas = tabla.getAllByRole('row')
+    expect(filas).toHaveLength(3)
+    expect(filas[1].querySelector('td[rowspan="2"]')).toBeInTheDocument()
+    expect(tabla.getByRole('link', { name: 'Ver comprobante' }))
       .toHaveAttribute('href', 'https://ejemplo.test/danio.png')
     expect(screen.getByText(/TRX-DANIO/)).toBeInTheDocument()
-    expect(screen.getByText('No hay comprobante registrado.')).toBeInTheDocument()
+    expect(screen.getByText(/No hay un comprobante registrado/)).toBeInTheDocument()
   })
 
   test('muestra la deuda, el atraso en curso y el historial personal', async () => {
@@ -265,7 +271,7 @@ describe('Mis penalizaciones', () => {
 
     await usuarioInterfaz.click(within(pestanas).getByRole('tab', { name: 'Comprobante' }))
     expect(screen.getByRole('heading', { name: 'Comprobante de pago' })).toBeInTheDocument()
-    expect(screen.getByText('No hay un comprobante registrado.')).toBeInTheDocument()
+    expect(screen.getByText(/No hay un comprobante registrado/)).toBeInTheDocument()
 
     await usuarioInterfaz.click(within(pestanas).getByRole('tab', { name: 'Recurso' }))
     expect(screen.getByRole('img', { name: 'Laptop de laboratorio' }))
@@ -318,9 +324,11 @@ describe('Mis penalizaciones', () => {
       metodoPago: 'transferencia',
       observaciones: 'Transferencia del día',
     })
-    expect(await screen.findByText('TRX-123')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Comprobante de pago' }))
-      .toHaveAttribute('src', 'https://ejemplo.test/comprobante.png')
+    expect(await screen.findByText(/TRX-123/)).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'Detalle de comprobantes por concepto' }))
+      .toContainElement(screen.getByRole('link', { name: 'Ver comprobante' }))
+    expect(screen.getByRole('link', { name: 'Ver comprobante' }))
+      .toHaveAttribute('href', 'https://ejemplo.test/comprobante.png')
   })
 
   test('muestra el motivo de rechazo para que el estudiante pueda corregir el comprobante', async () => {
